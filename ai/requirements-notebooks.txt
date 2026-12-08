@@ -1,0 +1,6 @@
+-r requirements-dev.txt
+matplotlib>=3.8
+jupyter>=1.0
+nbconvert>=7.0
+kagglehub>=0.3
+shap>=0.45

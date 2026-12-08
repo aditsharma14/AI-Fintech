@@ -24,7 +24,7 @@ bundle it uses the model and explains scores with coefficients (logistic regress
    threshold, SHAP top features, saves `model/model.joblib` with joblib.
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -r requirements-notebooks.txt
 python scripts/download_data.py       # needs Kaggle credentials; the CSV goes to ai/data/ and is never committed
 jupyter nbconvert --to notebook --execute --inplace notebooks/*.ipynb
 ```
