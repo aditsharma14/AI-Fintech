@@ -5,6 +5,8 @@ import { AppError } from '../../src/lib/errors.js';
 /** @param {{ delay?: Promise<void>, fail?: boolean }} [opts] */
 export function fakeGateway(opts = {}) {
   let n = 0;
+  /** @type {Map<string, string>} */
+  const statuses = new Map();
   /** @type {import('../../src/lib/gatewayClient.js').GatewayClient} */
   const client = {
     async createPayment({ gateway, paymentId }) {
@@ -16,9 +18,12 @@ export function fakeGateway(opts = {}) {
         checkoutUrl: `http://mockgw/checkout/${n}`,
       };
     },
-    async getStatus() {
-      return { status: 'pending' };
+    async getStatus(_gateway, gatewayPaymentId) {
+      return { status: statuses.get(gatewayPaymentId) ?? 'pending' };
     },
   };
-  return client;
+  return Object.assign(client, {
+    /** Lets a test decide what the "gateway" answers when polled. */
+    setStatus: (/** @type {string} */ id, /** @type {string} */ status) => statuses.set(id, status),
+  });
 }
