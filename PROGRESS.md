@@ -10,4 +10,4 @@
 - [x] M7 Outbox and merchant webhooks
 - [x] M8 Web dashboard
 - [x] M8.5 AI fraud scoring service
-- [ ] M9 Docs and proof
+- [x] M9 Docs and proof
