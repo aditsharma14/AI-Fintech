@@ -1,13 +1,17 @@
 # Worklog
 
-## Entry 1: M0 repo setup
+## Entry 1: M0-M6 (repo, auth, ledger, payments, mockgw, webhooks, refunds)
 
-Goal: scaffold the three-folder repo (frontend/, backend/, ai/), tooling, docs, CI, health endpoint.
+Goal: backend correctness core with tests as the gate.
 
-Changed: root lint/typecheck/format tooling, AGENTS.md rules, MongoDB-replica-set decision, compose
-file and Dockerfiles, CI workflow, `GET /api/v1/health` with envelope, errors, logger.
+Changed: three-folder repo (frontend/, backend/, ai/); MongoDB replica set; auth with rotating refresh cookie and
+API keys; double-entry ledger (balance validator, restricted role, invariants script); payment state machine;
+Idempotency-Key middleware; mock gateways with chaos; signed webhook receiver with exactly-once processing,
+deferral and poller; refunds with atomic capacity reservation.
 
-Verified: lint, typecheck, format:check clean; backend tests 2 passed (health + 404 envelope);
-mongodb-memory-server replica set starts locally (7.0.24).
+Verified: `npm run lint`, `npm run typecheck`, `npm run format:check` clean; backend tests 138 passed
+(includes 100 concurrent capture webhooks, 50 concurrent refunds, fast-check ledger property test).
 
-Next: M1 auth and merchants.
+State: M0-M6 done and pushed. Docker is not installed on the dev machine, so docker-compose has not been run.
+
+Next: M7 outbox dispatcher + merchant webhooks, M8 dashboard, M8.5 AI service, M9 README/docs.
