@@ -4,8 +4,10 @@ import './merchant.js';
 import './user.js';
 import './refreshToken.js';
 import './apiKey.js';
+import './account.js';
+import './journalEntry.js';
 
 /** Unique indexes are correctness (rules 4, 5), so wait for them before serving traffic. */
 export async function ensureIndexes() {
-  await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
+  await Promise.all(Object.values(mongoose.models).map((m) => m.createIndexes()));
 }

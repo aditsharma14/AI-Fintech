@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { conflict, unauthorized } from '../lib/errors.js';
 import { randomToken, sha256 } from '../lib/crypto.js';
 import * as repo from '../repositories/authRepo.js';
+import * as ledgerService from './ledgerService.js';
 
 /** @typedef {import('../config.js').Config} Config */
 
@@ -47,6 +48,7 @@ export async function register(config, input) {
     let user;
     await session.withTransaction(async () => {
       const merchant = await repo.createMerchant(input.merchantName, session);
+      await ledgerService.createChart(String(merchant._id), session);
       user = await repo.createUser(
         { merchantId: merchant._id, email: input.email, passwordHash, role: 'owner' },
         session,
