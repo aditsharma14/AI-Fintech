@@ -1,4 +1,5 @@
-# Runs the whole stack: Mongo replica set, API, mock gateways, AI service, web (nginx).
+# Runs the whole stack: Mongo replica set, API, mock gateways, AI service, web (nginx). Every service has a healthcheck so `up --wait` means ready.
+# Secrets default to clearly dev-only values; override them through the environment or an untracked .env.
 services:
   mongo:
     image: mongo:7
@@ -8,17 +9,19 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-dev-root-password}
     volumes:
       - ./docker/mongo-entry.sh:/mongo-entry.sh:ro
+      - ./docker/mongo-health.sh:/mongo-health.sh:ro
       - mongo-data:/data/db
     healthcheck:
-      test: >
-        mongosh --quiet -u root -p ${MONGO_ROOT_PASSWORD:-dev-root-password} --authenticationDatabase admin --eval
-        "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }"
+      test: ['CMD', 'sh', '/mongo-health.sh']
       interval: 5s
-      retries: 20
+      timeout: 10s
+      retries: 30
+      start_period: 10s
 
   dbsetup:
     build: ./backend
     command: ['node', 'scripts/setup-db.js']
+    restart: 'no'
     environment:
       MONGO_ADMIN_URL: mongodb://root:${MONGO_ROOT_PASSWORD:-dev-root-password}@mongo:27017/?replicaSet=rs0&authSource=admin
       MONGO_APP_USER: aegisapp
@@ -31,12 +34,27 @@ services:
     environment:
       MONGO_URL: mongodb://aegisapp:${MONGO_APP_PASSWORD:-dev-app-password}@mongo:27017/aegis?replicaSet=rs0&authSource=admin
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please}
+      WEBHOOK_SECRET_SWIFTPAY: ${WEBHOOK_SECRET_SWIFTPAY:-whsec_dev_swiftpay}
+      WEBHOOK_SECRET_FLAKYPAY: ${WEBHOOK_SECRET_FLAKYPAY:-whsec_dev_flakypay}
+      WEBHOOK_SECRET_UPISLOW: ${WEBHOOK_SECRET_UPISLOW:-whsec_dev_upislow}
       MOCKGW_URL: http://mockgw:4000
       AI_URL: http://ai:5000
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
     depends_on:
       dbsetup: { condition: service_completed_successfully }
     ports: ['3000:3000']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
 
   worker:
     build: ./backend
@@ -46,6 +64,19 @@ services:
       MOCKGW_URL: http://mockgw:4000
     depends_on:
       dbsetup: { condition: service_completed_successfully }
+    # The worker has no port; it touches a heartbeat file on every job tick, so a stuck event loop turns it unhealthy.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "process.exit(Date.now() - require('fs').statSync('/tmp/worker-heartbeat').mtimeMs < 30000 ? 0 : 1)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
 
   mockgw:
     build: ./backend
@@ -53,17 +84,51 @@ services:
     environment:
       API_URL: http://api:3000
       CHAOS: ${CHAOS:-false}
+      WEBHOOK_SECRET_SWIFTPAY: ${WEBHOOK_SECRET_SWIFTPAY:-whsec_dev_swiftpay}
+      WEBHOOK_SECRET_FLAKYPAY: ${WEBHOOK_SECRET_FLAKYPAY:-whsec_dev_flakypay}
+      WEBHOOK_SECRET_UPISLOW: ${WEBHOOK_SECRET_UPISLOW:-whsec_dev_upislow}
     ports: ['4000:4000']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
 
   ai:
     build: ./ai
     environment:
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3).status == 200 else 1)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
 
   web:
     build: ./frontend
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_healthy }
     ports: ['8080:80']
+    healthcheck:
+      # Proves nginx serves the built SPA entry document, not just that the process is up.
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1/index.html | grep -q ''id="root"''']
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
 volumes:
   mongo-data:

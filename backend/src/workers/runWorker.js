@@ -1,4 +1,5 @@
 // Worker process: runs the payment poller and the deferred-webhook retrier on timers.
+import { writeFile } from 'node:fs/promises';
 import { loadConfig } from '../config.js';
 import { connectDb } from '../db/connect.js';
 import { createGatewayClient } from '../lib/gatewayClient.js';
@@ -10,6 +11,7 @@ import { retryDueEvents } from '../services/webhookService.js';
 const config = loadConfig();
 await connectDb(config.MONGO_URL);
 const gatewayClient = createGatewayClient(config);
+const HEARTBEAT_FILE = process.env.WORKER_HEARTBEAT_FILE ?? '/tmp/worker-heartbeat';
 
 /** Runs a job forever without overlapping itself and without ever crashing the process. @param {string} name @param {() => Promise<unknown>} job @param {number} everyMs */
 function every(name, job, everyMs) {
@@ -27,6 +29,8 @@ function every(name, job, everyMs) {
       );
     } finally {
       running = false;
+      // Compose's healthcheck reads this file's mtime; it stops advancing if the process or its DB connection stalls.
+      await writeFile(HEARTBEAT_FILE, String(Date.now())).catch(() => {});
     }
   }, everyMs);
 }
