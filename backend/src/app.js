@@ -11,16 +11,20 @@ import { createRefundsRouter } from './routes/refunds.js';
 import { createWebhooksRouter } from './routes/webhooks.js';
 import { createMerchantWebhooksRouter } from './routes/merchantWebhooks.js';
 import { createLedgerRouter } from './routes/ledger.js';
+import { createAiClient } from './lib/aiClient.js';
 import { createGatewayClient } from './lib/gatewayClient.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './lib/errors.js';
 
 /**
  * @param {import('./config.js').Config} [config]
- * @param {{ gatewayClient?: import('./lib/gatewayClient.js').GatewayClient }} [overrides] tests inject fakes here
+ * @param {{ gatewayClient?: import('./lib/gatewayClient.js').GatewayClient, aiClient?: import('./lib/aiClient.js').AiClient }} [overrides] tests inject fakes here
  */
 export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides = {}) {
-  const deps = { gatewayClient: overrides.gatewayClient ?? createGatewayClient(config) };
+  const deps = {
+    gatewayClient: overrides.gatewayClient ?? createGatewayClient(config),
+    aiClient: overrides.aiClient ?? createAiClient(config),
+  };
   const app = express();
   app.disable('x-powered-by');
   // Webhooks need the exact raw bytes for signature checks, so they are mounted before the JSON parser.

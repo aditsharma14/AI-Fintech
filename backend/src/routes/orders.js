@@ -18,7 +18,7 @@ const createSchema = z
 const paymentSchema = z.object({ gateway: z.enum(GATEWAYS) }).strict();
 const listSchema = z.object(paginationShape).strict();
 
-/** @param {import('../config.js').Config} config @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps */
+/** @param {import('../config.js').Config} config @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient, aiClient: import('../lib/aiClient.js').AiClient }} deps */
 export function createOrdersRouter(config, deps) {
   const router = Router();
   router.use(authenticate(config));

@@ -85,3 +85,22 @@ export const listPendingOlderThan = (olderThan, limit) =>
 /** Internal (worker) lookup by id only; callers must be background jobs, never request handlers. */
 /** @param {string} id @param {Session} [session] */
 export const findByIdAnyMerchant = (id, session) => Payment.findById(id).session(session ?? null);
+
+/** Counts a merchant's recent payments (a velocity signal for scoring). */
+/** @param {string} merchantId @param {Date} since */
+export const countSince = (merchantId, since) =>
+  Payment.countDocuments({ merchantId, createdAt: { $gte: since } });
+
+/** Stores the AI risk assessment. It is informational only and deliberately not a status change. */
+/** @param {string} merchantId @param {string} id @param {{ riskScore: number | null, decision: string, topReasons: string[] }} risk */
+export const setRisk = (merchantId, id, risk) =>
+  Payment.updateOne(
+    { _id: id, merchantId },
+    {
+      $set: {
+        riskScore: risk.riskScore ?? undefined,
+        riskDecision: risk.decision,
+        riskReasons: risk.topReasons,
+      },
+    },
+  );

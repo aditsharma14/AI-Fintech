@@ -8,6 +8,7 @@ import * as ledgerRepo from '../repositories/ledgerRepo.js';
 import { transition } from './paymentStateMachine.js';
 
 /** @typedef {import('../lib/gatewayClient.js').GatewayClient} GatewayClient */
+/** @typedef {import('../lib/aiClient.js').AiClient} AiClient */
 /** @typedef {{ _id: unknown, orderId: unknown, gateway: string, amount: number, refundedAmount?: number | null, currency: string, status: string, gatewayPaymentId?: string | null, checkoutUrl?: string | null, riskScore?: number | null, riskDecision?: string | null, riskReasons?: string[] | null, createdAt?: Date, updatedAt?: Date }} PaymentLike */
 
 /** @param {PaymentLike} p */
@@ -29,7 +30,7 @@ export const paymentView = (p) => ({
 });
 
 /**
- * @param {{ gatewayClient: GatewayClient }} deps
+ * @param {{ gatewayClient: GatewayClient, aiClient: AiClient }} deps
  * @param {string} merchantId @param {string} orderId @param {{ gateway: string }} input
  */
 export async function createPayment(deps, merchantId, orderId, input) {
@@ -44,6 +45,15 @@ export async function createPayment(deps, merchantId, orderId, input) {
     amount: order.amount,
     currency: order.currency,
   });
+  // The AI only scores. Its answer is stored for humans; it never changes what happens to this payment.
+  const risk = await deps.aiClient.score({
+    amount: order.amount,
+    currency: order.currency,
+    gateway: input.gateway,
+    hourOfDay: new Date().getUTCHours(),
+    attemptsLastHour: await paymentRepo.countSince(merchantId, new Date(Date.now() - 3600_000)),
+  });
+  await paymentRepo.setRisk(merchantId, String(payment._id), risk);
   // A gateway failure throws 502 and leaves the payment in `created`; nothing was charged.
   const gw = await deps.gatewayClient.createPayment({
     gateway: input.gateway,

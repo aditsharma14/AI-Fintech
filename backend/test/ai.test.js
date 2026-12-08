@@ -1,0 +1,170 @@
+// AI integration: contract with the scoring service (stubbed HTTP), 2s timeout fallback, never blocks a payment.
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import request from 'supertest';
+import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
+import { fakeGateway } from './helpers/fakeGateway.js';
+import { createApp } from '../src/app.js';
+import { createAiClient, FALLBACK } from '../src/lib/aiClient.js';
+import { Payment } from '../src/models/payment.js';
+
+const cfg = { AI_URL: 'http://ai.test', AI_INTERNAL_TOKEN: 'tok', AI_TIMEOUT_MS: 50 };
+const jsonResponse = (/** @type {unknown} */ body, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+const input = {
+  amount: 49900,
+  currency: 'INR',
+  gateway: 'swiftpay',
+  hourOfDay: 3,
+  attemptsLastHour: 2,
+};
+
+describe('createAiClient', () => {
+  it('sends the internal token and returns the scored result', async () => {
+    /** @type {{ url: string, init: RequestInit | undefined }[]} */
+    const calls = [];
+    const fetchImpl = /** @type {typeof fetch} */ (
+      async (url, init) => {
+        calls.push({ url: String(url), init });
+        return jsonResponse({ riskScore: 0.91, decision: 'block', topReasons: ['large amount'] });
+      }
+    );
+    const result = await createAiClient(cfg, fetchImpl).score(input);
+    expect(result).toEqual({ riskScore: 0.91, decision: 'block', topReasons: ['large amount'] });
+    expect(calls[0].url).toBe('http://ai.test/score');
+    expect(new Headers(calls[0].init?.headers).get('x-internal-token')).toBe('tok');
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual(input);
+  });
+
+  it.each([
+    ['server error', async () => jsonResponse({}, 500)],
+    ['unauthorized', async () => jsonResponse({}, 401)],
+    ['malformed body', async () => jsonResponse({ nope: true })],
+    [
+      'unknown decision',
+      async () => jsonResponse({ riskScore: 0.1, decision: 'approve', topReasons: [] }),
+    ],
+    [
+      'connection refused',
+      async () => {
+        throw new Error('ECONNREFUSED');
+      },
+    ],
+    ['invalid JSON', async () => new Response('<html>', { status: 200 })],
+  ])('falls back to review on %s', async (_name, impl) => {
+    expect(await createAiClient(cfg, /** @type {typeof fetch} */ (impl)).score(input)).toEqual(
+      FALLBACK,
+    );
+  });
+
+  it('gives up after the timeout instead of hanging the payment', async () => {
+    const slow = /** @type {typeof fetch} */ (
+      (_url, init) =>
+        new Promise((_resolve, reject) =>
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
+        )
+    );
+    const started = Date.now();
+    expect(await createAiClient(cfg, slow).score(input)).toEqual(FALLBACK);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it('is a no-op fallback when no AI_URL is configured', async () => {
+    const r = await createAiClient(
+      { ...cfg, AI_URL: undefined },
+      /** @type {typeof fetch} */ (
+        async () => {
+          throw new Error('must not be called');
+        }
+      ),
+    ).score(input);
+    expect(r.decision).toBe('review');
+  });
+});
+
+describe('payment creation with the AI', () => {
+  /** @type {import('../src/config.js').Config} */
+  let config;
+  beforeAll(async () => {
+    ({ config } = await startTestApp());
+  });
+  afterAll(stopTestApp);
+
+  const auth = (/** @type {string} */ t) => ({ Authorization: `Bearer ${t}` });
+  /** @param {import('../src/lib/aiClient.js').AiClient} aiClient */
+  async function pay(aiClient) {
+    const a = createApp(config, { gatewayClient: fakeGateway(), aiClient });
+    const m = await registerMerchant(a);
+    const order = await request(a).post('/api/v1/orders').set(auth(m.token)).send({ amount: 7000 });
+    const res = await request(a)
+      .post(`/api/v1/orders/${order.body.data.id}/payments`)
+      .set(auth(m.token))
+      .send({ gateway: 'swiftpay' });
+    return { res, token: m.token, app: a };
+  }
+
+  it('stores the score and shows it on the payment detail', async () => {
+    const {
+      res,
+      token,
+      app: a,
+    } = await pay({
+      score: async () => ({
+        riskScore: 0.42,
+        decision: 'review',
+        topReasons: ['elevated payment velocity'],
+      }),
+    });
+    expect(res.status).toBe(201);
+    const detail = await request(a).get(`/api/v1/payments/${res.body.data.id}`).set(auth(token));
+    expect(detail.body.data).toMatchObject({
+      riskScore: 0.42,
+      riskDecision: 'review',
+      riskReasons: ['elevated payment velocity'],
+    });
+  });
+
+  it('a "block" decision does NOT block the payment: the AI only scores', async () => {
+    const { res } = await pay({
+      score: async () => ({ riskScore: 0.99, decision: 'block', topReasons: ['x'] }),
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.data.status).toBe('pending');
+    expect((await Payment.findById(res.body.data.id))?.riskDecision).toBe('block');
+  });
+
+  it('AI down: payment continues with decision review and no score', async () => {
+    const { res } = await pay(createAiClient({ ...cfg, AI_URL: 'http://127.0.0.1:1' }));
+    expect(res.status).toBe(201);
+    expect(res.body.data.status).toBe('pending');
+    const p = await Payment.findById(res.body.data.id);
+    expect([p?.riskDecision, p?.riskScore, p?.riskReasons?.[0]]).toEqual([
+      'review',
+      undefined,
+      'ai_unavailable',
+    ]);
+  });
+
+  it('counts recent payments of the merchant as velocity input', async () => {
+    /** @type {number[]} */
+    const seen = [];
+    const aiClient = {
+      score: async (/** @type {{attemptsLastHour: number}} */ i) => (
+        seen.push(i.attemptsLastHour),
+        { riskScore: 0.1, decision: /** @type {const} */ ('allow'), topReasons: [] }
+      ),
+    };
+    const a = createApp(config, { gatewayClient: fakeGateway(), aiClient });
+    const m = await registerMerchant(a);
+    for (let i = 0; i < 3; i++) {
+      const order = await request(a)
+        .post('/api/v1/orders')
+        .set(auth(m.token))
+        .send({ amount: 1000 });
+      await request(a)
+        .post(`/api/v1/orders/${order.body.data.id}/payments`)
+        .set(auth(m.token))
+        .send({ gateway: 'swiftpay' });
+    }
+    expect(seen).toEqual([1, 2, 3]); // includes the payment being created
+  });
+});
