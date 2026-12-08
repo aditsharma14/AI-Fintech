@@ -2,7 +2,7 @@
 
 import { AppError } from '../../src/lib/errors.js';
 
-/** @param {{ delay?: Promise<void>, fail?: boolean }} [opts] */
+/** @param {{ delay?: Promise<void>, fail?: boolean, failRefunds?: boolean }} [opts] */
 export function fakeGateway(opts = {}) {
   let n = 0;
   /** @type {Map<string, string>} */
@@ -17,6 +17,10 @@ export function fakeGateway(opts = {}) {
         gatewayPaymentId: `gw_${gateway}_${paymentId}_${n}`,
         checkoutUrl: `http://mockgw/checkout/${n}`,
       };
+    },
+    async createRefund({ reference }) {
+      if (opts.failRefunds) throw new AppError(502, 'GATEWAY_ERROR', 'Payment gateway unavailable');
+      return { refundId: `gwr_${reference}` };
     },
     async getStatus(_gateway, gatewayPaymentId) {
       return { status: statuses.get(gatewayPaymentId) ?? 'pending' };
