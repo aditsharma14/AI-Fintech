@@ -74,3 +74,30 @@ nothing was charged.
 
 Context: tests must not call real gateways. Decision: `createApp(config, { gatewayClient })`; tests pass an
 in-process fake, the real client talks HTTP to mockgw. The database is never faked.
+
+## D12. Fees and the posting set
+
+Context: the chart of accounts is fixed at six accounts. Decision: capture posts two entries (gross to
+customer_clearing, then allocation to merchant_balance with fee + GST taken from gateway_receivable); the merchant's
+net payable `merchant_balance - fees_expense - gst_on_fees` equals `gateway_receivable`. Fee is 2% + 18% GST of fee, integer math.
+Why: every account has a real role and the invariant is testable. Full tables: docs/ledger-postings.md.
+
+## D13. Webhook processing: claim-then-apply inside one transaction
+
+Context: gateways redeliver, duplicate and reorder. Decision: store the raw event first (unique gateway+eventId),
+then in one transaction claim it (conditional update on status), apply the payment change + ledger + outbox, and
+finish the event. Duplicates return 200 and never re-apply; an event that never finished is retried by the same path.
+Why: the claim is the first write, so concurrent copies conflict there; losers see a finished event and do nothing.
+
+## D14. Early or unknown events are deferred, not dropped
+
+Context: refund before capture, or a webhook that beats our own `pending` write. Decision: status `deferred` with
+exponential backoff (5s, doubling, cap 1h), retried when the payment moves forward and by the worker, `dead` after
+10 attempts. Late capture for a failed/expired payment and amount mismatches are `ignored` with `anomaly:*` notes
+for later reconciliation; they are never applied. `webhook_events.merchantId` is null until the payment is resolved.
+
+## D15. Refund reservation
+
+Context: over-refund must be impossible under concurrency. Decision: `payment.refundPending` is incremented by a
+conditional update whose filter checks `refundedAmount + refundPending + amount <= amount`; the status only changes when
+the gateway confirms (`refund.processed`). Why: money-moving status stays truthful, and the check is atomic.
