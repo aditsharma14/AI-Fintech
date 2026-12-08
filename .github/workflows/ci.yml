@@ -1,0 +1,29 @@
+# CI: lint, typecheck, format and tests for backend, frontend and ai on every push/PR.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm --prefix backend ci
+      - run: npm --prefix frontend install
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run format:check
+      - run: npm --prefix backend test
+      - run: npm --prefix frontend test
+  ai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r ai/requirements.txt
+      - run: node scripts/test-ai.mjs

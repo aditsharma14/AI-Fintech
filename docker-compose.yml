@@ -1,0 +1,45 @@
+# Runs the whole stack: Mongo replica set, API, mock gateways, AI service, web (nginx).
+services:
+  mongo:
+    image: mongo:7
+    command: ['--replSet', 'rs0', '--bind_ip_all']
+    healthcheck:
+      test: >
+        mongosh --quiet --eval
+        "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }"
+      interval: 5s
+      retries: 20
+    volumes: ['mongo-data:/data/db']
+
+  api:
+    build: ./backend
+    environment:
+      MONGO_URL: mongodb://mongo:27017/aegis?replicaSet=rs0
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      MOCKGW_URL: http://mockgw:4000
+      AI_URL: http://ai:5000
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
+    depends_on:
+      mongo: { condition: service_healthy }
+    ports: ['3000:3000']
+
+  mockgw:
+    build: ./backend
+    command: ['node', 'mockgw/server.js']
+    environment:
+      API_URL: http://api:3000
+      CHAOS: ${CHAOS:-false}
+    ports: ['4000:4000']
+
+  ai:
+    build: ./ai
+    environment:
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
+
+  web:
+    build: ./frontend
+    depends_on: [api]
+    ports: ['8080:80']
+
+volumes:
+  mongo-data:
