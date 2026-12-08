@@ -5,11 +5,19 @@ import { loadConfig } from './config.js';
 import { healthRouter } from './routes/health.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createApiKeysRouter } from './routes/apiKeys.js';
+import { createOrdersRouter } from './routes/orders.js';
+import { createPaymentsRouter } from './routes/payments.js';
+import { createLedgerRouter } from './routes/ledger.js';
+import { createGatewayClient } from './lib/gatewayClient.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './lib/errors.js';
 
-/** @param {import('./config.js').Config} [config] */
-export function createApp(config = loadConfig({ NODE_ENV: 'test' })) {
+/**
+ * @param {import('./config.js').Config} [config]
+ * @param {{ gatewayClient?: import('./lib/gatewayClient.js').GatewayClient }} [overrides] tests inject fakes here
+ */
+export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides = {}) {
+  const deps = { gatewayClient: overrides.gatewayClient ?? createGatewayClient(config) };
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json());
@@ -17,6 +25,9 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' })) {
   app.use('/api/v1', healthRouter);
   app.use('/api/v1/auth', createAuthRouter(config));
   app.use('/api/v1/api-keys', createApiKeysRouter(config));
+  app.use('/api/v1/orders', createOrdersRouter(config, deps));
+  app.use('/api/v1/payments', createPaymentsRouter(config));
+  app.use('/api/v1/ledger', createLedgerRouter(config));
   app.use((_req, _res, next) => next(notFound('Route not found')));
   app.use(errorHandler);
   return app;

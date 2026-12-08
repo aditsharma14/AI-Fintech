@@ -49,3 +49,28 @@ posting, post a new entry. Why: simple audit trail and concurrency-safe via the 
 Context: the restricted role must be created by an admin before the app starts. Decision: mongod runs with a
 keyfile and admin user; `dbsetup` runs `scripts/setup-db.js` (validator + role + app user), then api starts.
 Note: compose could not be run on the dev machine (no Docker); only the Node paths are tested.
+
+## D8. Optimistic concurrency instead of SELECT ... FOR UPDATE
+
+Context: concurrent webhooks/refunds must not double-apply (rule 6); MongoDB has no row locks.
+Decision: compare-and-set on `{status, version}` via `findOneAndUpdate` inside the transaction; a miss is 409. Why not stronger isolation: Mongo transactions use snapshot isolation, and a write-write conflict
+aborts one transaction, which `withTransaction` retries; the filter makes the losing retry fail cleanly instead of
+repeating the effect. Keeps lock hold time near zero and needs no lock service.
+
+## D9. Self-transition for repeated partial refunds, `captured -> refunded` for a full refund
+
+Context: the brief lists captured -> partially_refunded -> refunded. Decision: also allow
+`partially_refunded -> partially_refunded` (second partial refund) and `captured -> refunded` (one full refund).
+Why: without them a second partial refund or a single full refund would be impossible.
+
+## D10. Gateway failure at payment creation
+
+Context: `created -> pending` happens after the gateway accepts the payment. Decision: if the gateway call fails
+the API answers 502, leaves the payment in `created` (it never reaches the customer) and does not cache the 5xx
+under the Idempotency-Key, so the client can retry. Why: no table entry for created -> failed exists, and
+nothing was charged.
+
+## D11. Gateway client injected into createApp
+
+Context: tests must not call real gateways. Decision: `createApp(config, { gatewayClient })`; tests pass an
+in-process fake, the real client talks HTTP to mockgw. The database is never faked.
