@@ -1,0 +1,96 @@
+// Login and register pages (React Hook Form + Zod).
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useMutation } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { ErrorText, buttonClass, inputClass } from '../components/ui.jsx';
+
+const credentials = {
+  email: z.string().email('Enter a valid email'),
+  password: z.string().min(8, 'At least 8 characters').max(72),
+};
+const loginSchema = z.object(credentials);
+const registerSchema = z.object({
+  merchantName: z.string().trim().min(1, 'Required').max(100),
+  ...credentials,
+});
+
+function AuthForm({ title, schema, fields, onSubmit, footer }) {
+  const navigate = useNavigate();
+  const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(schema) });
+  const m = useMutation({ mutationFn: onSubmit, onSuccess: () => navigate('/payments') });
+  return (
+    <div className="mx-auto mt-24 max-w-sm rounded bg-white p-6 shadow">
+      <h1 className="mb-4 text-xl font-semibold">{title}</h1>
+      <form onSubmit={handleSubmit((v) => m.mutate(v))} className="space-y-3">
+        {fields.map(([name, label, type]) => (
+          <div key={name}>
+            <label htmlFor={name} className="block text-sm font-medium">
+              {label}
+            </label>
+            <input id={name} type={type} className={`${inputClass} w-full`} {...register(name)} />
+            {formState.errors[name] && (
+              <p role="alert" className="text-sm text-red-700">
+                {formState.errors[name].message}
+              </p>
+            )}
+          </div>
+        ))}
+        <button className={`${buttonClass} w-full`} disabled={m.isPending}>
+          {title}
+        </button>
+        <ErrorText error={m.error} />
+      </form>
+      <p className="mt-4 text-sm">{footer}</p>
+    </div>
+  );
+}
+
+export function LoginPage() {
+  const { login } = useAuth();
+  return (
+    <AuthForm
+      title="Sign in"
+      schema={loginSchema}
+      fields={[
+        ['email', 'Email', 'email'],
+        ['password', 'Password', 'password'],
+      ]}
+      onSubmit={login}
+      footer={
+        <>
+          No account?{' '}
+          <Link className="underline" to="/register">
+            Register
+          </Link>
+        </>
+      }
+    />
+  );
+}
+
+export function RegisterPage() {
+  const { register: signUp } = useAuth();
+  return (
+    <AuthForm
+      title="Create account"
+      schema={registerSchema}
+      fields={[
+        ['merchantName', 'Business name', 'text'],
+        ['email', 'Email', 'email'],
+        ['password', 'Password', 'password'],
+      ]}
+      onSubmit={signUp}
+      footer={
+        <>
+          Have an account?{' '}
+          <Link className="underline" to="/login">
+            Sign in
+          </Link>
+        </>
+      }
+    />
+  );
+}
