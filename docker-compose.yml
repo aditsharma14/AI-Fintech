@@ -38,6 +38,15 @@ services:
       dbsetup: { condition: service_completed_successfully }
     ports: ['3000:3000']
 
+  worker:
+    build: ./backend
+    command: ['node', 'src/workers/runWorker.js']
+    environment:
+      MONGO_URL: mongodb://aegisapp:${MONGO_APP_PASSWORD:-dev-app-password}@mongo:27017/aegis?replicaSet=rs0&authSource=admin
+      MOCKGW_URL: http://mockgw:4000
+    depends_on:
+      dbsetup: { condition: service_completed_successfully }
+
   mockgw:
     build: ./backend
     command: ['node', 'mockgw/server.js']

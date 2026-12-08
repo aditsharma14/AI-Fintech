@@ -1,0 +1,35 @@
+// Worker process: runs the payment poller and the deferred-webhook retrier on timers.
+import { loadConfig } from '../config.js';
+import { connectDb } from '../db/connect.js';
+import { createGatewayClient } from '../lib/gatewayClient.js';
+import { logger } from '../lib/logger.js';
+import { pollPendingPayments } from './paymentPoller.js';
+import { retryDueEvents } from '../services/webhookService.js';
+
+const config = loadConfig();
+await connectDb(config.MONGO_URL);
+const gatewayClient = createGatewayClient(config);
+
+/** Runs a job forever without overlapping itself and without ever crashing the process. @param {string} name @param {() => Promise<unknown>} job @param {number} everyMs */
+function every(name, job, everyMs) {
+  let running = false;
+  setInterval(async () => {
+    if (running) return;
+    running = true;
+    try {
+      const result = await job();
+      logger.debug({ name, result }, 'job finished');
+    } catch (err) {
+      logger.error(
+        { name, err: { message: err instanceof Error ? err.message : 'unknown' } },
+        'job failed',
+      );
+    } finally {
+      running = false;
+    }
+  }, everyMs);
+}
+
+every('payment-poller', () => pollPendingPayments({ gatewayClient }), 30_000);
+every('webhook-retry', () => retryDueEvents(), 10_000);
+logger.info('worker started');

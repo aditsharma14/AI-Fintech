@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
+    "start:worker": "node src/workers/runWorker.js",
     "start:mockgw": "node mockgw/server.js",
     "test": "vitest run"
   },
