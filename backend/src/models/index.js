@@ -10,6 +10,8 @@ import './order.js';
 import './payment.js';
 import './outboxEvent.js';
 import './idempotencyKey.js';
+import './refund.js';
+import './webhookEvent.js';
 
 /** Unique indexes are correctness (rules 4, 5), so wait for them before serving traffic. */
 export async function ensureIndexes() {

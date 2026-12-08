@@ -6,6 +6,9 @@ const schema = z.object({
   PORT: z.coerce.number().int().default(3000),
   MONGO_URL: z.string().default('mongodb://127.0.0.1:27017/aegis?replicaSet=rs0'),
   JWT_SECRET: z.string().min(16).default('dev-only-secret-change-me'),
+  WEBHOOK_SECRET_SWIFTPAY: z.string().default('whsec_dev_swiftpay'),
+  WEBHOOK_SECRET_FLAKYPAY: z.string().default('whsec_dev_flakypay'),
+  WEBHOOK_SECRET_UPISLOW: z.string().default('whsec_dev_upislow'),
   MOCKGW_URL: z.string().default('http://localhost:4000'),
   GATEWAY_TIMEOUT_MS: z.coerce.number().int().default(5000),
   BCRYPT_COST: z.coerce.number().int().min(4).max(14).default(10),
@@ -28,7 +31,21 @@ export function loadConfig(env = process.env) {
   if (config.NODE_ENV === 'production' && config.JWT_SECRET === 'dev-only-secret-change-me') {
     throw new Error('JWT_SECRET must be set in production');
   }
+  if (config.NODE_ENV === 'production' && config.WEBHOOK_SECRET_SWIFTPAY.startsWith('whsec_dev_')) {
+    throw new Error('webhook secrets must be set in production');
+  }
   return config;
 }
 
 /** @typedef {ReturnType<typeof loadConfig>} Config */
+
+/** @param {Config} config @param {string} gateway @returns {string | undefined} */
+export function webhookSecretFor(config, gateway) {
+  /** @type {Record<string, string>} */
+  const secrets = {
+    swiftpay: config.WEBHOOK_SECRET_SWIFTPAY,
+    flakypay: config.WEBHOOK_SECRET_FLAKYPAY,
+    upislow: config.WEBHOOK_SECRET_UPISLOW,
+  };
+  return secrets[gateway];
+}

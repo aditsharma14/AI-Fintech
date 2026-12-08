@@ -49,3 +49,39 @@ export function list(merchantId, f, limit, before) {
 /** @param {string} gateway @param {string} gatewayPaymentId @param {Session} [session] */
 export const findByGatewayId = (gateway, gatewayPaymentId, session) =>
   Payment.findOne({ gateway, gatewayPaymentId }).session(session ?? null);
+
+/**
+ * Atomically reserves refund capacity: succeeds only if refunded + pending + amount stays within the captured amount.
+ * The check lives in the filter, so concurrent requests cannot both pass it (rule 6).
+ * @param {string} merchantId @param {string} id @param {number} amount @param {Session} session
+ */
+export const reserveRefundCapacity = (merchantId, id, amount, session) =>
+  Payment.findOneAndUpdate(
+    {
+      _id: id,
+      merchantId,
+      status: { $in: ['captured', 'partially_refunded'] },
+      $expr: { $lte: [{ $add: ['$refundedAmount', '$refundPending', amount] }, '$amount'] },
+    },
+    { $inc: { refundPending: amount } },
+    { new: true, session },
+  );
+
+/** @param {string} merchantId @param {string} id @param {number} amount @param {Session} session */
+export const releaseRefundCapacity = (merchantId, id, amount, session) =>
+  Payment.findOneAndUpdate(
+    { _id: id, merchantId },
+    { $inc: { refundPending: -amount } },
+    { new: true, session },
+  );
+
+/** Payments still waiting on a gateway outcome, oldest first (poller input). */
+/** @param {Date} olderThan @param {number} limit */
+export const listPendingOlderThan = (olderThan, limit) =>
+  Payment.find({ status: 'pending', updatedAt: { $lte: olderThan } })
+    .sort({ updatedAt: 1 })
+    .limit(limit);
+
+/** Internal (worker) lookup by id only; callers must be background jobs, never request handlers. */
+/** @param {string} id @param {Session} [session] */
+export const findByIdAnyMerchant = (id, session) => Payment.findById(id).session(session ?? null);

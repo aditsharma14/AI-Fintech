@@ -24,6 +24,8 @@ const schema = new mongoose.Schema(
     gateway: { type: String, enum: GATEWAYS, required: true },
     amount: { ...intPaise, required: true, min: 1 },
     refundedAmount: { ...intPaise, default: 0, min: 0 },
+    // Amount reserved by accepted-but-unconfirmed refunds; refundedAmount + refundPending <= amount always.
+    refundPending: { ...intPaise, default: 0, min: 0 },
     currency: { type: String, required: true, default: 'INR' },
     status: { type: String, enum: PAYMENT_STATUSES, required: true, default: 'created' },
     // Optimistic-concurrency counter: every transition bumps it, so stale writers lose (rule 6).

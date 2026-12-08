@@ -1,0 +1,65 @@
+# Ledger postings
+
+All amounts are integer paise. Every posting is one balanced journal entry (debits = credits), written
+inside the same Mongo transaction as the payment state change and its outbox row. Accounts (per merchant):
+`customer_clearing` (liability), `gateway_receivable` (asset), `merchant_balance` (liability),
+`fees_expense` (expense), `gst_on_fees` (asset, input tax credit), `refunds_payable` (liability).
+
+Fee model (`backend/src/lib/fees.js`): fee `F = round_half_up(A * 2%)`, GST `G = round_half_up(F * 18%)`, integer math only.
+
+## Capture (payment `pending -> captured`), amount A
+
+Entry 1, reference = paymentId, key `capture:<paymentId>`: the gateway confirmed the customer's money.
+
+| Account            | Dr  | Cr  |
+| ------------------ | --- | --- |
+| gateway_receivable | A   |     |
+| customer_clearing  |     | A   |
+
+Entry 2, key `allocate:<paymentId>`: clear the funds to the merchant; the gateway keeps its fee and GST out of the receivable.
+
+| Account            | Dr  | Cr    |
+| ------------------ | --- | ----- |
+| customer_clearing  | A   |       |
+| fees_expense       | F   |       |
+| gst_on_fees        | G   |       |
+| merchant_balance   |     | A     |
+| gateway_receivable |     | F + G |
+
+After a capture: `customer_clearing = 0`, `merchant_balance = A`, `gateway_receivable = A - F - G`, and
+`merchant_balance - fees_expense - gst_on_fees == gateway_receivable` (what we owe the merchant net of fees equals
+what the gateway owes us). This invariant is asserted in tests.
+
+## Refund reservation (API request), amount R
+
+Entry key `refund-reserve:<refundId>`: the merchant's balance drops as soon as the refund is accepted, so it
+cannot be paid out twice. `payment.refundPending += R` in the same transaction (guarded atomically so that
+`refundedAmount + refundPending <= amount`).
+
+| Account          | Dr  | Cr  |
+| ---------------- | --- | --- |
+| merchant_balance | R   |     |
+| refunds_payable  |     | R   |
+
+## Refund processed (gateway webhook `refund.processed`), amount R
+
+Entry key `refund-settle:<refundId>`; payment moves to `partially_refunded` or `refunded`
+(`refunded` once `refundedAmount == amount`). Fees are not returned by the gateway in this model.
+
+| Account            | Dr  | Cr  |
+| ------------------ | --- | --- |
+| refunds_payable    | R   |     |
+| gateway_receivable |     | R   |
+
+## Refund failed at the gateway (API call error)
+
+The reservation is undone with a reversing entry (`LedgerService.reverse`) and `refundPending -= R`.
+
+## No posting
+
+`pending -> failed`, `pending -> expired`, `created -> pending`: no money moved. They still write an outbox row.
+
+## Anomalies (never silently posted)
+
+A capture webhook for a payment that is already `failed`/`expired`, or with an amount that differs from the
+payment, is stored with status `ignored` and note `anomaly:*` for reconciliation. It is never applied.

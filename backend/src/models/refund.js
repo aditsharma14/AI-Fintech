@@ -1,0 +1,21 @@
+// Refund request against a captured payment; `pending` reserves the amount until the gateway confirms.
+import mongoose from 'mongoose';
+
+const schema = new mongoose.Schema(
+  {
+    merchantId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    paymentId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    amount: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: { validator: Number.isSafeInteger, message: 'must be integer paise' },
+    },
+    status: { type: String, enum: ['pending', 'processed', 'failed'], default: 'pending' },
+    reason: { type: String },
+    gatewayRefundId: { type: String },
+  },
+  { timestamps: true },
+);
+schema.index({ merchantId: 1, paymentId: 1, _id: -1 });
+export const Refund = mongoose.model('Refund', schema);

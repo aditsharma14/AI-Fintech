@@ -5,6 +5,7 @@ import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as outboxRepo from '../repositories/outboxRepo.js';
 import * as ledgerService from './ledgerService.js';
 
+/** @typedef {{ lines: unknown, reference: string, idempotencyKey?: string }} LedgerPosting */
 /** @typedef {'created'|'pending'|'captured'|'failed'|'expired'|'partially_refunded'|'refunded'} PaymentStatus */
 
 /** @type {Record<PaymentStatus, readonly PaymentStatus[]>} */
@@ -41,7 +42,7 @@ export function assertTransition(from, to) {
  * @param {{
  *   reason: string,
  *   patch?: Record<string, unknown>,
- *   ledger?: { lines: unknown, reference: string, idempotencyKey?: string },
+ *   ledger?: LedgerPosting | LedgerPosting[],
  *   session?: import('mongoose').ClientSession,
  * }} opts pass `session` to join the caller's transaction (e.g. webhook processing)
  */
@@ -80,8 +81,9 @@ async function applyTransition(merchantId, paymentId, to, opts, session) {
   );
   if (!updated) throw conflict('Payment was modified concurrently, retry', 'CONCURRENT_UPDATE');
 
-  if (opts.ledger) {
-    await ledgerService.post(merchantId, opts.ledger.lines, { ...opts.ledger, session });
+  // Postings run in the same session, so a failing posting rolls the status change back too.
+  for (const posting of [opts.ledger ?? []].flat()) {
+    await ledgerService.post(merchantId, posting.lines, { ...posting, session });
   }
   await outboxRepo.add(
     {

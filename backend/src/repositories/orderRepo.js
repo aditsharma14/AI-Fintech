@@ -18,3 +18,7 @@ export function list(merchantId, limit, before) {
   if (before) filter._id = { $lt: before };
   return Order.find(filter).sort({ _id: -1 }).limit(limit).lean();
 }
+
+/** @param {string} merchantId @param {string} id @param {import('mongoose').ClientSession} session */
+export const markPaid = (merchantId, id, session) =>
+  Order.updateOne({ _id: id, merchantId }, { $set: { status: 'paid' } }, { session });
