@@ -1,4 +1,5 @@
 # AEGIS Lite
+n[![ci](https://github.com/aditsharma14/AI-Fintech/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aditsharma14/AI-Fintech/actions/workflows/ci.yml)
 
 A payment orchestration platform for an Indian D2C brand or marketplace: it takes payments through three (mock) gateways,
 keeps a double-entry ledger, processes gateway webhooks exactly once in effect, and tells merchants about events with signed webhooks.
