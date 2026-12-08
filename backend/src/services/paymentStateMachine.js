@@ -1,0 +1,102 @@
+// The ONLY module allowed to change payment.status: explicit transition table + atomic apply (rule 3, 6).
+import mongoose from 'mongoose';
+import { AppError, conflict, notFound } from '../lib/errors.js';
+import * as paymentRepo from '../repositories/paymentRepo.js';
+import * as outboxRepo from '../repositories/outboxRepo.js';
+import * as ledgerService from './ledgerService.js';
+
+/** @typedef {'created'|'pending'|'captured'|'failed'|'expired'|'partially_refunded'|'refunded'} PaymentStatus */
+
+/** @type {Record<PaymentStatus, readonly PaymentStatus[]>} */
+export const TRANSITIONS = {
+  created: ['pending'],
+  pending: ['captured', 'failed', 'expired'],
+  captured: ['partially_refunded', 'refunded'],
+  // Another partial refund keeps the status, so it is a legal self-transition.
+  partially_refunded: ['partially_refunded', 'refunded'],
+  failed: [],
+  expired: [],
+  refunded: [],
+};
+
+/** @param {PaymentStatus} from @param {PaymentStatus} to */
+export const canTransition = (from, to) => TRANSITIONS[from]?.includes(to) ?? false;
+
+/** @param {PaymentStatus} from @param {PaymentStatus} to */
+export function assertTransition(from, to) {
+  if (!canTransition(from, to)) {
+    throw new AppError(409, 'INVALID_TRANSITION', `Cannot move payment from ${from} to ${to}`);
+  }
+}
+
+/**
+ * Moves a payment to a new status together with its ledger entry and outbox row, in ONE transaction.
+ *
+ * Concurrency: the update filters on the status AND version we just read, so of N concurrent callers
+ * exactly one matches; the rest fail with 409 (or retry as transient transaction errors) and never double-apply.
+ *
+ * @param {string} merchantId
+ * @param {string} paymentId
+ * @param {PaymentStatus} to
+ * @param {{
+ *   reason: string,
+ *   patch?: Record<string, unknown>,
+ *   ledger?: { lines: unknown, reference: string, idempotencyKey?: string },
+ *   session?: import('mongoose').ClientSession,
+ * }} opts pass `session` to join the caller's transaction (e.g. webhook processing)
+ */
+export async function transition(merchantId, paymentId, to, opts) {
+  if (opts.session) return applyTransition(merchantId, paymentId, to, opts, opts.session);
+  const session = await mongoose.startSession();
+  try {
+    /** @type {Awaited<ReturnType<typeof applyTransition>> | undefined} */
+    let result;
+    await session.withTransaction(async () => {
+      result = await applyTransition(merchantId, paymentId, to, opts, session);
+    });
+    if (!result) throw new Error('transition produced no result');
+    return result;
+  } finally {
+    await session.endSession();
+  }
+}
+
+/** @param {string} merchantId @param {string} paymentId @param {PaymentStatus} to @param {Parameters<typeof transition>[3]} opts @param {import('mongoose').ClientSession} session */
+async function applyTransition(merchantId, paymentId, to, opts, session) {
+  const current = await paymentRepo.findById(merchantId, paymentId, session);
+  if (!current) throw notFound('Payment not found');
+  assertTransition(/** @type {PaymentStatus} */ (current.status), to);
+
+  const updated = await paymentRepo.conditionalUpdate(
+    {
+      merchantId,
+      id: paymentId,
+      fromStatus: current.status,
+      version: current.version,
+      set: { ...opts.patch, status: to },
+      history: { from: current.status, to, reason: opts.reason, at: new Date() },
+    },
+    session,
+  );
+  if (!updated) throw conflict('Payment was modified concurrently, retry', 'CONCURRENT_UPDATE');
+
+  if (opts.ledger) {
+    await ledgerService.post(merchantId, opts.ledger.lines, { ...opts.ledger, session });
+  }
+  await outboxRepo.add(
+    {
+      merchantId,
+      type: `payment.${to}`,
+      aggregateId: String(updated._id),
+      payload: {
+        paymentId: String(updated._id),
+        orderId: String(updated.orderId),
+        status: to,
+        amount: updated.amount,
+        currency: updated.currency,
+      },
+    },
+    session,
+  );
+  return updated;
+}
