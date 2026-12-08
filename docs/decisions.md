@@ -110,3 +110,17 @@ same event twice. Failures back off exponentially (5s, 10s, 20s ... cap 1h); aft
 and can be redelivered from the API. Every attempt is logged. Merchants must de-duplicate by event id. Events with no
 configured endpoint are `skipped`. Ordering across events is not guaranteed. Redirects are never followed and
 private/http targets are rejected in production (basic SSRF guard).
+
+## D17. AI is advisory and fail-open
+
+Context: fraud scoring must never become a single point of failure or an unreviewed decision-maker. Decision: the backend
+calls `POST /score` (shared-secret header, 2s timeout) when a payment is created and stores `riskScore`, `riskDecision`,
+`riskReasons` on the payment; any error, timeout or malformed answer becomes decision `review` with no score. A `block`
+decision is displayed only; no code path uses it to stop, capture or refund. Why: the model is trained on a simulated dataset
+that does not resemble merchant payments, so it should inform humans, not act.
+
+## D18. Notebooks fall back to a synthetic stand-in
+
+Context: PaySim needs Kaggle credentials and is ~470MB, so it cannot be fetched or committed automatically. Decision: shared
+`fraud/data.py` loads the real CSV if downloaded, else generates a labelled synthetic stand-in so the notebooks and tests run
+anywhere; notebooks are committed without outputs. Why: reproducible pipeline without implying results that were not measured on PaySim.

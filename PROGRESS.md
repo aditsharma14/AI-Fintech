@@ -9,5 +9,5 @@
 - [x] M6 Refunds
 - [x] M7 Outbox and merchant webhooks
 - [x] M8 Web dashboard
-- [ ] M8.5 AI fraud scoring service
+- [x] M8.5 AI fraud scoring service
 - [ ] M9 Docs and proof
