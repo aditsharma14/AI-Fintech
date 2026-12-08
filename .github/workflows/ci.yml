@@ -19,6 +19,7 @@ jobs:
       - run: npm run format:check
       - run: npm --prefix backend test
       - run: npm --prefix frontend test
+      - run: npm --prefix backend run smoke
   ai:
     runs-on: ubuntu-latest
     steps:

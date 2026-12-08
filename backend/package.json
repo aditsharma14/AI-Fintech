@@ -7,7 +7,9 @@
     "start": "node src/server.js",
     "start:worker": "node src/workers/runWorker.js",
     "start:mockgw": "node mockgw/server.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "smoke": "node scripts/e2e-smoke.js",
+    "check:ledger": "node scripts/check-ledger-invariants.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
