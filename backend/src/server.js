@@ -1,6 +1,9 @@
-// Process entry point: starts the HTTP server.
+// Process entry point: connects to Mongo, then starts the HTTP server.
 import { createApp } from './app.js';
+import { loadConfig } from './config.js';
+import { connectDb } from './db/connect.js';
 import { logger } from './lib/logger.js';
 
-const port = Number(process.env.PORT ?? 3000);
-createApp().listen(port, () => logger.info({ port }, 'api listening'));
+const config = loadConfig();
+await connectDb(config.MONGO_URL);
+createApp(config).listen(config.PORT, () => logger.info({ port: config.PORT }, 'api listening'));

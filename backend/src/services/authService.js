@@ -1,0 +1,112 @@
+// Auth rules: register, login, refresh rotation with reuse detection, logout.
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import { conflict, unauthorized } from '../lib/errors.js';
+import { randomToken, sha256 } from '../lib/crypto.js';
+import * as repo from '../repositories/authRepo.js';
+
+/** @typedef {import('../config.js').Config} Config */
+
+/** @param {Config} config @param {{ _id: unknown, merchantId: unknown, role: string }} user */
+function signAccessToken(config, user) {
+  return jwt.sign({ mid: String(user.merchantId), role: user.role }, config.JWT_SECRET, {
+    subject: String(user._id),
+    expiresIn: config.ACCESS_TOKEN_TTL_SECONDS,
+    algorithm: 'HS256',
+  });
+}
+
+/** @param {Config} config @param {{ _id: unknown, merchantId: unknown, role: string }} user @param {string} familyId */
+async function issueTokens(config, user, familyId) {
+  const refreshToken = randomToken();
+  await repo.createRefreshToken({
+    merchantId: user.merchantId,
+    userId: user._id,
+    tokenHash: sha256(refreshToken),
+    familyId,
+    expiresAt: new Date(Date.now() + config.REFRESH_TOKEN_TTL_SECONDS * 1000),
+  });
+  return { accessToken: signAccessToken(config, user), refreshToken };
+}
+
+/** @param {{ _id: unknown, email: string, role: string, merchantId: unknown }} user */
+const publicUser = (user) => ({
+  id: String(user._id),
+  email: user.email,
+  role: user.role,
+  merchantId: String(user.merchantId),
+});
+
+/** @param {Config} config @param {{ merchantName: string, email: string, password: string }} input */
+export async function register(config, input) {
+  const passwordHash = await bcrypt.hash(input.password, config.BCRYPT_COST);
+  const session = await mongoose.startSession();
+  try {
+    /** @type {Awaited<ReturnType<typeof repo.createUser>> | undefined} */
+    let user;
+    await session.withTransaction(async () => {
+      const merchant = await repo.createMerchant(input.merchantName, session);
+      user = await repo.createUser(
+        { merchantId: merchant._id, email: input.email, passwordHash, role: 'owner' },
+        session,
+      );
+    });
+    if (!user) throw new Error('registration produced no user');
+    const tokens = await issueTokens(config, user, randomToken(16));
+    return { ...tokens, user: publicUser(user) };
+  } catch (err) {
+    // 11000 = duplicate key: the unique email index is the source of truth, not a pre-check.
+    if (err instanceof Error && 'code' in err && err.code === 11000) {
+      throw conflict('Email already registered', 'EMAIL_TAKEN');
+    }
+    throw err;
+  } finally {
+    await session.endSession();
+  }
+}
+
+/** @param {Config} config @param {{ email: string, password: string }} input */
+export async function login(config, input) {
+  const user = await repo.findUserByEmail(input.email);
+  // Same message for unknown email and wrong password so accounts cannot be enumerated.
+  const valid = user ? await bcrypt.compare(input.password, user.passwordHash) : false;
+  if (!user || !valid) throw unauthorized('Invalid email or password');
+  const tokens = await issueTokens(config, user, randomToken(16));
+  return { ...tokens, user: publicUser(user) };
+}
+
+/** @param {Config} config @param {string | undefined} rawToken */
+export async function refresh(config, rawToken) {
+  if (!rawToken) throw unauthorized('Missing refresh token');
+  const tokenHash = sha256(rawToken);
+  const claimed = await repo.claimRefreshToken(tokenHash);
+  if (!claimed) {
+    // A rotated token being presented again means it may have been stolen: kill the whole family.
+    const existing = await repo.findRefreshToken(tokenHash);
+    if (existing) await repo.revokeFamily(existing.familyId);
+    throw unauthorized('Invalid refresh token');
+  }
+  const user = await repo.findUserById(String(claimed.userId));
+  if (!user) throw unauthorized('Invalid refresh token');
+  const tokens = await issueTokens(config, user, claimed.familyId);
+  return { ...tokens, user: publicUser(user) };
+}
+
+/** @param {string | undefined} rawToken */
+export async function logout(rawToken) {
+  if (!rawToken) return;
+  const existing = await repo.findRefreshToken(sha256(rawToken));
+  if (existing) await repo.revokeFamily(existing.familyId);
+}
+
+/** @param {Config} config @param {string} token */
+export function verifyAccessToken(config, token) {
+  try {
+    const payload = jwt.verify(token, config.JWT_SECRET, { algorithms: ['HS256'] });
+    if (typeof payload === 'string' || !payload.sub) throw new Error('bad payload');
+    return { userId: payload.sub, merchantId: String(payload.mid), role: String(payload.role) };
+  } catch {
+    throw unauthorized('Invalid or expired access token');
+  }
+}

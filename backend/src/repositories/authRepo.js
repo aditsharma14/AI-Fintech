@@ -1,0 +1,42 @@
+// Persistence for merchants, users and refresh tokens; no business rules live here.
+import { Merchant } from '../models/merchant.js';
+import { User } from '../models/user.js';
+import { RefreshToken } from '../models/refreshToken.js';
+
+/** @typedef {import('mongoose').ClientSession} Session */
+
+/** @param {string} name @param {Session} session */
+export async function createMerchant(name, session) {
+  const [doc] = await Merchant.create([{ name }], { session });
+  return doc;
+}
+
+/** @param {{merchantId: unknown, email: string, passwordHash: string, role: string}} data @param {Session} session */
+export async function createUser(data, session) {
+  const [doc] = await User.create([data], { session });
+  return doc;
+}
+
+/** @param {string} email */
+export const findUserByEmail = (email) => User.findOne({ email: email.toLowerCase() });
+
+/** @param {string} id */
+export const findUserById = (id) => User.findById(id);
+
+/** @param {{merchantId: unknown, userId: unknown, tokenHash: string, familyId: string, expiresAt: Date}} data */
+export const createRefreshToken = (data) => RefreshToken.create(data);
+
+/** @param {string} tokenHash */
+export const findRefreshToken = (tokenHash) => RefreshToken.findOne({ tokenHash });
+
+/** Atomically claims a live token; a null result means it was already used, revoked or never existed. */
+export function claimRefreshToken(/** @type {string} */ tokenHash) {
+  return RefreshToken.findOneAndUpdate(
+    { tokenHash, revokedAt: null, expiresAt: { $gt: new Date() } },
+    { $set: { revokedAt: new Date() } },
+  );
+}
+
+/** @param {string} familyId */
+export const revokeFamily = (familyId) =>
+  RefreshToken.updateMany({ familyId, revokedAt: null }, { $set: { revokedAt: new Date() } });
