@@ -7,6 +7,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createApiKeysRouter } from './routes/apiKeys.js';
 import { createOrdersRouter } from './routes/orders.js';
 import { createPaymentsRouter } from './routes/payments.js';
+import { createWebhooksRouter } from './routes/webhooks.js';
 import { createLedgerRouter } from './routes/ledger.js';
 import { createGatewayClient } from './lib/gatewayClient.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -20,6 +21,12 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   const deps = { gatewayClient: overrides.gatewayClient ?? createGatewayClient(config) };
   const app = express();
   app.disable('x-powered-by');
+  // Webhooks need the exact raw bytes for signature checks, so they are mounted before the JSON parser.
+  app.use(
+    '/api/v1/webhooks',
+    express.raw({ type: '*/*', limit: '256kb' }),
+    createWebhooksRouter(config),
+  );
   app.use(express.json());
   app.use(cookieParser());
   app.use('/api/v1', healthRouter);

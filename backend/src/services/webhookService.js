@@ -1,0 +1,177 @@
+// Inbound gateway webhooks: verify, store raw, process exactly once in effect, defer what arrives too early.
+import mongoose from 'mongoose';
+import { z } from 'zod';
+import { badRequest, notFound, unauthorized } from '../lib/errors.js';
+import { GATEWAYS } from '../lib/gateways.js';
+import { logger } from '../lib/logger.js';
+import { verifySignature } from '../lib/webhookSignature.js';
+import { webhookSecretFor } from '../config.js';
+import * as eventRepo from '../repositories/webhookEventRepo.js';
+import * as paymentRepo from '../repositories/paymentRepo.js';
+import * as refundRepo from '../repositories/refundRepo.js';
+import * as settlement from './settlementService.js';
+
+const MAX_ATTEMPTS = 10;
+
+const envelopeSchema = z.object({
+  id: z.string().min(1).max(200),
+  type: z.string().min(1).max(100),
+  data: z.object({ gatewayPaymentId: z.string().min(1) }).passthrough(),
+});
+
+/** @typedef {{ status: 'processed'|'deferred'|'ignored', note?: string, merchantId?: unknown }} Outcome */
+
+/** @param {unknown} err */
+const isDuplicateKey = (err) => err instanceof Error && 'code' in err && err.code === 11000;
+
+/**
+ * Entry point for POST /webhooks/:gateway. Invalid signatures write nothing at all.
+ * @param {import('../config.js').Config} config
+ * @param {string} gateway @param {string} rawBody exact bytes as received @param {string | undefined} signature
+ */
+export async function receive(config, gateway, rawBody, signature) {
+  const secret = GATEWAYS.includes(/** @type {never} */ (gateway))
+    ? webhookSecretFor(config, gateway)
+    : undefined;
+  if (!secret) throw notFound('Unknown gateway');
+  const check = verifySignature(secret, signature, rawBody);
+  if (!check.ok) {
+    logger.warn({ gateway, reason: check.reason }, 'webhook rejected'); // never log the signature itself
+    throw unauthorized('Invalid webhook signature');
+  }
+  let parsed;
+  try {
+    parsed = envelopeSchema.parse(JSON.parse(rawBody));
+  } catch {
+    throw badRequest('Malformed webhook payload', 'INVALID_WEBHOOK');
+  }
+
+  let event;
+  let duplicate = false;
+  try {
+    event = await eventRepo.insert({
+      gateway,
+      eventId: parsed.id,
+      type: parsed.type,
+      rawBody,
+      gatewayPaymentId: parsed.data.gatewayPaymentId,
+    });
+  } catch (err) {
+    if (!isDuplicateKey(err)) throw err;
+    duplicate = true;
+    event = await eventRepo.findByEventId(gateway, parsed.id);
+  }
+  if (!event) throw new Error('webhook event vanished');
+  // A duplicate of an already-finished event does nothing; one that never finished is simply retried.
+  // Either way processEvent() is itself idempotent, which is what makes this exactly-once in effect.
+  const result = await processEvent(String(event._id));
+  return { duplicate, status: result };
+}
+
+/**
+ * Processes one stored event inside ONE transaction. The first write is the conditional claim, so
+ * concurrent copies of the same event conflict there and the loser sees it already finished.
+ * @param {string} eventId @returns {Promise<string>} final status
+ */
+export async function processEvent(eventId) {
+  const session = await mongoose.startSession();
+  try {
+    /** @type {string} */
+    let finalStatus = 'noop';
+    await session.withTransaction(async () => {
+      finalStatus = 'noop';
+      const event = await eventRepo.claim(eventId, session);
+      if (!event) return;
+      const outcome = await dispatch(event, session);
+      const exhausted = outcome.status === 'deferred' && event.attempts >= MAX_ATTEMPTS;
+      finalStatus = exhausted ? 'dead' : outcome.status;
+      /** @type {Record<string, unknown>} */
+      const set = { status: finalStatus, note: outcome.note, merchantId: outcome.merchantId };
+      // Exponential backoff for deferred events: 5s, 10s, 20s ... capped at 1h.
+      if (outcome.status === 'deferred') {
+        set.nextRetryAt = new Date(
+          Date.now() + Math.min(5000 * 2 ** (event.attempts - 1), 3600000),
+        );
+      }
+      await eventRepo.finish(eventId, set, session);
+    });
+    if (finalStatus === 'processed') await retryDeferredFor(eventId);
+    return finalStatus;
+  } finally {
+    await session.endSession();
+  }
+}
+
+/** After a payment moves forward, events that arrived too early (e.g. refund before capture) can now apply. */
+/** @param {string} justProcessedEventId */
+async function retryDeferredFor(justProcessedEventId) {
+  const event = await eventRepo.findById(justProcessedEventId);
+  if (!event?.gatewayPaymentId) return;
+  for (const waiting of await eventRepo.listDeferredFor(event.gatewayPaymentId)) {
+    if (String(waiting._id) !== justProcessedEventId) await processEvent(String(waiting._id));
+  }
+}
+
+/** @param {{ type: string, rawBody: string, gateway: string }} event @param {import('mongoose').ClientSession} session @returns {Promise<Outcome>} */
+async function dispatch(event, session) {
+  const body = JSON.parse(event.rawBody);
+  const data = body.data;
+  const payment = await paymentRepo.findByGatewayId(event.gateway, data.gatewayPaymentId, session);
+  // Not found yet usually means the webhook beat our own "payment created" write; try again later.
+  if (!payment) return { status: 'deferred', note: 'payment_not_found_yet' };
+  const merchantId = payment.merchantId;
+
+  if (event.type === 'payment.captured') {
+    if (data.amount !== payment.amount)
+      return { status: 'ignored', note: 'anomaly:amount_mismatch', merchantId };
+    if (payment.status === 'pending') {
+      await settlement.capture(payment, session);
+      return { status: 'processed', merchantId };
+    }
+    if (payment.status === 'failed' || payment.status === 'expired') {
+      return { status: 'ignored', note: `anomaly:capture_after_${payment.status}`, merchantId };
+    }
+    return { status: 'ignored', note: 'already_applied', merchantId };
+  }
+
+  if (event.type === 'payment.failed') {
+    if (payment.status === 'pending') {
+      await settlement.close(payment, 'failed', 'gateway_failed', session);
+      return { status: 'processed', merchantId };
+    }
+    return { status: 'ignored', note: 'already_applied', merchantId };
+  }
+
+  if (event.type === 'refund.processed') {
+    // Refund before capture: keep it and retry once the capture lands (never lost).
+    if (payment.status === 'pending' || payment.status === 'created')
+      return { status: 'deferred', note: 'refund_before_capture', merchantId };
+    const refund = await refundRepo.findById(String(data.reference), session);
+    if (!refund || String(refund.paymentId) !== String(payment._id)) {
+      return { status: 'ignored', note: 'anomaly:unknown_refund', merchantId };
+    }
+    const result = await settlement.applyRefundProcessed(
+      payment,
+      String(refund._id),
+      refund.amount,
+      String(data.refundId),
+      session,
+    );
+    return {
+      status: result === 'applied' ? 'processed' : 'ignored',
+      note: result === 'applied' ? undefined : 'already_applied',
+      merchantId,
+    };
+  }
+  return { status: 'ignored', note: 'unknown_type', merchantId };
+}
+
+/** Worker entry: retries deferred events whose backoff has elapsed. @param {number} [limit] */
+export async function retryDueEvents(limit = 50) {
+  let count = 0;
+  for (const event of await eventRepo.listDue(new Date(), limit)) {
+    await processEvent(String(event._id));
+    count += 1;
+  }
+  return count;
+}
