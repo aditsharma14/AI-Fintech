@@ -28,3 +28,28 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -r ai/requirements-dev.txt
       - run: node scripts/test-ai.mjs
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Generate throwaway secrets for this run
+        run: |
+          for name in MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD JWT_SECRET AI_INTERNAL_TOKEN; do
+            echo "$name=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
+          for gw in SWIFTPAY FLAKYPAY UPISLOW; do
+            echo "WEBHOOK_SECRET_$gw=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - run: docker compose ps
+        if: always()
+      - run: node scripts/smoke.mjs
+      - name: Compose logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
