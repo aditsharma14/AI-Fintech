@@ -1,0 +1,18 @@
+// Outbox row written in the same transaction as the state change; a dispatcher delivers it later (M7).
+import mongoose from 'mongoose';
+
+const schema = new mongoose.Schema(
+  {
+    merchantId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    type: { type: String, required: true },
+    aggregateId: { type: String, required: true },
+    payload: { type: mongoose.Schema.Types.Mixed, required: true },
+    status: { type: String, enum: ['pending', 'delivered', 'dead'], default: 'pending' },
+    attempts: { type: Number, default: 0 },
+    nextAttemptAt: { type: Date, default: () => new Date() },
+  },
+  { timestamps: true },
+);
+schema.index({ status: 1, nextAttemptAt: 1 });
+schema.index({ merchantId: 1, _id: -1 });
+export const OutboxEvent = mongoose.model('OutboxEvent', schema);

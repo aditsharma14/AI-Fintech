@@ -1,0 +1,50 @@
+// Payment: one attempt on one gateway. `status` may only change via paymentStateMachine.js (rule 3).
+import mongoose from 'mongoose';
+import { GATEWAYS } from '../lib/gateways.js';
+
+export const PAYMENT_STATUSES = [
+  'created',
+  'pending',
+  'captured',
+  'failed',
+  'expired',
+  'partially_refunded',
+  'refunded',
+];
+
+const intPaise = {
+  type: Number,
+  validate: { validator: Number.isSafeInteger, message: 'must be integer paise' },
+};
+
+const schema = new mongoose.Schema(
+  {
+    merchantId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    orderId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    gateway: { type: String, enum: GATEWAYS, required: true },
+    amount: { ...intPaise, required: true, min: 1 },
+    refundedAmount: { ...intPaise, default: 0, min: 0 },
+    currency: { type: String, required: true, default: 'INR' },
+    status: { type: String, enum: PAYMENT_STATUSES, required: true, default: 'created' },
+    // Optimistic-concurrency counter: every transition bumps it, so stale writers lose (rule 6).
+    version: { type: Number, default: 0 },
+    gatewayPaymentId: { type: String },
+    checkoutUrl: { type: String },
+    riskScore: { type: Number },
+    riskDecision: { type: String, enum: ['allow', 'review', 'block'] },
+    riskReasons: { type: [String], default: undefined },
+    expiresAt: { type: Date },
+    history: {
+      type: [{ from: String, to: String, reason: String, at: Date, _id: false }],
+      default: [],
+    },
+  },
+  { timestamps: true },
+);
+schema.index({ merchantId: 1, _id: -1 });
+schema.index(
+  { gateway: 1, gatewayPaymentId: 1 },
+  { unique: true, partialFilterExpression: { gatewayPaymentId: { $type: 'string' } } },
+);
+schema.index({ status: 1, updatedAt: 1 });
+export const Payment = mongoose.model('Payment', schema);

@@ -6,6 +6,8 @@ const schema = z.object({
   PORT: z.coerce.number().int().default(3000),
   MONGO_URL: z.string().default('mongodb://127.0.0.1:27017/aegis?replicaSet=rs0'),
   JWT_SECRET: z.string().min(16).default('dev-only-secret-change-me'),
+  MOCKGW_URL: z.string().default('http://localhost:4000'),
+  GATEWAY_TIMEOUT_MS: z.coerce.number().int().default(5000),
   BCRYPT_COST: z.coerce.number().int().min(4).max(14).default(10),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce
     .number()
