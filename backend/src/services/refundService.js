@@ -55,6 +55,43 @@ export async function reserveRefund(merchantId, paymentId, amount, reason) {
   }
 }
 
+/** @param {Awaited<ReturnType<typeof refundRepo.create>>} r */
+export const refundView = (r) => ({
+  id: String(r._id),
+  paymentId: String(r.paymentId),
+  amount: r.amount,
+  status: r.status,
+  reason: r.reason ?? null,
+  createdAt: r.createdAt,
+});
+
+/**
+ * Public entry: reserve, then ask the gateway. The payment status moves only when the gateway confirms by webhook.
+ * A gateway error releases the reservation so the merchant balance and refundable amount are restored.
+ * @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps
+ * @param {string} merchantId @param {string} paymentId @param {{ amount?: number, reason?: string }} input
+ */
+export async function requestRefund(deps, merchantId, paymentId, input) {
+  const payment = await paymentRepo.findById(merchantId, paymentId);
+  if (!payment) throw notFound('Payment not found');
+  // No amount means "refund whatever is still refundable".
+  const amount = input.amount ?? payment.amount - payment.refundedAmount - payment.refundPending;
+  if (amount <= 0) throw badRequest('Nothing left to refund', 'REFUND_EXCEEDS_CAPTURED');
+  const refund = await reserveRefund(merchantId, paymentId, amount, input.reason);
+  try {
+    await deps.gatewayClient.createRefund({
+      gateway: payment.gateway,
+      gatewayPaymentId: String(payment.gatewayPaymentId),
+      amount,
+      reference: String(refund._id),
+    });
+  } catch (err) {
+    await cancelReservation(merchantId, String(refund._id));
+    throw err;
+  }
+  return refundView(refund);
+}
+
 /**
  * Undoes a reservation when the gateway rejected the refund: reverses the posting, frees capacity.
  * @param {string} merchantId @param {string} refundId

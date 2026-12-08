@@ -5,6 +5,7 @@ import { AppError } from './errors.js';
  * @typedef {{
  *   createPayment(input: { gateway: string, paymentId: string, amount: number, currency: string }): Promise<{ gatewayPaymentId: string, checkoutUrl: string }>,
  *   getStatus(gateway: string, gatewayPaymentId: string): Promise<{ status: string }>,
+ *   createRefund(input: { gateway: string, gatewayPaymentId: string, amount: number, reference: string }): Promise<{ refundId: string }>,
  * }} GatewayClient
  */
 
@@ -30,6 +31,11 @@ export function createGatewayClient(config) {
       call(`/gateways/${gateway}/payments`, {
         method: 'POST',
         body: JSON.stringify({ reference: paymentId, amount, currency }),
+      }),
+    createRefund: ({ gateway, gatewayPaymentId, amount, reference }) =>
+      call(`/gateways/${gateway}/refunds`, {
+        method: 'POST',
+        body: JSON.stringify({ gatewayPaymentId, amount, reference }),
       }),
     getStatus: (gateway, gatewayPaymentId) =>
       call(`/gateways/${gateway}/status/${encodeURIComponent(gatewayPaymentId)}`),

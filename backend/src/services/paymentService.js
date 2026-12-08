@@ -3,6 +3,7 @@ import { conflict, notFound } from '../lib/errors.js';
 import { buildPage } from '../lib/pagination.js';
 import * as orderRepo from '../repositories/orderRepo.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
+import * as refundRepo from '../repositories/refundRepo.js';
 import * as ledgerRepo from '../repositories/ledgerRepo.js';
 import { transition } from './paymentStateMachine.js';
 
@@ -66,9 +67,17 @@ export async function getPayment(merchantId, id) {
   const payment = await paymentRepo.findById(merchantId, id);
   if (!payment) throw notFound('Payment not found');
   const entries = await ledgerRepo.listByReference(merchantId, String(payment._id));
+  const refunds = await refundRepo.listForPayment(merchantId, String(payment._id));
   return {
     ...paymentView(payment),
     timeline: payment.history,
+    refunds: refunds.map((r) => ({
+      id: String(r._id),
+      amount: r.amount,
+      status: r.status,
+      reason: r.reason ?? null,
+      createdAt: r.createdAt,
+    })),
     ledgerEntries: entries.map((e) => ({
       id: String(e._id),
       reversalOf: e.reversalOf ? String(e.reversalOf) : null,
