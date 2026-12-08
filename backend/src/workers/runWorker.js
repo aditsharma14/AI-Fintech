@@ -4,6 +4,7 @@ import { connectDb } from '../db/connect.js';
 import { createGatewayClient } from '../lib/gatewayClient.js';
 import { logger } from '../lib/logger.js';
 import { pollPendingPayments } from './paymentPoller.js';
+import { dispatchOutbox } from './outboxDispatcher.js';
 import { retryDueEvents } from '../services/webhookService.js';
 
 const config = loadConfig();
@@ -31,5 +32,14 @@ function every(name, job, everyMs) {
 }
 
 every('payment-poller', () => pollPendingPayments({ gatewayClient }), 30_000);
+every(
+  'outbox',
+  () =>
+    dispatchOutbox({
+      baseDelayMs: config.OUTBOX_BASE_DELAY_MS,
+      maxAttempts: config.OUTBOX_MAX_ATTEMPTS,
+    }),
+  2_000,
+);
 every('webhook-retry', () => retryDueEvents(), 10_000);
 logger.info('worker started');

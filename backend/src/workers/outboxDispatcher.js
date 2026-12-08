@@ -1,0 +1,108 @@
+// Outbox dispatcher: delivers events to merchant endpoints with signature, backoff retries and a dead-letter state.
+import { randomToken } from '../lib/crypto.js';
+import { SIGNATURE_HEADER, signHeader } from '../lib/webhookSignature.js';
+import * as outboxRepo from '../repositories/outboxRepo.js';
+import * as endpointRepo from '../repositories/webhookEndpointRepo.js';
+
+const LEASE_MS = 60_000;
+const TIMEOUT_MS = 5_000;
+
+/** Exponential backoff: base, 2*base, 4*base ... capped at one hour. */
+/** @param {number} attempts attempts already made @param {number} baseMs */
+export const backoffMs = (attempts, baseMs) => Math.min(baseMs * 2 ** (attempts - 1), 3_600_000);
+
+/** @param {{ _id: unknown, merchantId: unknown, type: string, payload: unknown, createdAt?: Date, attempts: number }} event @param {Awaited<ReturnType<typeof endpointRepo.findEndpoint>> & {}} endpoint @param {typeof fetch} fetchImpl */
+async function send(event, endpoint, fetchImpl) {
+  const body = JSON.stringify({
+    id: String(event._id),
+    type: event.type,
+    createdAt: event.createdAt,
+    data: event.payload,
+  });
+  const started = Date.now();
+  try {
+    const res = await fetchImpl(endpoint.url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        [SIGNATURE_HEADER]: signHeader(endpoint.secret, body),
+        'x-aegis-event-id': String(event._id),
+      },
+      body,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      redirect: 'manual', // never follow redirects: they could point at internal hosts
+    });
+    return {
+      ok: res.status >= 200 && res.status < 300,
+      statusCode: res.status,
+      durationMs: Date.now() - started,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message.slice(0, 200) : 'request failed',
+      durationMs: Date.now() - started,
+    };
+  }
+}
+
+/**
+ * One dispatch pass over due events.
+ * @param {{ fetchImpl?: typeof fetch, now?: () => number, baseDelayMs?: number, maxAttempts?: number, batch?: number }} [deps]
+ */
+export async function dispatchOutbox(deps = {}) {
+  const now = deps.now ?? Date.now;
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const baseMs = deps.baseDelayMs ?? 5000;
+  const maxAttempts = deps.maxAttempts ?? 6;
+  const summary = { delivered: 0, retried: 0, dead: 0, skipped: 0 };
+
+  for (let i = 0; i < (deps.batch ?? 50); i++) {
+    const event = await outboxRepo.claimNext(new Date(now()), new Date(now() + LEASE_MS));
+    if (!event) break;
+    const id = String(event._id);
+    const merchantId = String(event.merchantId);
+    const endpoint = await endpointRepo.findEndpoint(merchantId);
+    if (!endpoint) {
+      await outboxRepo.update(id, {
+        status: 'skipped',
+        lastError: 'no webhook endpoint configured',
+      });
+      summary.skipped += 1;
+      continue;
+    }
+    const result = await send(event, endpoint, fetchImpl);
+    const attempt = event.attempts + 1;
+    await endpointRepo.logAttempt({
+      merchantId,
+      outboxEventId: id,
+      attempt,
+      url: endpoint.url,
+      ...result,
+    });
+    if (result.ok) {
+      await outboxRepo.update(id, { status: 'delivered', lastError: null }, { attempts: 1 });
+      summary.delivered += 1;
+    } else if (attempt >= maxAttempts) {
+      await outboxRepo.update(
+        id,
+        { status: 'dead', lastError: result.error ?? `HTTP ${result.statusCode}` },
+        { attempts: 1 },
+      );
+      summary.dead += 1;
+    } else {
+      await outboxRepo.update(
+        id,
+        {
+          nextAttemptAt: new Date(now() + backoffMs(attempt, baseMs)),
+          lastError: result.error ?? `HTTP ${result.statusCode}`,
+        },
+        { attempts: 1 },
+      );
+      summary.retried += 1;
+    }
+  }
+  return summary;
+}
+
+export const newEndpointSecret = () => `whsec_${randomToken(24)}`;

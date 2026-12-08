@@ -9,6 +9,7 @@ import { createOrdersRouter } from './routes/orders.js';
 import { createPaymentsRouter } from './routes/payments.js';
 import { createRefundsRouter } from './routes/refunds.js';
 import { createWebhooksRouter } from './routes/webhooks.js';
+import { createMerchantWebhooksRouter } from './routes/merchantWebhooks.js';
 import { createLedgerRouter } from './routes/ledger.js';
 import { createGatewayClient } from './lib/gatewayClient.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -36,6 +37,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   app.use('/api/v1/orders', createOrdersRouter(config, deps));
   app.use('/api/v1/payments', createRefundsRouter(config, deps));
   app.use('/api/v1/payments', createPaymentsRouter(config));
+  app.use('/api/v1', createMerchantWebhooksRouter(config));
   app.use('/api/v1/ledger', createLedgerRouter(config));
   app.use((_req, _res, next) => next(notFound('Route not found')));
   app.use(errorHandler);
