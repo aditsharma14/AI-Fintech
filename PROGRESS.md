@@ -7,7 +7,7 @@
 - [x] M4 Mock gateways
 - [x] M5 Webhook receiver and status poller
 - [x] M6 Refunds
-- [ ] M7 Outbox and merchant webhooks
+- [x] M7 Outbox and merchant webhooks
 - [ ] M8 Web dashboard
 - [ ] M8.5 AI fraud scoring service
 - [ ] M9 Docs and proof

@@ -101,3 +101,12 @@ for later reconciliation; they are never applied. `webhook_events.merchantId` is
 Context: over-refund must be impossible under concurrency. Decision: `payment.refundPending` is incremented by a
 conditional update whose filter checks `refundedAmount + refundPending + amount <= amount`; the status only changes when
 the gateway confirms (`refund.processed`). Why: money-moving status stays truthful, and the check is atomic.
+
+## D16. Outbox delivery semantics
+
+Context: merchants need reliable event delivery. Decision: at-least-once delivery. A dispatcher claims one due event at a
+time by pushing `nextAttemptAt` out by a 60s lease (conditional `findOneAndUpdate`), so parallel dispatchers never send the
+same event twice. Failures back off exponentially (5s, 10s, 20s ... cap 1h); after `OUTBOX_MAX_ATTEMPTS` (6) the event is `dead`
+and can be redelivered from the API. Every attempt is logged. Merchants must de-duplicate by event id. Events with no
+configured endpoint are `skipped`. Ordering across events is not guaranteed. Redirects are never followed and
+private/http targets are rejected in production (basic SSRF guard).
