@@ -9,6 +9,9 @@ const schema = z.object({
   WEBHOOK_SECRET_SWIFTPAY: z.string().default('whsec_dev_swiftpay'),
   WEBHOOK_SECRET_FLAKYPAY: z.string().default('whsec_dev_flakypay'),
   WEBHOOK_SECRET_UPISLOW: z.string().default('whsec_dev_upislow'),
+  OUTBOX_BASE_DELAY_MS: z.coerce.number().int().default(5000),
+  OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().default(6),
+  ALLOW_PRIVATE_WEBHOOK_URLS: z.enum(['true', 'false']).default('true'),
   MOCKGW_URL: z.string().default('http://localhost:4000'),
   GATEWAY_TIMEOUT_MS: z.coerce.number().int().default(5000),
   BCRYPT_COST: z.coerce.number().int().min(4).max(14).default(10),
@@ -28,6 +31,10 @@ const schema = z.object({
  */
 export function loadConfig(env = process.env) {
   const config = schema.parse(env);
+  // Private/internal webhook targets are only convenient in dev; production blocks them unless explicitly allowed.
+  if (config.NODE_ENV === 'production' && env.ALLOW_PRIVATE_WEBHOOK_URLS === undefined) {
+    config.ALLOW_PRIVATE_WEBHOOK_URLS = 'false';
+  }
   if (config.NODE_ENV === 'production' && config.JWT_SECRET === 'dev-only-secret-change-me') {
     throw new Error('JWT_SECRET must be set in production');
   }
