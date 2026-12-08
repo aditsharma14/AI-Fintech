@@ -9,7 +9,7 @@ import { connectDb, disconnectDb } from '../../src/db/connect.js';
 export async function startTestApp() {
   const url = process.env.TEST_MONGO_URL;
   if (!url) throw new Error('TEST_MONGO_URL missing: globalSetup did not run');
-  await connectDb(url, `t_${randomUUID().replaceAll('-', '')}`);
+  await connectDb(url, `t_${randomUUID().replaceAll('-', '')}`, { applyValidator: true });
   const config = loadConfig({ NODE_ENV: 'test', BCRYPT_COST: '4' });
   return { app: createApp(config), config };
 }

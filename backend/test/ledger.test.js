@@ -1,0 +1,156 @@
+// Ledger service tests: balance rule, idempotency, reversal, tenancy, DB-level enforcement.
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import mongoose from 'mongoose';
+import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
+import * as ledger from '../src/services/ledgerService.js';
+import { checkInvariants } from '../src/services/ledgerInvariants.js';
+import { JournalEntry } from '../src/models/journalEntry.js';
+
+/** @type {import('express').Express} */
+let app;
+beforeAll(async () => {
+  ({ app } = await startTestApp());
+});
+afterAll(stopTestApp);
+
+/** @returns {Promise<string>} */
+async function newMerchant() {
+  return (await registerMerchant(app)).merchantId;
+}
+
+const capture = (/** @type {number} */ amount) => [
+  { account: 'gateway_receivable', side: 'debit', amount },
+  { account: 'customer_clearing', side: 'credit', amount },
+];
+
+describe('chart of accounts', () => {
+  it('registration creates the six accounts', async () => {
+    const m = await newMerchant();
+    const { accounts } = await ledger.getBalances(m);
+    expect(accounts.map((a) => a.account).sort()).toEqual(
+      [
+        'customer_clearing',
+        'fees_expense',
+        'gateway_receivable',
+        'gst_on_fees',
+        'merchant_balance',
+        'refunds_payable',
+      ].sort(),
+    );
+  });
+});
+
+describe('post', () => {
+  it('posts a balanced entry and derives balances', async () => {
+    const m = await newMerchant();
+    await ledger.post(m, capture(5000), { reference: 'p1' });
+    expect(await ledger.getAccountBalance(m, 'gateway_receivable')).toBe(5000);
+    expect(await ledger.getAccountBalance(m, 'customer_clearing')).toBe(5000);
+  });
+
+  it('rejects unbalanced, float and negative amounts', async () => {
+    const m = await newMerchant();
+    const bad = [
+      [
+        { account: 'gateway_receivable', side: 'debit', amount: 100 },
+        { account: 'customer_clearing', side: 'credit', amount: 99 },
+      ],
+      capture(10.5),
+      capture(-5),
+      capture(0),
+    ];
+    for (const lines of bad)
+      await expect(ledger.post(m, lines, { reference: 'x' })).rejects.toMatchObject({
+        status: 400,
+      });
+    expect((await ledger.getBalances(m)).totalDebit).toBe(0);
+  });
+
+  it('replays the same idempotency key and rejects a different body', async () => {
+    const m = await newMerchant();
+    const a = await ledger.post(m, capture(700), { reference: 'p', idempotencyKey: 'k1' });
+    const b = await ledger.post(m, capture(700), { reference: 'p', idempotencyKey: 'k1' });
+    expect(String(b._id)).toBe(String(a._id));
+    await expect(
+      ledger.post(m, capture(701), { reference: 'p', idempotencyKey: 'k1' }),
+    ).rejects.toMatchObject({
+      status: 422,
+      code: 'IDEMPOTENCY_KEY_REUSED',
+    });
+    expect(await ledger.getAccountBalance(m, 'gateway_receivable')).toBe(700);
+  });
+
+  it('concurrent posts with one key produce a single entry', async () => {
+    const m = await newMerchant();
+    await Promise.all(
+      Array.from({ length: 10 }, () =>
+        ledger.post(m, capture(100), { reference: 'c', idempotencyKey: 'same' }),
+      ),
+    );
+    expect(await JournalEntry.countDocuments({ merchantId: m })).toBe(1);
+  });
+});
+
+describe('reverse', () => {
+  it('mirrors the entry, nets balances to zero and keeps the original', async () => {
+    const m = await newMerchant();
+    const e = await ledger.post(m, capture(900), { reference: 'r' });
+    const rev = await ledger.reverse(m, String(e._id), 'customer dispute');
+    expect(String(rev.reversalOf)).toBe(String(e._id));
+    expect(await ledger.getAccountBalance(m, 'gateway_receivable')).toBe(0);
+    expect(await JournalEntry.countDocuments({ merchantId: m })).toBe(2);
+  });
+
+  it('cannot reverse twice, reverse a reversal, or reverse another merchant entry', async () => {
+    const m = await newMerchant();
+    const other = await newMerchant();
+    const e = await ledger.post(m, capture(10), { reference: 'r' });
+    const rev = await ledger.reverse(m, String(e._id), 'x');
+    await expect(ledger.reverse(m, String(e._id), 'again')).rejects.toMatchObject({
+      code: 'ALREADY_REVERSED',
+    });
+    await expect(ledger.reverse(m, String(rev._id), 'again')).rejects.toMatchObject({
+      code: 'CANNOT_REVERSE_REVERSAL',
+    });
+    await expect(ledger.reverse(other, String(e._id), 'steal')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});
+
+describe('database-level guarantees', () => {
+  it('rejects an unbalanced insert even when the service is bypassed', async () => {
+    const m = await newMerchant();
+    await expect(
+      JournalEntry.collection.insertOne({
+        merchantId: new mongoose.Types.ObjectId(m),
+        currency: 'INR',
+        reference: 'raw',
+        lines: [
+          { account: 'gateway_receivable', side: 'debit', amount: 100 },
+          { account: 'customer_clearing', side: 'credit', amount: 1 },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 121 });
+  });
+
+  it('invariant check is clean normally and flags an entry written with validation bypassed', async () => {
+    expect(await checkInvariants()).toEqual([]);
+    const m = await newMerchant();
+    await JournalEntry.collection.insertOne(
+      {
+        merchantId: new mongoose.Types.ObjectId(m),
+        currency: 'INR',
+        reference: 'corrupt',
+        lines: [
+          { account: 'gateway_receivable', side: 'debit', amount: 100 },
+          { account: 'customer_clearing', side: 'credit', amount: 1 },
+        ],
+      },
+      { bypassDocumentValidation: true },
+    );
+    const problems = await checkInvariants();
+    expect(problems.some((p) => p.includes('debits 100 != credits 1'))).toBe(true);
+    expect(problems.some((p) => p.includes(`merchant ${m}: trial balance off`))).toBe(true);
+  });
+});
