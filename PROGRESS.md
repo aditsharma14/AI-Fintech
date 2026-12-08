@@ -11,3 +11,4 @@
 - [x] M8 Web dashboard
 - [x] M8.5 AI fraud scoring service
 - [x] M9 Docs and proof
+- [x] Compose proven in CI (healthchecks, `docker` job, `scripts/smoke.mjs`)

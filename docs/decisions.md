@@ -48,7 +48,7 @@ posting, post a new entry. Why: simple audit trail and concurrency-safe via the 
 
 Context: the restricted role must be created by an admin before the app starts. Decision: mongod runs with a
 keyfile and admin user; `dbsetup` runs `scripts/setup-db.js` (validator + role + app user), then api starts.
-Note: compose could not be run on the dev machine (no Docker); only the Node paths are tested.
+Compose cannot be run on the dev machine (no Docker); it is proven by the `docker` CI job (`up --wait` + `scripts/smoke.mjs`), see D19.
 
 ## D8. Optimistic concurrency instead of SELECT ... FOR UPDATE
 
@@ -124,3 +124,11 @@ that does not resemble merchant payments, so it should inform humans, not act.
 Context: PaySim needs Kaggle credentials and is ~470MB, so it cannot be fetched or committed automatically. Decision: shared
 `fraud/data.py` loads the real CSV if downloaded, else generates a labelled synthetic stand-in so the notebooks and tests run
 anywhere; notebooks are committed without outputs. Why: reproducible pipeline without implying results that were not measured on PaySim.
+
+## D19. Compose is proven in CI, not locally
+
+Context: no Docker on the dev machine. Decision: every compose service has a healthcheck (mongo: replica set is PRIMARY; worker: heartbeat
+file touched on every job tick, since it has no port), `api` waits for `dbsetup` with `service_completed_successfully`, and the CI `docker` job
+runs `up -d --build --wait` then `scripts/smoke.mjs` against nginx. The smoke script signs webhooks itself (independent of the backend signer),
+and checks the immutability role by running a tamper attempt inside the api container with the app's real credentials. Secrets in CI are generated per run.
+Why: "written from documentation" is not evidence; a healthy-and-smoke-tested stack is.
