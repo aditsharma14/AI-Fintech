@@ -1,0 +1,186 @@
+// Mock gateway app: three payment gateways with different personalities behind one Express server.
+import { randomBytes, randomUUID } from 'node:crypto';
+import express from 'express';
+import { checkoutPage } from './checkout.js';
+import { PERSONALITIES, UPI_NEVER_COMPLETES_RATE } from './personalities.js';
+import { createWebhookSender } from './webhookSender.js';
+
+/**
+ * @typedef {{
+ *   id: string, gateway: string, reference: string, amount: number, currency: string,
+ *   status: 'pending'|'captured'|'failed'|'expired', refunded: number, createdAt: number,
+ *   token?: string, scheduled?: boolean,
+ * }} GwPayment
+ */
+
+/**
+ * @param {{
+ *   apiUrl?: string, secrets?: Record<string, string>, chaos?: boolean, chaosMaxDelayMs?: number,
+ *   publicUrl?: string, random?: () => number, chaosRandom?: () => number, fetchImpl?: typeof fetch,
+ *   upiDelayMs?: [number, number], expireAfterMs?: number, hangMs?: number, now?: () => number,
+ * }} [options]
+ */
+export function createMockGateways(options = {}) {
+  const random = options.random ?? Math.random;
+  const now = options.now ?? Date.now;
+  const publicUrl = options.publicUrl ?? 'http://localhost:4000';
+  const upiDelay = options.upiDelayMs ?? [5000, 60000];
+  const expireAfterMs = options.expireAfterMs ?? 15 * 60 * 1000;
+  const secrets =
+    options.secrets ??
+    Object.fromEntries(Object.keys(PERSONALITIES).map((g) => [g, `whsec_dev_${g}`]));
+  const sender = createWebhookSender({
+    apiUrl: options.apiUrl ?? 'http://localhost:3000',
+    secrets,
+    chaos: options.chaos ?? false,
+    chaosMaxDelayMs: options.chaosMaxDelayMs ?? 30000,
+    random: options.chaosRandom ?? random,
+    fetchImpl: options.fetchImpl ?? fetch,
+  });
+
+  /** @type {Map<string, GwPayment>} */
+  const payments = new Map();
+  /** @type {Set<Promise<void>>} */
+  const timers = new Set();
+
+  /** Lazy expiry: a pending payment older than the window reports `expired`, like a real UPI collect request. */
+  /** @param {GwPayment} p */
+  function refreshExpiry(p) {
+    if (p.status === 'pending' && now() - p.createdAt >= expireAfterMs) p.status = 'expired';
+    return p;
+  }
+
+  /** @param {GwPayment} p @param {'captured'|'failed'} outcome */
+  function settle(p, outcome) {
+    if (refreshExpiry(p).status !== 'pending') return;
+    p.status = outcome;
+    sender.send(p.gateway, `payment.${outcome}`, {
+      gatewayPaymentId: p.id,
+      reference: p.reference,
+      amount: p.amount,
+      currency: p.currency,
+    });
+  }
+
+  /** @param {GwPayment} p */
+  function payRequested(p) {
+    const personality = PERSONALITIES[p.gateway];
+    const outcome = random() < personality.successRate ? 'captured' : 'failed';
+    if (personality.completion === 'immediate') return settle(p, outcome);
+    if (random() < UPI_NEVER_COMPLETES_RATE || p.scheduled) {
+      p.scheduled = true; // stays pending forever; the API poller must expire it
+      return;
+    }
+    p.scheduled = true;
+    const delay = upiDelay[0] + Math.floor(random() * (upiDelay[1] - upiDelay[0] + 1));
+    const t = new Promise((resolve) => setTimeout(resolve, delay).unref()).then(() =>
+      settle(p, outcome),
+    );
+    timers.add(t);
+    t.finally(() => timers.delete(t));
+  }
+
+  const app = express();
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: false }));
+  app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+
+  app.post('/gateways/:gw/payments', async (req, res) => {
+    const gw = String(req.params.gw);
+    const personality = PERSONALITIES[gw];
+    const { reference, amount, currency } = req.body ?? {};
+    if (!personality || typeof reference !== 'string' || !Number.isSafeInteger(amount)) {
+      res.status(400).json({ error: 'bad request' });
+      return;
+    }
+    if (random() < personality.createTimeoutRate) {
+      await new Promise((r) => setTimeout(r, options.hangMs ?? 30000).unref());
+      res.status(504).json({ error: 'timeout' });
+      return;
+    }
+    if (random() < personality.createFailureRate) {
+      res.status(503).json({ error: 'gateway unavailable' });
+      return;
+    }
+    const id = `${gw}_${randomUUID()}`;
+    payments.set(id, {
+      id,
+      gateway: gw,
+      reference,
+      amount,
+      currency: currency ?? 'INR',
+      status: 'pending',
+      refunded: 0,
+      createdAt: now(),
+    });
+    res.status(201).json({ gatewayPaymentId: id, checkoutUrl: `${publicUrl}/checkout/${id}` });
+  });
+
+  /** @param {express.Request} req @param {express.Response} res */
+  const status = (req, res) => {
+    const p = payments.get(String(req.params.id));
+    if (!p) {
+      res.status(404).json({ error: 'not found' });
+      return;
+    }
+    res.json({ status: refreshExpiry(p).status, amount: p.amount, refunded: p.refunded });
+  };
+  app.get('/gateways/:gw/status/:id', status);
+  app.get('/status/:id', status);
+
+  app.get('/checkout/:id', (req, res) => {
+    const p = payments.get(String(req.params.id));
+    if (!p) {
+      res.status(404).send('Unknown payment');
+      return;
+    }
+    res.type('html').send(checkoutPage({ ...refreshExpiry(p) }));
+  });
+
+  app.post('/checkout/:id/action', (req, res) => {
+    const p = payments.get(String(req.params.id));
+    if (!p) {
+      res.status(404).send('Unknown payment');
+      return;
+    }
+    const action = req.body?.action;
+    if (action === 'pay') {
+      p.token = `tok_${randomBytes(12).toString('hex')}`; // the only "card" artefact that ever exists
+      payRequested(p);
+    } else if (action === 'fail') {
+      settle(p, 'failed');
+    } // "pending" intentionally does nothing
+    res.redirect(303, `/checkout/${p.id}`);
+  });
+
+  app.post('/gateways/:gw/refunds', (req, res) => {
+    const { gatewayPaymentId, amount, reference } = req.body ?? {};
+    const p = payments.get(String(gatewayPaymentId));
+    if (!p || p.gateway !== req.params.gw || !Number.isSafeInteger(amount) || amount <= 0) {
+      res.status(400).json({ error: 'bad refund request' });
+      return;
+    }
+    if (p.status !== 'captured' || p.refunded + amount > p.amount) {
+      res.status(409).json({ error: 'not refundable' });
+      return;
+    }
+    p.refunded += amount;
+    const refundId = `rf_${randomUUID()}`;
+    sender.send(p.gateway, 'refund.processed', {
+      gatewayPaymentId: p.id,
+      refundId,
+      reference,
+      amount,
+      currency: p.currency,
+    });
+    res.status(201).json({ refundId, status: 'processed' });
+  });
+
+  /** Waits for in-flight webhooks and scheduled completions (tests and shutdown). */
+  async function drain() {
+    while (timers.size > 0) await Promise.all([...timers]);
+    await sender.drain();
+  }
+
+  return { app, drain, payments, secrets };
+}
