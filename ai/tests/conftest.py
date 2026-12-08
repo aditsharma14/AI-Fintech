@@ -1,0 +1,5 @@
+"""Puts the ai/ folder on sys.path so tests can import app, schemas and fraud."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
