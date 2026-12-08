@@ -2,25 +2,40 @@
 services:
   mongo:
     image: mongo:7
-    command: ['--replSet', 'rs0', '--bind_ip_all']
+    entrypoint: ['sh', '/mongo-entry.sh']
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-dev-root-password}
+    volumes:
+      - ./docker/mongo-entry.sh:/mongo-entry.sh:ro
+      - mongo-data:/data/db
     healthcheck:
       test: >
-        mongosh --quiet --eval
+        mongosh --quiet -u root -p ${MONGO_ROOT_PASSWORD:-dev-root-password} --authenticationDatabase admin --eval
         "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }"
       interval: 5s
       retries: 20
-    volumes: ['mongo-data:/data/db']
+
+  dbsetup:
+    build: ./backend
+    command: ['node', 'scripts/setup-db.js']
+    environment:
+      MONGO_ADMIN_URL: mongodb://root:${MONGO_ROOT_PASSWORD:-dev-root-password}@mongo:27017/?replicaSet=rs0&authSource=admin
+      MONGO_APP_USER: aegisapp
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:-dev-app-password}
+    depends_on:
+      mongo: { condition: service_healthy }
 
   api:
     build: ./backend
     environment:
-      MONGO_URL: mongodb://mongo:27017/aegis?replicaSet=rs0
-      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      MONGO_URL: mongodb://aegisapp:${MONGO_APP_PASSWORD:-dev-app-password}@mongo:27017/aegis?replicaSet=rs0&authSource=admin
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please}
       MOCKGW_URL: http://mockgw:4000
       AI_URL: http://ai:5000
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
     depends_on:
-      mongo: { condition: service_healthy }
+      dbsetup: { condition: service_completed_successfully }
     ports: ['3000:3000']
 
   mockgw:

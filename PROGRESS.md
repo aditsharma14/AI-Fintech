@@ -2,7 +2,7 @@
 
 - [x] M0 Repo setup
 - [x] M1 Auth and merchants
-- [ ] M2 Ledger
+- [x] M2 Ledger
 - [ ] M3 Orders and payments, state machine, idempotency
 - [ ] M4 Mock gateways
 - [ ] M5 Webhook receiver and status poller
