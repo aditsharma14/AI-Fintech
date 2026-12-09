@@ -1,5 +1,5 @@
 // Refund API: partial/full flows, over-refund, idempotency, roles, gateway failure, and 50-way concurrency.
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
@@ -10,6 +10,7 @@ import { Refund } from '../src/models/refund.js';
 import { User } from '../src/models/user.js';
 import { createApp } from '../src/app.js';
 import * as ledger from '../src/services/ledgerService.js';
+import * as refundRepo from '../src/repositories/refundRepo.js';
 import * as refundService from '../src/services/refundService.js';
 import { resolveRefunds } from '../src/workers/refundResolver.js';
 
@@ -292,6 +293,19 @@ describe('ambiguous gateway outcomes and crash windows', () => {
     expect(gw.refunds.size).toBe(1);
     expect((await Refund.findById(res.body.data.id))?.status).toBe('processed');
     expect((await Payment.findById(payment.id))?.refundedAmount).toBe(5000);
+  });
+
+  it('a refund touched at instant T is stale again at T when the threshold is zero (inclusive boundary, same as payments)', async () => {
+    const { res } = await timedOutRefund('timeout_before_processing');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2030-01-01T00:00:00.000Z'));
+      await refundRepo.touch(res.body.data.id);
+      const stale = await refundRepo.listUnsettled(new Date(Date.now()), 500);
+      expect(stale.map((r) => String(r._id))).toContain(res.body.data.id);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a definite rejection on re-send releases the reservation and keeps the ledger balanced', async () => {

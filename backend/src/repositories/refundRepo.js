@@ -41,7 +41,7 @@ export const markUnknown = (id) =>
 /** Refunds nobody has settled for a while: `unknown` ones, and `pending` ones whose request never got an answer (crash). */
 /** @param {Date} before @param {number} limit */
 export const listUnsettled = (before, limit) =>
-  Refund.find({ status: { $in: ['pending', 'unknown'] }, updatedAt: { $lt: before } })
+  Refund.find({ status: { $in: ['pending', 'unknown'] }, updatedAt: { $lte: before } })
     .sort({ updatedAt: 1 })
     .limit(limit);
 
