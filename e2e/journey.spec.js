@@ -1,19 +1,9 @@
 // Browser e2e: register, create an order, pay through the mock checkout, see it captured, refund, see ledger and reconciliation; axe finds no serious violations.
 import { test, expect } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
-
-/** Fails on serious or critical accessibility violations on the current page. @param {import('@playwright/test').Page} page @param {string} where */
-async function expectAccessible(page, where) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  expect(
-    bad.map((v) => `${v.id}: ${v.help} (${v.nodes.length} nodes)`),
-    `serious axe violations on ${where}`,
-  ).toEqual([]);
-}
+import { expectAccessible } from './support/axe.js';
 
 test('merchant journey from signup to refund, accessible throughout', async ({ page, context }) => {
-  const email = `e2e-${Date.now()}@example.com`;
+  const email = `e2e-${test.info().project.name}-${Date.now()}@example.com`;
 
   await page.goto('/register');
   await expectAccessible(page, 'register');

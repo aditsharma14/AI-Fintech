@@ -95,6 +95,15 @@ export function createMockGateways(options = {}) {
   app.use(express.urlencoded({ extended: false }));
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
+  // A webhook sink for the browser e2e: accepts any POST under /sink/:name (2xx) and reports how many it has seen.
+  /** @type {Map<string, number>} */
+  const sink = new Map();
+  app.post('/sink/:name', (req, res) => {
+    sink.set(req.params.name, (sink.get(req.params.name) ?? 0) + 1);
+    res.json({ received: true });
+  });
+  app.get('/sink/:name', (req, res) => res.json({ received: sink.get(req.params.name) ?? 0 }));
+
   /** @type {import('./settlement.js').Anomalies} */
   let anomalies = {};
   const settlementFor = (/** @type {string} */ gateway, /** @type {string} */ date) =>

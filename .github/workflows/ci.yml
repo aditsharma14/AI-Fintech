@@ -96,7 +96,7 @@ jobs:
         run: docker compose down -v
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -106,12 +106,15 @@ jobs:
           for name in MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD JWT_SECRET AI_INTERNAL_TOKEN; do
             echo "$name=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           done
+          # Three browsers register many merchants from one IP: lift the per-IP auth limits for the run.
+          echo "RL_REGISTER_IP_LIMIT=500" >> "$GITHUB_ENV"
+          echo "RL_LOGIN_IP_LIMIT=500" >> "$GITHUB_ENV"
           for gw in SWIFTPAY FLAKYPAY UPISLOW; do
             echo "WEBHOOK_SECRET_$gw=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           done
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: npm --prefix e2e ci
-      - run: npx --prefix e2e playwright install --with-deps chromium
+      - run: npx --prefix e2e playwright install --with-deps chromium firefox webkit
       - run: npm --prefix e2e test
       - name: Compose logs
         if: failure()

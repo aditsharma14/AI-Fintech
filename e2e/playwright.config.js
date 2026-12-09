@@ -1,5 +1,5 @@
 // Playwright config for the browser e2e against the running compose stack (web on 8080, mock gateway on 4000).
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: '.',
@@ -9,6 +9,11 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   expect: { timeout: 10000 },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  ],
   use: {
     actionTimeout: 15000,
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:8080',
