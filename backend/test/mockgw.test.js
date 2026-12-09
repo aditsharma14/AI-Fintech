@@ -118,9 +118,27 @@ describe('flakypay', () => {
   });
 });
 
+/** A sleep the test controls: each call waits until `release` is called, so ordering never depends on wall-clock margins. */
+function controlledSleep() {
+  /** @type {{ ms: number, resolve: () => void }[]} */
+  const waiting = [];
+  return {
+    sleep: (/** @type {number} */ ms) =>
+      new Promise((/** @type {() => void} */ resolve) => waiting.push({ ms, resolve })),
+    waiting,
+    /** Releases everything currently waiting. */
+    release: () => waiting.splice(0).forEach((w) => w.resolve()),
+  };
+}
+/** Waits (by yielding to the event loop, not by time) until the condition holds. @param {() => boolean} cond */
+async function until(cond) {
+  while (!cond()) await new Promise((r) => setImmediate(r));
+}
+
 describe('upislow', () => {
   it('stays pending after Pay, then completes after its delay', async () => {
-    const s = setup({ random: seq([0.5, 0.5, 0.5]), upiDelayMs: [400, 400] });
+    const c = controlledSleep();
+    const s = setup({ random: seq([0.5, 0.5, 0.5]), upiDelayMs: [400, 400], sleep: c.sleep });
     const created = await create(s, 'upislow');
     await request(s.gw.app)
       .post(`${new URL(created.body.checkoutUrl).pathname}/action`)
@@ -130,6 +148,8 @@ describe('upislow', () => {
       (await request(s.gw.app).get(`/status/${created.body.gatewayPaymentId}`)).body.status,
     ).toBe('pending');
     expect(s.calls).toHaveLength(0);
+    expect(c.waiting.map((w) => w.ms)).toEqual([400]); // the completion is waiting on its delay
+    c.release();
     await s.gw.drain();
     expect(JSON.parse(s.calls[0].body).type).toBe('payment.captured');
   });
@@ -225,12 +245,20 @@ describe('refund idempotency and lookup by reference', () => {
 
 describe('CHAOS mode', () => {
   it('duplicates webhooks with identical bytes and event id, and can reorder them', async () => {
-    const s = setup({ chaos: true, chaosMaxDelayMs: 40, chaosRandom: seq([0.9, 0.9, 0.9, 0.9]) });
+    const c = controlledSleep();
+    const s = setup({
+      chaos: true,
+      chaosMaxDelayMs: 40,
+      chaosRandom: seq([0.9, 0.9, 0.9, 0.9]),
+      sleep: c.sleep,
+    });
     const a = await create(s);
     await request(s.gw.app)
       .post(`${new URL(a.body.checkoutUrl).pathname}/action`)
       .type('form')
       .send({ action: 'pay' });
+    await until(() => c.waiting.length > 1); // every duplicate copy is waiting on its delay
+    c.release();
     await s.gw.drain();
     expect(s.calls.length).toBeGreaterThan(1);
     expect(new Set(s.calls.map((c) => c.body)).size).toBe(1);
@@ -244,13 +272,22 @@ describe('CHAOS mode', () => {
 
   it('reorders events: a later event with a short delay arrives before an earlier long-delayed one', async () => {
     // chaosRandom draws per send(): copies, then per-copy delay. First event: 1 copy, long delay; second: 1 copy, no delay.
-    const s = setup({ chaos: true, chaosMaxDelayMs: 100, chaosRandom: seq([0.1, 0.9, 0.1, 0.0]) });
+    const c = controlledSleep();
+    const s = setup({
+      chaos: true,
+      chaosMaxDelayMs: 100,
+      chaosRandom: seq([0.1, 0.9, 0.1, 0.0]),
+      sleep: c.sleep,
+    });
     const a = await create(s);
     const b = await create(s);
     const pa = new URL(a.body.checkoutUrl).pathname;
     const pb = new URL(b.body.checkoutUrl).pathname;
     await request(s.gw.app).post(`${pa}/action`).type('form').send({ action: 'pay' });
     await request(s.gw.app).post(`${pb}/action`).type('form').send({ action: 'pay' });
+    await until(() => s.calls.length === 1); // the undelayed event is delivered while the first still waits
+    expect(c.waiting).toHaveLength(1);
+    c.release();
     await s.gw.drain();
     const refs = s.calls.map((c) => JSON.parse(c.body).data.gatewayPaymentId);
     expect(refs).toHaveLength(2);

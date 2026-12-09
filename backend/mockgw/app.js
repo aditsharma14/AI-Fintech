@@ -20,11 +20,14 @@ import { createWebhookSender } from './webhookSender.js';
  *   apiUrl?: string, secrets?: Record<string, string>, chaos?: boolean, chaosMaxDelayMs?: number,
  *   publicUrl?: string, random?: () => number, chaosRandom?: () => number, fetchImpl?: typeof fetch,
  *   upiDelayMs?: [number, number], expireAfterMs?: number, hangMs?: number, now?: () => number,
+ *   sleep?: (ms: number) => Promise<void>,
  * }} [options]
  */
 export function createMockGateways(options = {}) {
   const random = options.random ?? Math.random;
   const now = options.now ?? Date.now;
+  const sleep =
+    options.sleep ?? ((/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms).unref()));
   const publicUrl = options.publicUrl ?? 'http://localhost:4000';
   const upiDelay = options.upiDelayMs ?? [5000, 60000];
   const expireAfterMs = options.expireAfterMs ?? 15 * 60 * 1000;
@@ -36,6 +39,7 @@ export function createMockGateways(options = {}) {
     secrets,
     chaos: options.chaos ?? false,
     chaosMaxDelayMs: options.chaosMaxDelayMs ?? 30000,
+    sleep,
     random: options.chaosRandom ?? random,
     fetchImpl: options.fetchImpl ?? fetch,
   });
@@ -80,9 +84,7 @@ export function createMockGateways(options = {}) {
     }
     p.scheduled = true;
     const delay = upiDelay[0] + Math.floor(random() * (upiDelay[1] - upiDelay[0] + 1));
-    const t = new Promise((resolve) => setTimeout(resolve, delay).unref()).then(() =>
-      settle(p, outcome),
-    );
+    const t = sleep(delay).then(() => settle(p, outcome));
     timers.add(t);
     t.finally(() => timers.delete(t));
   }
@@ -148,7 +150,7 @@ export function createMockGateways(options = {}) {
       return;
     }
     if (random() < personality.createTimeoutRate) {
-      await new Promise((r) => setTimeout(r, options.hangMs ?? 30000).unref());
+      await sleep(options.hangMs ?? 30000);
       res.status(504).json({ error: 'timeout' });
       return;
     }

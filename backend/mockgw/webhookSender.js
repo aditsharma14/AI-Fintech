@@ -9,6 +9,7 @@ import { SIGNATURE_HEADER, signHeader } from '../src/lib/webhookSignature.js';
  *   secrets: Record<string, string>,
  *   chaos: boolean,
  *   chaosMaxDelayMs: number,
+ *   sleep: (ms: number) => Promise<void>,
  *   random: () => number,
  *   fetchImpl: typeof fetch,
  * }} cfg
@@ -61,7 +62,7 @@ export function createWebhookSender(cfg) {
     for (let i = 0; i < copies; i++) {
       const delay = cfg.chaos ? Math.floor(cfg.random() * cfg.chaosMaxDelayMs) : 0;
       track(async () => {
-        if (delay > 0) await new Promise((r) => setTimeout(r, delay).unref());
+        if (delay > 0) await cfg.sleep(delay);
         await post(gateway, body, eventId, trace);
       });
     }
