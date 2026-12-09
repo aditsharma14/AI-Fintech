@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { loadConfig } from '../config.js';
 import { connectDb } from '../db/connect.js';
 import { createGatewayClient } from '../lib/gatewayClient.js';
+import { safeFetch } from '../lib/ssrf.js';
 import { logger } from '../lib/logger.js';
 import { pollPendingPayments } from './paymentPoller.js';
 import { resolveCreatedPayments } from './paymentSweeper.js';
@@ -42,6 +43,8 @@ every(
   'outbox',
   () =>
     dispatchOutbox({
+      // Public-only connections unless the deployment explicitly allows private targets (dev/compose).
+      fetchImpl: config.ALLOW_PRIVATE_WEBHOOK_URLS === 'true' ? fetch : safeFetch,
       baseDelayMs: config.OUTBOX_BASE_DELAY_MS,
       maxAttempts: config.OUTBOX_MAX_ATTEMPTS,
     }),

@@ -1,28 +1,28 @@
 // Merchant webhook settings and the delivery log (what the dashboard shows).
 import { badRequest, notFound } from '../lib/errors.js';
+import { assertPublicUrl } from '../lib/ssrf.js';
 import { buildPage } from '../lib/pagination.js';
 import * as outboxRepo from '../repositories/outboxRepo.js';
 import * as endpointRepo from '../repositories/webhookEndpointRepo.js';
 import { newEndpointSecret } from '../workers/outboxDispatcher.js';
 
-/** Blocks obviously internal targets (SSRF) unless the deployment explicitly allows them (dev/tests). */
+/** Dev/tests may target local servers (http, private); otherwise the URL must resolve only to public addresses (SSRF, D23). */
 /** @param {string} url @param {boolean} allowPrivate */
-function assertAllowedUrl(url, allowPrivate) {
-  const u = new URL(url);
+async function assertAllowedUrl(url, allowPrivate) {
+  if (!allowPrivate) return assertPublicUrl(url);
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    throw badRequest('URL is not valid', 'INVALID_URL');
+  }
   if (u.protocol !== 'https:' && u.protocol !== 'http:')
     throw badRequest('URL must be http(s)', 'INVALID_URL');
-  const host = u.hostname;
-  const privateHost =
-    /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0|\[?::1)/.test(
-      host,
-    );
-  if (!allowPrivate && (privateHost || u.protocol === 'http:'))
-    throw badRequest('URL must be a public https address', 'INVALID_URL');
 }
 
 /** @param {string} merchantId @param {{ url: string, rotateSecret?: boolean }} input @param {boolean} allowPrivate */
 export async function setEndpoint(merchantId, input, allowPrivate) {
-  assertAllowedUrl(input.url, allowPrivate);
+  await assertAllowedUrl(input.url, allowPrivate);
   const existing = await endpointRepo.findEndpoint(merchantId);
   const secret = !existing || input.rotateSecret ? newEndpointSecret() : null;
   const doc = await endpointRepo.upsertEndpoint(merchantId, {

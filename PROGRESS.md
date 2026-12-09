@@ -21,7 +21,7 @@
 - [x] P0-4 one active payment per order, conditional markPaid, auto-refund on duplicate capture
 - [x] P0-5 crash between refund reserve and gateway call recovered by worker
 - [x] P1-1 Mongo-backed rate limiting
-- [ ] P1-2 SSRF resolve-then-check
+- [x] P1-2 SSRF resolve-then-check
 - [ ] P1-3 security headers, CORS, body limit
 - [ ] P1-4 idempotency lease
 - [ ] P1-5 journal $jsonSchema validator

@@ -162,3 +162,11 @@ Limits: login per (email hash, IP) 10 and per IP 50 per 15 min, register per IP 
 signature); all configurable (`RL_*`). The client IP comes from `req.ip`; `TRUST_PROXY` is off unless a proxy that overwrites X-Forwarded-For is in front (nginx in compose).
 Trade-offs: fixed windows allow up to 2x the limit across a window boundary; one Mongo write per limited request (a Redis token bucket would be cheaper at scale, see docs/scaling.md);
 the per-(email, IP) key does not stop a distributed attack on one account, the per-IP key does not stop one IP behind a shared NAT from affecting its neighbours.
+
+## D23. SSRF: resolve-then-check at save time and pin the check to the connection
+
+Context: a hostname regex misses decimal/hex IPs, IPv4-mapped IPv6 and DNS names that resolve to internal addresses, and a name can change its answer after it was saved (rebinding).
+Decision: `lib/ssrf.js` blocks private, loopback, link-local, CGNAT, multicast/reserved IPv4 and loopback, ULA, link-local, multicast, documentation, NAT64 and mapped IPv6;
+at save time every resolved address must be public (https only, no credentials). Delivery uses `safeFetch` (node http/https with a `lookup` that rejects non-public answers on every connect,
+plus an explicit check for IP-literal hosts, which Node never looks up); redirects are never followed and responses are capped at 64 KB. Dev/compose set `ALLOW_PRIVATE_WEBHOOK_URLS=true` and use plain fetch.
+Trade-off: `safeFetch` is a small hand-written client (no HTTP keep-alive, no proxy support); chosen over adding a dependency such as undici's Agent.
