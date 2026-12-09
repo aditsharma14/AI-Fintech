@@ -26,11 +26,21 @@ describe('createAiClient', () => {
     const fetchImpl = /** @type {typeof fetch} */ (
       async (url, init) => {
         calls.push({ url: String(url), init });
-        return jsonResponse({ riskScore: 0.91, decision: 'block', topReasons: ['large amount'] });
+        return jsonResponse({
+          riskScore: 0.91,
+          decision: 'block',
+          topReasons: ['large amount'],
+          modelVersion: 'v1',
+        });
       }
     );
     const result = await createAiClient(cfg, fetchImpl).score(input);
-    expect(result).toEqual({ riskScore: 0.91, decision: 'block', topReasons: ['large amount'] });
+    expect(result).toEqual({
+      riskScore: 0.91,
+      decision: 'block',
+      topReasons: ['large amount'],
+      modelVersion: 'v1',
+    });
     expect(calls[0].url).toBe('http://ai.test/score');
     expect(new Headers(calls[0].init?.headers).get('x-internal-token')).toBe('tok');
     expect(JSON.parse(String(calls[0].init?.body))).toEqual(input);
@@ -147,6 +157,7 @@ describe('AI scoring runs after payment creation (off the hot path)', () => {
         riskScore: 0.42,
         decision: 'review',
         topReasons: ['elevated payment velocity'],
+        modelVersion: 'merchant_v1.xgboost.abc12345',
       }),
     });
     expect(res.status).toBe(201);
@@ -155,6 +166,7 @@ describe('AI scoring runs after payment creation (off the hot path)', () => {
       riskScore: 0.42,
       riskDecision: 'review',
       riskReasons: ['elevated payment velocity'],
+      riskModelVersion: 'merchant_v1.xgboost.abc12345',
     });
   });
 

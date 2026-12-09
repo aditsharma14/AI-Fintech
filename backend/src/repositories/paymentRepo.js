@@ -107,7 +107,7 @@ export const countSince = (merchantId, since) =>
   Payment.countDocuments({ merchantId, createdAt: { $gte: since } });
 
 /** Stores the AI risk assessment. It is informational only and deliberately not a status change. */
-/** @param {string} merchantId @param {string} id @param {{ riskScore: number | null, decision: string, topReasons: string[] }} risk */
+/** @param {string} merchantId @param {string} id @param {{ riskScore: number | null, decision: string, topReasons: string[], modelVersion?: string }} risk */
 export const setRisk = (merchantId, id, risk) =>
   Payment.updateOne(
     // riskPending in the filter makes scoring apply once even if two workers pick the same payment.
@@ -118,6 +118,7 @@ export const setRisk = (merchantId, id, risk) =>
         riskScore: risk.riskScore ?? undefined,
         riskDecision: risk.decision,
         riskReasons: risk.topReasons,
+        riskModelVersion: risk.modelVersion,
       },
     },
   );

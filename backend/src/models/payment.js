@@ -46,6 +46,8 @@ const schema = new mongoose.Schema(
     riskScore: { type: Number },
     riskDecision: { type: String, enum: ['allow', 'review', 'block'] },
     riskReasons: { type: [String], default: undefined },
+    // Version of the model that produced the score (schema.kind.hash), so a stored score can be tied to what made it.
+    riskModelVersion: { type: String },
     expiresAt: { type: Date },
     history: {
       type: [{ from: String, to: String, reason: String, at: Date, _id: false }],

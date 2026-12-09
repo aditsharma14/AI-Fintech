@@ -10,7 +10,7 @@ import { transition } from './paymentStateMachine.js';
 
 /** @typedef {import('../lib/gatewayClient.js').GatewayClient} GatewayClient */
 /** @typedef {import('../lib/aiClient.js').AiClient} AiClient */
-/** @typedef {{ _id: unknown, orderId: unknown, gateway: string, amount: number, refundedAmount?: number | null, currency: string, status: string, gatewayPaymentId?: string | null, checkoutUrl?: string | null, riskScore?: number | null, riskDecision?: string | null, riskReasons?: string[] | null, createdAt?: Date, updatedAt?: Date }} PaymentLike */
+/** @typedef {{ _id: unknown, orderId: unknown, gateway: string, amount: number, refundedAmount?: number | null, currency: string, status: string, gatewayPaymentId?: string | null, checkoutUrl?: string | null, riskScore?: number | null, riskDecision?: string | null, riskReasons?: string[] | null, riskModelVersion?: string | null, createdAt?: Date, updatedAt?: Date }} PaymentLike */
 
 /** @param {PaymentLike} p */
 export const paymentView = (p) => ({
@@ -26,6 +26,7 @@ export const paymentView = (p) => ({
   riskScore: p.riskScore ?? null,
   riskDecision: p.riskDecision ?? null,
   riskReasons: p.riskReasons ?? [],
+  riskModelVersion: p.riskModelVersion ?? null,
   createdAt: p.createdAt,
   updatedAt: p.updatedAt,
 });

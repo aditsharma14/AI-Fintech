@@ -1,7 +1,7 @@
 // Client for the AI scoring service. It can only fetch a score; any failure degrades to "review", never to a block.
 
 /**
- * @typedef {{ riskScore: number | null, decision: 'allow' | 'review' | 'block', topReasons: string[] }} RiskResult
+ * @typedef {{ riskScore: number | null, decision: 'allow' | 'review' | 'block', topReasons: string[], modelVersion?: string }} RiskResult
  * @typedef {{ amount: number, currency: string, gateway: string, hourOfDay: number, attemptsLastHour: number, merchantVelocity1h?: number, tokenVelocity1h?: number, ipVelocity1h?: number, amountToMedianRatio?: number, newDevice?: boolean }} ScoreInput
  * @typedef {{ score(input: ScoreInput): Promise<RiskResult> }} AiClient
  */
@@ -40,6 +40,9 @@ export function createAiClient(config, fetchImpl = fetch) {
           riskScore: body.riskScore,
           decision: body.decision,
           topReasons: body.topReasons.map(String).slice(0, 5),
+          ...(typeof body.modelVersion === 'string'
+            ? { modelVersion: body.modelVersion.slice(0, 80) }
+            : {}),
         };
       } catch {
         return FALLBACK; // timeout, connection refused, bad JSON
