@@ -56,3 +56,11 @@ Wiring bugs fixed. Important honesty note: all of these were found by reading th
 Design note worth knowing in an interview: the mock gateway only accepts a refund for a payment it believes is captured, so the smoke test sends its own signed capture webhook (exercising signature, exactly-once and replay) and then also drives the mock's checkout so both sides agree. swiftpay fails 3% of the time, so the script retries on a new order up to 5 times.
 
 Not verified: CHAOS mode, flakypay/upislow, browser flows in the built SPA, anything on a non-Linux Docker host. Local `npm test` run from the repo root shows the 3 frontend files failing with "Vitest failed to find the current suite" while `npm --prefix frontend test` passes (14/14) and CI is green; I did not investigate that further (not caused by this change).
+
+## Entry 4: hardening P0-P1 (in progress)
+
+Goal: fix real money/security defects and add production capabilities (checklist in PROGRESS.md).
+Changed: typed gateway outcomes; unknown refund status + resolver; payment sweeper and idempotent gateway create; one live payment per order + orphan refund for duplicate captures;
+Mongo rate limiting; SSRF resolve-then-check; security headers/CORS/body limits; idempotency lease; journal $jsonSchema; async AI scoring; npm/pip audit in CI and the dependency upgrade it forced (D20-D28).
+Verified: backend 286 tests, frontend 14, ai 16, smoke OK, lint/typecheck/format clean (local). CI: P0 push green (run 48244379808); the audit step was red once on real advisories (run 48249735060), fixed by D28, re-run pending confirmation.
+Next step: confirm CI green for commit 9b25abf, then P2-1 reconciliation.
