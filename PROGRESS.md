@@ -43,8 +43,8 @@
 - [x] S2 honest AI evaluation (shifted generator, calibration, version in /score)
 - [x] S3 failure proofs (failover and multi-worker tests, chaos job in CI: run 48286895793 green)
 - [x] S4 reconciliation of refunds, chargebacks, partial settlement
-- [ ] S5 frontend product quality, Playwright e2e, axe
-- [ ] S6 untested failure-mode rows
-- [ ] S7 OpenTelemetry decision, Prometheus alert rules checked in CI
-- [ ] S8 docs/engineering-story.md
-- [ ] S9 wrap up
+- [x] S5 frontend product quality, Playwright e2e, axe (CI run 48326438927 green, e2e job included)
+- [x] S6 untested failure-mode rows (captureCrash added; two accepted risks listed)
+- [x] S7 OpenTelemetry decision (D40, not adopted), Prometheus alert rules checked by promtool and a sync test (D41)
+- [x] S8 docs/engineering-story.md
+- [x] S9 wrap up
