@@ -6,6 +6,7 @@ import { logger } from '../lib/logger.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
 import { cancelReservation } from '../services/refundService.js';
+import { recordOutcome } from '../services/gatewayCommands.js';
 import * as settlement from '../services/settlementService.js';
 
 const STALE_AFTER_MS = 30 * 1000;
@@ -39,6 +40,7 @@ export async function resolveRefunds(deps) {
         reference: refundId,
       });
       summary.resent += 1;
+      await recordOutcome('create_refund', refundId, 'sent');
       await refundRepo.touch(refundId); // the processed answer is picked up on the next pass or by the webhook
     } catch (err) {
       if (err instanceof GatewayError && err.outcome === 'rejected') {

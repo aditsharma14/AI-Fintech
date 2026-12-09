@@ -6,6 +6,7 @@ import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
 import * as ledgerRepo from '../repositories/ledgerRepo.js';
 import * as ledgerService from './ledgerService.js';
+import * as commands from './gatewayCommands.js';
 
 /**
  * Accepts a refund request: reserves capacity, creates the refund and posts Dr merchant_balance / Cr refunds_payable,
@@ -50,6 +51,12 @@ export async function reserveRefundIn(session, merchantId, paymentId, amount, re
     );
   }
   const refund = await refundRepo.create({ merchantId, paymentId, amount, reason }, session);
+  await commands.recordIntent(session, {
+    type: 'create_refund',
+    merchantId,
+    aggregateId: String(refund._id),
+    gateway: reserved.gateway,
+  });
   await ledgerService.post(
     merchantId,
     [
@@ -66,7 +73,7 @@ export async function reserveRefundIn(session, merchantId, paymentId, amount, re
  * charged twice. Books the money received (Dr gateway_receivable / Cr refunds_payable) and a pending full refund, in the
  * caller's transaction. The payment keeps its terminal status; the resolver sends the refund through the normal path (D21).
  * @param {import('mongoose').ClientSession} session
- * @param {{ _id: unknown, merchantId: unknown, amount: number }} payment
+ * @param {{ _id: unknown, merchantId: unknown, amount: number, gateway: string }} payment
  */
 export async function reserveOrphanRefundIn(session, payment) {
   const merchantId = String(payment.merchantId);
@@ -81,6 +88,12 @@ export async function reserveOrphanRefundIn(session, payment) {
     },
     session,
   );
+  await commands.recordIntent(session, {
+    type: 'create_refund',
+    merchantId,
+    aggregateId: String(refund._id),
+    gateway: payment.gateway,
+  });
   await ledgerService.post(
     merchantId,
     [
@@ -129,9 +142,13 @@ export async function requestRefund(deps, merchantId, paymentId, input) {
       await cancelReservation(merchantId, String(refund._id));
       throw err;
     }
+    // Anything that is not a gateway answer (a crash, a bug) leaves the refund pending: the reconciler picks it up by reference.
+    if (!(err instanceof GatewayError)) throw err;
     const unknown = await refundRepo.markUnknown(String(refund._id));
+    await commands.recordOutcome('create_refund', String(refund._id), 'unknown');
     return refundView(unknown ?? refund);
   }
+  await commands.recordOutcome('create_refund', String(refund._id), 'sent');
   return refundView(refund);
 }
 
@@ -161,4 +178,5 @@ export async function cancelReservation(merchantId, refundId) {
   } finally {
     await session.endSession();
   }
+  await commands.recordOutcome('create_refund', refundId, 'rejected');
 }

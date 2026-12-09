@@ -51,10 +51,10 @@
 
 ## Quality round (B1-B5, F1-F6, A1-A8)
 
-Next step: B2.
+Next step: B3.
 
 - [x] B1 flake not reproduced (20-run proofs, D42); root cause NOT found, left open
-- [ ] B2 durable gateway-command outbox, crash-injection tests
+- [x] B2 durable gateway-command log, crash injection at each step (D43)
 - [ ] B3 OpenAPI 3.1 from Zod, contract test, /api/v1/docs
 - [ ] B4 Stryker on ledger, state machine, refund, idempotency; score >= 85%; CI gate
 - [ ] B5 API key scopes and rotation, webhook secret rotation, audit log, CSP, services coverage >= 95%

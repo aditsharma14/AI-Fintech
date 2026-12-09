@@ -5,6 +5,7 @@ import { OutboxEvent } from '../models/outboxEvent.js';
 import { Refund } from '../models/refund.js';
 import { ReconException } from '../models/reconException.js';
 import { BalanceDelta } from '../models/balanceDelta.js';
+import { GatewayCommand } from '../models/gatewayCommand.js';
 
 /** @param {import('mongoose').Model<any>} model @param {string[]} fields group-by fields @returns {Promise<Array<{ labels: Record<string, string>, value: number }>>} */
 async function countsBy(model, fields, match = {}) {
@@ -42,19 +43,44 @@ async function unfoldedDeltas() {
 
 /** @returns {Promise<import('../lib/metrics.js').Family[]>} */
 export async function collectMetrics() {
-  const [payments, webhooks, outbox, refunds, recon, deferredAge, outboxAge, refundAge, deltas] =
-    await Promise.all([
-      countsBy(Payment, ['gateway', 'status']),
-      countsBy(WebhookEvent, ['status']),
-      countsBy(OutboxEvent, ['status']),
-      countsBy(Refund, ['status']),
-      countsBy(ReconException, ['reason'], { status: 'open' }),
-      oldestAge(WebhookEvent, { status: 'deferred' }, 'createdAt'),
-      oldestAge(OutboxEvent, { status: 'pending' }, 'createdAt'),
-      oldestAge(Refund, { status: { $in: ['pending', 'unknown'] } }, 'updatedAt'),
-      unfoldedDeltas(),
-    ]);
+  const [
+    payments,
+    webhooks,
+    outbox,
+    refunds,
+    recon,
+    deferredAge,
+    outboxAge,
+    refundAge,
+    deltas,
+    commands,
+    commandAge,
+  ] = await Promise.all([
+    countsBy(Payment, ['gateway', 'status']),
+    countsBy(WebhookEvent, ['status']),
+    countsBy(OutboxEvent, ['status']),
+    countsBy(Refund, ['status']),
+    countsBy(ReconException, ['reason'], { status: 'open' }),
+    oldestAge(WebhookEvent, { status: 'deferred' }, 'createdAt'),
+    oldestAge(OutboxEvent, { status: 'pending' }, 'createdAt'),
+    oldestAge(Refund, { status: { $in: ['pending', 'unknown'] } }, 'updatedAt'),
+    unfoldedDeltas(),
+    countsBy(GatewayCommand, ['type', 'status']),
+    oldestAge(GatewayCommand, { status: { $in: ['intent', 'sent', 'unknown'] } }, 'updatedAt'),
+  ]);
   return [
+    {
+      name: 'aegis_gateway_commands_by_status',
+      help: 'Outbound gateway commands by type and status (intent = call may not have completed).',
+      type: 'gauge',
+      samples: commands,
+    },
+    {
+      name: 'aegis_gateway_command_oldest_open_age_seconds',
+      help: 'Age of the oldest gateway command that is not settled (crash recovery lag).',
+      type: 'gauge',
+      samples: [{ labels: {}, value: commandAge }],
+    },
     {
       name: 'aegis_payments_by_status',
       help: 'Payments by gateway and status (outcomes by gateway).',

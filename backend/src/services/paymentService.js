@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { GatewayError, conflict, notFound } from '../lib/errors.js';
 import { buildPage } from '../lib/pagination.js';
 import * as orderRepo from '../repositories/orderRepo.js';
+import { runTransaction } from '../db/transaction.js';
+import * as commands from './gatewayCommands.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
 import * as ledgerRepo from '../repositories/ledgerRepo.js';
@@ -51,13 +53,26 @@ export async function createPayment(deps, merchantId, orderId, input) {
   if (!order) throw notFound('Order not found');
   if (order.status === 'paid') throw conflict('Order is already paid', 'ORDER_ALREADY_PAID');
 
-  const payment = await paymentRepo.create({
-    merchantId,
-    orderId: order._id,
-    gateway: input.gateway,
-    riskContext: hashRiskContext(merchantId, input.riskContext),
-    amount: order.amount,
-    currency: order.currency,
+  // The payment and the intent to call the gateway are stored together, before the call (B2).
+  const payment = await runTransaction('payment_create', async (session) => {
+    const created = await paymentRepo.create(
+      {
+        merchantId,
+        orderId: order._id,
+        gateway: input.gateway,
+        riskContext: hashRiskContext(merchantId, input.riskContext),
+        amount: order.amount,
+        currency: order.currency,
+      },
+      session,
+    );
+    await commands.recordIntent(session, {
+      type: 'create_payment',
+      merchantId,
+      aggregateId: String(created._id),
+      gateway: input.gateway,
+    });
+    return created;
   });
   // AI scoring is NOT done here: it runs later in the worker (riskScorer), so a slow or dead AI never delays a payment (D26).
   // Definite rejection: nothing exists at the gateway, so the payment fails now. Unknown outcome (timeout): the
@@ -74,6 +89,7 @@ export async function createPayment(deps, merchantId, orderId, input) {
   } catch (err) {
     if (err instanceof GatewayError && err.outcome === 'rejected') {
       await transition(merchantId, String(payment._id), 'failed', { reason: 'gateway_rejected' });
+      await commands.recordOutcome('create_payment', String(payment._id), 'rejected');
     }
     throw err;
   }
@@ -85,6 +101,7 @@ export async function createPayment(deps, merchantId, orderId, input) {
       expiresAt: new Date(Date.now() + 15 * 60 * 1000),
     },
   });
+  await commands.recordOutcome('create_payment', String(payment._id), 'confirmed');
   return paymentView(pending);
 }
 
