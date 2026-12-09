@@ -39,8 +39,8 @@
 
 ## SDE-3 round (S1-S9)
 
-- [ ] S1 webhook ingest bottleneck (measure, explain, fix, re-measure; snapshot read vs scan)
-- [ ] S2 honest AI evaluation (shifted generator, calibration, version in /score)
+- [x] S1 webhook ingest bottleneck (measure, explain, fix, re-measure; snapshot read vs scan)
+- [x] S2 honest AI evaluation (shifted generator, calibration, version in /score)
 - [ ] S3 failure proofs (failover, multi-worker, chaos in CI)
 - [ ] S4 reconciliation of refunds and fees
 - [ ] S5 frontend product quality, Playwright e2e, axe
