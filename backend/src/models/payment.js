@@ -36,6 +36,8 @@ const schema = new mongoose.Schema(
     // Trace id of the request that created the payment, so worker jobs on it continue the same trace.
     traceId: { type: String },
     settledAt: { type: Date },
+    // Net payout booked so far; below the net amount until a partial settlement is completed.
+    settledNet: { type: Number, default: 0 },
     riskPending: { type: Boolean, default: true },
     // Salted hashes (per merchant) of caller-supplied risk identifiers: enough to count repeats, useless if leaked.
     riskContext: {

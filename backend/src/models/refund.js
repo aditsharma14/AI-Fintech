@@ -11,6 +11,8 @@ const schema = new mongoose.Schema(
       min: 1,
       validate: { validator: Number.isSafeInteger, message: 'must be integer paise' },
     },
+    // Set once reconciliation has booked this refund's negative settlement line (D36).
+    settledAt: { type: Date },
     status: {
       type: String,
       enum: ['pending', 'unknown', 'processed', 'failed'],

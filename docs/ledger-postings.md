@@ -74,4 +74,15 @@ using the net amount `A - F - G` (gross minus fee and GST):
 | bank               | A-F-G |       |
 | gateway_receivable |       | A-F-G |
 
-After settlement `gateway_receivable` for that payment is zero (proved by `reconciliation.test.js`, including a fast-check property). Refunds and chargebacks are not reconciled yet.
+After settlement `gateway_receivable` for that payment is zero (proved by `reconciliation.test.js`, including a fast-check property).
+
+**Partial settlement.** If the gateway pays only part of a row (`paidNet` below the net amount), only the paid part is booked (key `settle:<paymentId>:<date>`), `payment.settledNet` accumulates, `settledAt` stays unset and a `partial_settlement` exception is raised. A later file that lists the remainder completes it. Re-running a file books nothing twice.
+
+**Refund line (negative).** A refund the gateway processed appears as a negative row (`kind: 'refund'`, gross `-R`, no fee). Booking it (key `settle-refund:<refundId>`, reference = the payment) returns `gateway_receivable` to zero and reduces what the bank received:
+
+| Account            | Dr  | Cr  |
+| ------------------ | --- | --- |
+| gateway_receivable | R   |     |
+| bank               |     | R   |
+
+**Chargeback line (negative).** A row of `kind: 'chargeback'` is money the gateway took back for a dispute that we have no record of. It is never booked automatically: it raises `chargeback_unbooked` for a human, and the bank total still ties out because the bank really paid less. Rows for unknown payments or refunds raise `missing_in_ledger`; a refund we processed that the file omits raises `missing_in_settlement`. All of this is proved by `reconciliationRefunds.test.js`, including a fast-check property over random capture and refund histories.

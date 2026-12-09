@@ -41,8 +41,8 @@
 
 - [x] S1 webhook ingest bottleneck (measure, explain, fix, re-measure; snapshot read vs scan)
 - [x] S2 honest AI evaluation (shifted generator, calibration, version in /score)
-- [ ] S3 failure proofs (failover, multi-worker, chaos in CI)
-- [ ] S4 reconciliation of refunds and fees
+- [ ] S3 failure proofs (failover and multi-worker tests done; chaos CI job pending first green run)
+- [x] S4 reconciliation of refunds, chargebacks, partial settlement
 - [ ] S5 frontend product quality, Playwright e2e, axe
 - [ ] S6 untested failure-mode rows
 - [ ] S7 OpenTelemetry decision, Prometheus alert rules checked in CI

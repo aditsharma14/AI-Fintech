@@ -11,6 +11,8 @@ const REASONS = {
   amount_mismatch: 'Amount differs from the gateway file',
   fee_mismatch: 'Fee or GST differs from the gateway file',
   bank_total_mismatch: 'Bank credit differs from the file total',
+  partial_settlement: 'Paid in part: the remainder is still owed by the gateway',
+  chargeback_unbooked: 'Chargeback taken by the gateway, not booked in our ledger',
 };
 
 const money = (/** @type {number | null} */ v) => (v === null ? '-' : formatPaise(v));
