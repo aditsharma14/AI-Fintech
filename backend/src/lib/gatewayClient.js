@@ -1,5 +1,5 @@
 // HTTP client for the (mock) gateways; the only place the API talks to a gateway.
-import { AppError } from './errors.js';
+import { GatewayError } from './errors.js';
 
 /**
  * @typedef {{
@@ -19,11 +19,12 @@ export function createGatewayClient(config) {
         headers: { 'content-type': 'application/json' },
         signal: AbortSignal.timeout(config.GATEWAY_TIMEOUT_MS),
       });
-      if (!res.ok) throw new Error(`gateway responded ${res.status}`);
+      if (res.status >= 400 && res.status < 500) throw new GatewayError('rejected');
+      if (!res.ok) throw new GatewayError('unknown');
       return await res.json();
-    } catch {
-      // Gateway internals are not leaked to API clients.
-      throw new AppError(502, 'GATEWAY_ERROR', 'Payment gateway unavailable');
+    } catch (err) {
+      // Gateway internals are not leaked to API clients. Only an explicit 4xx is a definite "nothing happened".
+      throw err instanceof GatewayError ? err : new GatewayError('unknown');
     }
   }
   return {

@@ -14,6 +14,19 @@ export class AppError extends Error {
   }
 }
 
+/**
+ * A gateway call that did not succeed. `rejected` means the gateway definitely did nothing (4xx), so callers may
+ * undo local state; `unknown` (timeout, network, 5xx) means it may have acted, so callers must keep state and reconcile.
+ */
+export class GatewayError extends AppError {
+  /** @param {'rejected' | 'unknown'} outcome */
+  constructor(outcome) {
+    super(502, 'GATEWAY_ERROR', 'Payment gateway unavailable');
+    this.name = 'GatewayError';
+    this.outcome = outcome;
+  }
+}
+
 /** @param {string} message @param {string} [code] */
 export const badRequest = (message, code = 'BAD_REQUEST') => new AppError(400, code, message);
 /** @param {string} [message] */
