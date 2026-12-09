@@ -32,7 +32,7 @@
 - [x] P2-3 observability
 - [x] P2-4 load benchmark
 - [x] P2-5 domain fraud features
-- [ ] P3-1 failure-modes.md
-- [ ] P3-2 threat-model.md
-- [ ] P3-3 runbook.md
-- [ ] P3-4 scaling.md
+- [x] P3-1 failure-modes.md
+- [x] P3-2 threat-model.md
+- [x] P3-3 runbook.md
+- [x] P3-4 scaling.md

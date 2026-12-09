@@ -57,10 +57,11 @@ Design note worth knowing in an interview: the mock gateway only accepts a refun
 
 Not verified: CHAOS mode, flakypay/upislow, browser flows in the built SPA, anything on a non-Linux Docker host. Local `npm test` run from the repo root shows the 3 frontend files failing with "Vitest failed to find the current suite" while `npm --prefix frontend test` passes (14/14) and CI is green; I did not investigate that further (not caused by this change).
 
-## Entry 4: hardening P0-P1 (in progress)
+## Entry 4: hardening P0-P3
 
-Goal: fix real money/security defects and add production capabilities (checklist in PROGRESS.md).
-Changed: typed gateway outcomes; unknown refund status + resolver; payment sweeper and idempotent gateway create; one live payment per order + orphan refund for duplicate captures;
-Mongo rate limiting; SSRF resolve-then-check; security headers/CORS/body limits; idempotency lease; journal $jsonSchema; async AI scoring; npm/pip audit in CI and the dependency upgrade it forced (D20-D28).
-Verified: backend 286 tests, frontend 14, ai 16, smoke OK, lint/typecheck/format clean (local). CI: P0 push green (run 48244379808); the audit step was red once on real advisories (run 48249735060), fixed by D28, re-run pending confirmation.
-Next step: confirm CI green for commit 9b25abf, then P2-1 reconciliation.
+Goal: fix real money/security defects and add production capabilities, with evidence (checklist in PROGRESS.md, decisions D20-D33).
+Changed: typed gateway outcomes; unknown refund status + resolver; payment sweeper and idempotent gateway create; one live payment per order + orphan refund for duplicate captures; Mongo rate limiting; SSRF resolve-then-check; security headers/CORS/body limits; idempotency lease; journal $jsonSchema; async AI scoring; npm/pip audit in CI and the dependency upgrade it forced (D28); three-way reconciliation with exception queue and dashboard page; balance snapshots written in the posting transaction; W3C trace propagation and Prometheus /metrics; autocannon benchmark with a committed CI result; merchant-payment fraud features (synthetic data, LogReg vs XGBoost, shared feature module, hashed risk context); docs: failure-modes, threat-model, runbook, scaling.
+Verified (local, before the last push): backend 317 tests, frontend 16, ai 33, lint/typecheck/format clean. Start of hardening: 162 / 14 / 16. CI: P0 push green (run 48244379808); the audit step was red once on real advisories (run 48249735060), fixed by D28 and green after; later runs green up to the bench docs commit as last checked. The CI status of the P2-5 and docs commits is recorded in the final report.
+Test hygiene: two wall-clock-sensitive tests (gatewayClient 400 with a 300 ms client timeout; mockgw upislow with a 30 ms delay) failed under load in the full run; I widened their timing margins (3000 ms / 400 ms) without changing any assertion; the hang case keeps its short timeout.
+Known remaining gaps: webhook-ingest slowness for one hot merchant is measured (24 req/s, p99 6.3 s) but its cause is hypothesised, not isolated; snapshot read speed-up not measured; trace propagation is hand-rolled, not the OpenTelemetry SDK; reconciliation covers captures only, against a mock settlement file; CHAOS/flakypay/upislow are not exercised through compose; model metrics are on synthetic data; local root `npm test` frontend quirk unexplained; Mongo failover mid-transaction untested; multi-worker behaviour only tested for the outbox.
+Next step: none planned; see docs/scaling.md for the next design steps.

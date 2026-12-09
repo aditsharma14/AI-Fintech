@@ -43,3 +43,7 @@ PaySim, a synthetic mobile-money simulator ([Lopez-Rojas et al.](https://www.kag
   payments are PAYMENT-like. The model demonstrates the pipeline (features shared by training and serving, cost-based
   thresholds, explanations, safe integration), not production fraud accuracy.
 - The balance-error feature needs sender balances that merchant payments do not have; when absent it is 0.
+
+## Merchant-payment model (served)
+
+The model Flask serves is `merchant_v1`: features in `fraud/merchant.py` (velocity per merchant, card token and IP in the last hour, amount vs merchant median, new device, hour), trained by `scripts/train_merchant.py` (also run in the Docker build) on **synthetic data** from `fraud/merchant.py:generate` (seeded; 2% fraud; card testing, takeover and burst patterns, 15% disguised). `notebooks/03_merchant_fraud.ipynb` (committed with outputs) compares LogReg and XGBoost; `reports/merchant_fraud_eval.json` holds the numbers (XGBoost PR-AUC 0.827 vs 0.019 base rate; precision 0.67 / recall 0.82 at a threshold chosen under an assumed 100:1 miss-to-false-alarm cost). These show the model learns the generator, not real fraud. The PaySim notes above apply only to the older notebooks.
