@@ -120,11 +120,13 @@ describe('flakypay', () => {
 
 /** A sleep the test controls: each call waits until `release` is called, so ordering never depends on wall-clock margins. */
 function controlledSleep() {
-  /** @type {{ ms: number, resolve: () => void }[]} */
+  /** @type {{ ms: number, resolve: (v?: void) => void }[]} */
   const waiting = [];
   return {
     sleep: (/** @type {number} */ ms) =>
-      new Promise((/** @type {() => void} */ resolve) => waiting.push({ ms, resolve })),
+      new Promise((/** @type {(v?: void) => void} */ resolve) => {
+        waiting.push({ ms, resolve });
+      }),
     waiting,
     /** Releases everything currently waiting. */
     release: () => waiting.splice(0).forEach((w) => w.resolve()),

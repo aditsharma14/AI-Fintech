@@ -10,7 +10,9 @@ import { foldDeltas } from '../src/services/balanceCheckpoint.js';
 import * as settlement from '../src/services/settlementService.js';
 
 vi.mock('../src/services/settlementService.js', async (importOriginal) => {
-  const real = await importOriginal();
+  const real = /** @type {typeof import('../src/services/settlementService.js')} */ (
+    await importOriginal()
+  );
   return { ...real, capture: vi.fn(real.capture) };
 });
 
