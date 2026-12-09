@@ -1,4 +1,4 @@
-"""Flask scoring service: POST /score (token protected) and GET /health. It only scores; it never acts on payments."""
+"""Flask scoring service: POST /score (token protected) and GET /health. It scores and answers read-only questions; it never touches MongoDB or moves money."""
 import hmac
 import logging
 import os
@@ -43,7 +43,7 @@ def _run(scorer, req):
     )
 
 
-def create_app(token=None, model_path=None, shadow_model_path=None, metrics_token=None):
+def create_app(token=None, model_path=None, shadow_model_path=None, metrics_token=None, copilot=None):
     app = Flask(__name__)
     token = token if token is not None else os.environ.get("AI_INTERNAL_TOKEN")
     if not token:
@@ -61,6 +61,13 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
     monitor = DriftMonitor(reference) if reference else None
     counters = {"scored": 0, "shadow_scored": 0, "shadow_disagreements": 0, "shadow_errors": 0}
     counters_lock = threading.Lock()
+
+    # Ops Copilot (A3): built from docs/ when DOCS_DIR exists (or injected by tests); otherwise /copilot/ask answers 503.
+    docs_dir = os.environ.get("DOCS_DIR", os.path.join(os.path.dirname(__file__), "..", "docs"))
+    if copilot is None and os.path.isdir(docs_dir):
+        from rag.service import make_copilot
+
+        copilot = make_copilot(docs_dir)
 
     log = logging.getLogger("aegis.ai")
     traceparent = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
@@ -81,6 +88,21 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
     @app.get("/health")
     def health():
         return jsonify({"status": "ok", "model": scorer.kind, "modelVersion": scorer.version})
+
+    @app.post("/copilot/ask")
+    def copilot_ask():
+        if not hmac.compare_digest(request.headers.get("X-Internal-Token", "").encode(), token.encode()):
+            return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid token"}}), 401
+        if copilot is None:
+            return jsonify({"error": {"code": "COPILOT_UNAVAILABLE", "message": "no docs index"}}), 503
+        question = (request.get_json(silent=True) or {}).get("question")
+        if not isinstance(question, str) or not 3 <= len(question.strip()) <= 500:
+            return jsonify({"error": {"code": "VALIDATION_ERROR", "message": "question: 3 to 500 characters"}}), 400
+        try:
+            return jsonify(copilot.ask(question.strip()))
+        except Exception as e:  # LLM timeout or invalid output: the copilot is advisory, so say so rather than guess
+            log.warning("copilot failed: %s", e)
+            return jsonify({"error": {"code": "COPILOT_FAILED", "message": "the assistant could not answer"}}), 502
 
     @app.post("/score")
     def score():

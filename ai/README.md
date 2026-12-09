@@ -62,3 +62,22 @@ Serving uses the same code as training: `fraud/merchant.py` builds features for 
 - **Serving choice.** `scripts/train_merchant.py` serves the model with the best PR-AUC on the *shifted* holdout (logistic regression; XGBoost wins in-distribution only). The other is saved as `model/candidate.joblib`. `model/registry.json` records, for both, the version, a hash of the training data, metrics, shifted metrics and thresholds. Synthetic data; one hand-built shift.
 - **Drift.** `GET /metrics` (internal token, or the scrape-only `AI_METRICS_TOKEN` as a bearer) exposes `aegis_ai_feature_psi{feature}` over the last 500 inputs against training. Above 0.25 is a major shift; the `AiFeatureDrift` alert and the runbook section cover it.
 - **Shadow.** Set `SHADOW_MODEL_PATH` to score every request with a candidate as well: both scores and versions are logged on one `shadow` line and counted; the response is the live answer only.
+
+## Ops Copilot (RAG over docs/, A3)
+
+`POST /copilot/ask` (internal token) answers questions from the six docs, citing chunk ids such as `runbook#stuck-refunds`.
+Chunk by heading (`rag/chunker.py`), BM25 + dense cosine fused by reciprocal rank fusion (`rag/retrieve.py`), cited JSON
+sentences validated twice (here and in Express), "I don't know" when the corpus does not cover the question
+(`rag/copilot.py`). Rebuild the index with `python scripts/build_rag_index.py`; run the eval with `python scripts/eval_rag.py`
+or `pytest -m eval`. See D47 and `notebooks/04_rag_retrieval.ipynb`.
+
+Eval set: 42 answerable + 8 unanswerable questions (`rag/eval_set.json`). **Fake provider (CI)**, from `reports/rag_eval_fake.json`:
+recall@5 / MRR are BM25 0.905 / 0.804, dense 0.643 / 0.451, hybrid 0.786 / 0.684; groundedness 1.0 (extractive stand-in, so by
+construction), answer rate 0.952, "I don't know" accuracy 0.75. With the fake the dense ranker is a hashed bag of words, so
+hybrid trails BM25 here; the Ollama numbers are the ones to read for retrieval quality.
+
+**Local Ollama run (`nomic-embed-text`, retrieval only, `reports/rag_eval_ollama.json`)**: BM25 recall@5 / MRR 0.905 / 0.816,
+dense 0.976 / 0.949, hybrid 0.952 / 0.908. With real embeddings dense beats BM25, and RRF with equal weights lands between
+the two (one question behind dense); it is more robust than BM25 but did not beat dense on this set. Generation was not run
+locally: the configured `qwen2.5:7b-instruct` is not installed here and a CPU pass over 50 questions with another model was
+too slow, so answer-quality metrics (groundedness, "I don't know" accuracy) exist for the fake provider only.

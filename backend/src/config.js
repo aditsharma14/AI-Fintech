@@ -15,6 +15,7 @@ const schema = z.object({
   AI_URL: z.string().optional(),
   AI_INTERNAL_TOKEN: z.string().default('dev-internal-token'),
   AI_TIMEOUT_MS: z.coerce.number().int().default(2000),
+  COPILOT_TIMEOUT_MS: z.coerce.number().int().default(30000),
   MOCKGW_URL: z.string().default('http://localhost:4000'),
   GATEWAY_TIMEOUT_MS: z.coerce.number().int().default(5000),
   // Rate limits (D22). Tests default to "unlimited" so unrelated suites are not throttled.

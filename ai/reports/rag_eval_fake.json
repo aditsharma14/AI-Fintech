@@ -1,0 +1,27 @@
+{
+  "retrieval": {
+    "bm25": {
+      "recall@5": 0.905,
+      "mrr": 0.804
+    },
+    "dense": {
+      "recall@5": 0.643,
+      "mrr": 0.451
+    },
+    "hybrid": {
+      "recall@5": 0.786,
+      "mrr": 0.684
+    }
+  },
+  "answers": {
+    "groundedness": 1.0,
+    "answer_rate": 0.952,
+    "idk_accuracy": 0.75,
+    "questions": 50
+  },
+  "provider": "fake",
+  "model": "fake-1",
+  "embed_model": "fake-embed-1",
+  "chunks": 88,
+  "questions": 50
+}

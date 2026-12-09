@@ -9,6 +9,7 @@ import { ReconciliationPage } from './pages/ReconciliationPage.jsx';
 import { LedgerPage } from './pages/LedgerPage.jsx';
 import { DeliveriesPage } from './pages/DeliveriesPage.jsx';
 import { ApiKeysPage } from './pages/ApiKeysPage.jsx';
+import { CopilotPage } from './pages/CopilotPage.jsx';
 import { TestCheckoutPage } from './pages/TestCheckoutPage.jsx';
 
 function Protected({ children }) {
@@ -35,6 +36,7 @@ export function App() {
         <Route path="/reconciliation" element={<ReconciliationPage />} />
         <Route path="/deliveries" element={<DeliveriesPage />} />
         <Route path="/api-keys" element={<ApiKeysPage />} />
+        <Route path="/copilot" element={<CopilotPage />} />
         <Route path="/checkout" element={<TestCheckoutPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/payments" replace />} />

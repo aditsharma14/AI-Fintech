@@ -1,0 +1,22 @@
+{
+  "retrieval": {
+    "bm25": {
+      "recall@5": 0.905,
+      "mrr": 0.816
+    },
+    "dense": {
+      "recall@5": 0.976,
+      "mrr": 0.949
+    },
+    "hybrid": {
+      "recall@5": 0.952,
+      "mrr": 0.908
+    }
+  },
+  "answers": null,
+  "provider": "ollama",
+  "model": "qwen2.5:7b-instruct",
+  "embed_model": "nomic-embed-text",
+  "chunks": 89,
+  "questions": 50
+}

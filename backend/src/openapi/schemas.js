@@ -135,5 +135,12 @@ export const reconException = z.object({
   note: z.string().nullable(),
   createdAt: date,
 });
+export const copilotAnswer = z.object({
+  answerable: z.boolean(),
+  answer: z.string(),
+  sentences: z.array(z.object({ text: z.string(), cites: z.array(z.string()) })),
+  retrieved: z.array(z.string()),
+  dropped: z.number().int(),
+});
 export const health = z.object({ status: z.string() });
 export const webhookReceipt = z.object({ duplicate: z.boolean(), status: z.string() });

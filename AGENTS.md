@@ -48,6 +48,8 @@ portfolio project. Correctness and tests beat feature count. Read these rules be
 - Small Conventional Commits, one logical change each. Never force-push or rewrite pushed history.
 - Decisions that were not obvious go in `docs/decisions.md` (context, decision, why).
 - Keep `PROGRESS.md` and `WORKLOG.md` current; they are how a resumed session finds its place.
-- The AI service only scores. It can never capture, refund or block a payment. If it is down,
-  the payment continues with decision "review".
+- The AI service scores and answers read-only questions (Ops Copilot, later evidence packs and investigations).
+  It never touches MongoDB, never captures, refunds or blocks a payment, and never takes an action: it can only
+  propose, and a human approves. Express sends it a minimal bundle, re-validates every response and stores only
+  what passes. If it is down, the payment continues with decision "review".
 - Prefer boring, explicit code. Small functions, focused files.

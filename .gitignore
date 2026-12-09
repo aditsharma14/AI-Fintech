@@ -14,4 +14,5 @@ __pycache__/
 ai/data/
 .ipynb_checkpoints/
 .stryker-tmp/
-reports/
+backend/reports/
+ai/rag/index/

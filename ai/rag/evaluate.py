@@ -1,0 +1,56 @@
+"""Evaluate retrieval and answering against the labelled question set (A3/A8): recall@5, MRR, groundedness, "I don't know" accuracy."""
+import json
+import os
+
+from rag.bm25 import tokenize
+from rag.copilot import IDK, _support
+
+EVAL_PATH = os.path.join(os.path.dirname(__file__), "eval_set.json")
+SUPPORT_MIN = 0.5
+
+
+def load_eval(path=EVAL_PATH):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def retrieval_metrics(retriever, items, mode, k=5, depth=10):
+    hits, rr = 0, 0.0
+    for it in items:
+        ranked = [c.id for c, _ in retriever.search(it["q"], depth, mode)]
+        ranks = [ranked.index(e) + 1 for e in it["expect"] if e in ranked]
+        hits += bool(ranks and min(ranks) <= k)
+        rr += 1.0 / min(ranks) if ranks else 0.0
+    n = len(items)
+    return {"recall@5": round(hits / n, 3), "mrr": round(rr / n, 3)}
+
+
+def answer_metrics(copilot, data):
+    """groundedness: of all sentences emitted, the share that cite a retrieved chunk and are supported by its text.
+    idk_accuracy: unanswerable questions refused. answer_rate: answerable questions that got an answer."""
+    by_id = {c.id: c for c in copilot.retriever.chunks}
+    sentences = grounded = 0
+    answered = 0
+    for it in data["answerable"]:
+        res = copilot.ask(it["q"])
+        answered += res["answerable"]
+        for s in res["sentences"]:
+            sentences += 1
+            ok = s["cites"] and all(c in res["retrieved"] for c in s["cites"])
+            ok = ok and all(_support(s["text"], by_id[c].text) >= SUPPORT_MIN for c in s["cites"])
+            grounded += bool(ok)
+    refused = sum(copilot.ask(it["q"])["answer"] == IDK for it in data["unanswerable"])
+    return {
+        "groundedness": round(grounded / sentences, 3) if sentences else 0.0,
+        "answer_rate": round(answered / len(data["answerable"]), 3),
+        "idk_accuracy": round(refused / len(data["unanswerable"]), 3),
+        "questions": len(data["answerable"]) + len(data["unanswerable"]),
+    }
+
+
+def run_eval(retriever, copilot, data=None):
+    data = data or load_eval()
+    return {
+        "retrieval": {m: retrieval_metrics(retriever, data["answerable"], m) for m in ("bm25", "dense", "hybrid")},
+        "answers": answer_metrics(copilot, data),
+    }

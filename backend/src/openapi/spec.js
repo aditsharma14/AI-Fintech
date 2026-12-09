@@ -7,6 +7,7 @@ import * as ledger from '../routes/ledger.js';
 import * as hooks from '../routes/merchantWebhooks.js';
 import * as orders from '../routes/orders.js';
 import * as payments from '../routes/payments.js';
+import * as copilot from '../routes/copilot.js';
 import * as recon from '../routes/reconciliation.js';
 import * as refunds from '../routes/refunds.js';
 
@@ -307,6 +308,16 @@ export const OPERATIONS = [
     pathParams: ['id'],
     body: recon.resolveSchema,
     data: s.reconException,
+  },
+  {
+    method: 'post',
+    path: '/copilot/ask',
+    id: 'askCopilot',
+    tag: 'Copilot',
+    summary: 'Ask the Ops Copilot a question about the runbooks and docs',
+    permission: 'ledger:read',
+    body: copilot.askSchema,
+    data: s.copilotAnswer,
   },
   {
     method: 'post',

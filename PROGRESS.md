@@ -51,7 +51,7 @@
 
 ## Quality round (B1-B5, F1-F6, A1-A8)
 
-Next step: A2, A3, A5, F6, then F1-F5, A4, A6-A8, B5, B4 last.
+Next step: A5 (agentic investigation).
 
 - [x] B1 flake not reproduced (20-run proofs, D42); root cause NOT found, left open
 - [x] B2 durable gateway-command log, crash injection at each step (D43)
@@ -66,7 +66,7 @@ Next step: A2, A3, A5, F6, then F1-F5, A4, A6-A8, B5, B4 last.
 - [ ] F6 public demo (MSW, GitHub Pages), excluded from normal builds
 - [x] A1 serving default by shifted eval, registry, PSI metric and alert, shadow mode (D45)
 - [x] A2 LLM layer: fake and ollama providers, pydantic output, retries, timeout, cache, accounting (D46)
-- [ ] A3 RAG Ops Copilot, hybrid retrieval, 40-question eval, notebook, endpoint, panel
+- [x] A3 RAG Ops Copilot, hybrid retrieval, 40-question eval, notebook, endpoint, panel
 - [ ] A4 grounded chargeback evidence pack
 - [ ] A5 read-only investigation agent, proposals, 15-scenario eval
 - [ ] A6 red-team suite
