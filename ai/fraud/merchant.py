@@ -3,6 +3,7 @@ so a feature can never be computed differently at training and serving time.
 
 All data produced here is SYNTHETIC: it encodes plausible fraud patterns chosen by the author, it is not measured from real payments.
 """
+import inspect
 import math
 
 import numpy as np
@@ -109,3 +110,55 @@ def generate(n, seed=7, fraud_rate=0.02):
             "is_fraud": is_fraud.astype(int),
         }
     )
+
+
+def is_probe(df):
+    """The held-out attack: one IP spraying many different cards at normal amounts and hours (absent from `generate`)."""
+    return (df["ip_velocity"] >= 8) & (df["token_velocity"] <= 2) & df["amount_to_median"].between(0.5, 2)
+
+
+def generate_shifted(n, seed=7, fraud_rate=0.05):
+    """Held-out variant with a DIFFERENT distribution from `generate`: higher fraud rate, a noisier legitimate population
+    (wider amounts, later hours, more new devices, more traffic) and a fourth attack, IP-spraying probes, that the training
+    generator never produces. Used only to measure how far performance drops when the world differs from the generator."""
+    rng = np.random.default_rng(seed)
+    is_fraud = rng.random(n) < fraud_rate
+    kind = rng.choice(["probe", "testing", "takeover", "burst"], size=n, p=[0.35, 0.15, 0.25, 0.25])
+    disguised = is_fraud & (rng.random(n) < 0.15)
+    ratio = rng.lognormal(0.0, 0.9, n)
+    hour = np.clip(np.round(rng.normal(13, 5.5, n)), 0, 23).astype(int)
+    merchant_velocity = 1 + rng.poisson(5, n)
+    token_velocity = 1 + rng.poisson(0.15, n)
+    ip_velocity = 1 + rng.poisson(0.3, n)
+    new_device = rng.random(n) < 0.4
+
+    f = is_fraud & ~disguised
+    p, t, k, b = (f & (kind == x) for x in ("probe", "testing", "takeover", "burst"))
+    ratio[p] = rng.lognormal(0.1, 0.3, p.sum())
+    ip_velocity[p] = 8 + rng.poisson(6, p.sum())
+    token_velocity[p] = 1 + rng.poisson(0.3, p.sum())
+    new_device[p] = rng.random(p.sum()) < 0.5
+    ratio[t] = rng.lognormal(-1.5, 0.4, t.sum())
+    token_velocity[t] = 4 + rng.poisson(4, t.sum())
+    ip_velocity[t] = 5 + rng.poisson(5, t.sum())
+    ratio[k] = rng.lognormal(1.8, 0.5, k.sum())
+    hour[k] = np.where(rng.random(k.sum()) < 0.7, rng.integers(0, 6, k.sum()), rng.integers(0, 24, k.sum()))
+    new_device[k] = rng.random(k.sum()) < 0.85
+    merchant_velocity[b] = 15 + rng.poisson(10, b.sum())
+    token_velocity[b] = 2 + rng.poisson(2, b.sum())
+    return pd.DataFrame(
+        {
+            "amount_rupees": np.round(ratio * 800.0, 2),
+            "hour": hour,
+            "amount_to_median": ratio,
+            "merchant_velocity": merchant_velocity,
+            "token_velocity": token_velocity,
+            "ip_velocity": ip_velocity,
+            "new_device": new_device.astype(int),
+            "is_fraud": is_fraud.astype(int),
+        }
+    )
+
+
+# Source of everything that defines the data and the features; hashed into the model version so a change cannot go unnoticed.
+GENERATOR_SOURCE = "".join(inspect.getsource(f) for f in (row_features, build_frame, generate, generate_shifted))

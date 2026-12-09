@@ -1,4 +1,7 @@
 """Trains and evaluates LogReg vs XGBoost on the SYNTHETIC merchant-payment data; used by the notebook, the build-time trainer and tests."""
+import hashlib
+import json
+
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, precision_recall_curve
@@ -67,3 +70,52 @@ def evaluate(train, test, seed=0):
         }
         fitted[name] = model
     return out, fitted
+
+
+def model_version(kind, model):
+    """Deterministic id of what was trained: schema, kind, feature list, hyperparameters and the generator/feature source."""
+    payload = json.dumps({"schema": merchant.SCHEMA, "kind": kind, "features": merchant.FEATURES, "model": repr(model), "generator": merchant.GENERATOR_SOURCE}, sort_keys=True)
+    return f"{merchant.SCHEMA}.{kind}.{hashlib.sha256(payload.encode()).hexdigest()[:8]}"
+
+
+def calibration_report(y, scores, bins=10):
+    """Reliability curve (equal-width bins), Brier score, the Brier of always predicting the base rate, and expected calibration error."""
+    y, scores = np.asarray(y, dtype=float), np.asarray(scores, dtype=float)
+    idx = np.minimum((scores * bins).astype(int), bins - 1)
+    rows, ece = [], 0.0
+    for b in range(bins):
+        m = idx == b
+        if m.any():
+            mean_pred, observed = float(scores[m].mean()), float(y[m].mean())
+            rows.append({"bin": b, "count": int(m.sum()), "mean_predicted": mean_pred, "observed_rate": observed})
+            ece += m.mean() * abs(mean_pred - observed)
+    base = float(y.mean())
+    return {"brier": float(np.mean((scores - y) ** 2)), "brier_baseline": base * (1 - base), "ece": float(ece), "bins": rows}
+
+
+def shift_report(models, metrics, shifted):
+    """Scores the already-trained models on the shifted holdout at the thresholds chosen in-distribution (no re-tuning)."""
+    x, y = merchant.build_frame(shifted), shifted["is_fraud"].to_numpy()
+    probe = merchant.is_probe(shifted).to_numpy() & (y == 1)
+    old = (y == 1) & ~probe
+    out = {}
+    for name, model in models.items():
+        s = model.predict_proba(x)[:, 1]
+        thr = metrics[name]["review_threshold"]
+        flagged = s >= thr
+        tp = int(np.sum(flagged & (y == 1)))
+        pr = float(average_precision_score(y, s))
+        out[name] = {
+            "threshold_used": thr,
+            "pr_auc_in_distribution": metrics[name]["pr_auc"],
+            "pr_auc_shifted": pr,
+            "pr_auc_drop": metrics[name]["pr_auc"] - pr,
+            "baseline_pr_auc_shifted": float(y.mean()),
+            "precision_shifted": tp / max(int(flagged.sum()), 1),
+            "recall_shifted": tp / max(int(y.sum()), 1),
+            "recall_on_new_attack": float(np.sum(flagged & probe) / max(probe.sum(), 1)),
+            "recall_on_known_attacks": float(np.sum(flagged & old) / max(old.sum(), 1)),
+            "new_attack_rows": int(probe.sum()),
+            "calibration_shifted": calibration_report(y, s),
+        }
+    return out

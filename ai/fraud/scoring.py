@@ -25,6 +25,7 @@ class HeuristicScorer:
 
     kind = "heuristic"
     schema = "heuristic"
+    version = "heuristic-v1"
     thresholds = DEFAULT_THRESHOLDS
 
     def score_merchant(self, *, amount_rupees, hour, amount_to_median, merchant_velocity, token_velocity, ip_velocity, new_device):
@@ -76,6 +77,7 @@ class ModelScorer:
         self.model = bundle["model"]
         self.thresholds = bundle.get("thresholds", DEFAULT_THRESHOLDS)
         self.schema = bundle.get("schema", "paysim_v1")
+        self.version = bundle.get("version", f"{self.schema}.{self.kind}.unversioned")
         self.features = merchant.FEATURES if self.schema == merchant.SCHEMA else FEATURES
         self.reason_text = merchant.REASON_TEXT if self.schema == merchant.SCHEMA else REASON_TEXT
         if list(bundle["features"]) != self.features:

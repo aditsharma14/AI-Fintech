@@ -27,3 +27,4 @@ class ScoreResponse(BaseModel):
     riskScore: float
     decision: Literal["allow", "review", "block"]
     topReasons: List[str]
+    modelVersion: str

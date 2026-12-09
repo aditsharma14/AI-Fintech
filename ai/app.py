@@ -43,7 +43,7 @@ def create_app(token=None, model_path=None):
 
     @app.get("/health")
     def health():
-        return jsonify({"status": "ok", "model": scorer.kind})
+        return jsonify({"status": "ok", "model": scorer.kind, "modelVersion": scorer.version})
 
     @app.post("/score")
     def score():
@@ -76,7 +76,7 @@ def create_app(token=None, model_path=None):
                 new_balance=None if req.newBalance is None else req.newBalance / 100,
             )
         value = round(min(max(value, 0.0), 1.0), 4)
-        return jsonify(ScoreResponse(riskScore=value, decision=decide(value, scorer.thresholds), topReasons=reasons).model_dump())
+        return jsonify(ScoreResponse(riskScore=value, decision=decide(value, scorer.thresholds), topReasons=reasons, modelVersion=scorer.version).model_dump())
 
     return app
 

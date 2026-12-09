@@ -27,14 +27,14 @@ def post(client, body, token=TOKEN):
 def test_health_is_open_and_reports_model_kind(client):
     res = client.get("/health")
     assert res.status_code == 200
-    assert res.get_json() == {"status": "ok", "model": "heuristic"}
+    assert res.get_json() == {"status": "ok", "model": "heuristic", "modelVersion": "heuristic-v1"}
 
 
 def test_score_returns_the_contract_shape(client):
     res = post(client, OK_BODY)
     assert res.status_code == 200
     body = res.get_json()
-    assert set(body) == {"riskScore", "decision", "topReasons"}
+    assert set(body) == {"riskScore", "decision", "topReasons", "modelVersion"}
     assert 0 <= body["riskScore"] <= 1
     assert body["decision"] in ("allow", "review", "block")
     assert isinstance(body["topReasons"], list)

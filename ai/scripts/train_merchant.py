@@ -8,7 +8,7 @@ import joblib
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from fraud import merchant  # noqa: E402
-from fraud.evaluate import evaluate, split  # noqa: E402
+from fraud.evaluate import calibration_report, evaluate, model_version, shift_report, split  # noqa: E402
 
 
 def main(out_dir="."):
@@ -20,12 +20,22 @@ def main(out_dir="."):
         "model": fitted[best],
         "features": merchant.FEATURES,
         "schema": merchant.SCHEMA,
+        "version": model_version(best, fitted[best]),
         "thresholds": {"review": metrics[best]["review_threshold"], "block": metrics[best]["block_threshold"]},
     }
     os.makedirs(os.path.join(out_dir, "model"), exist_ok=True)
     os.makedirs(os.path.join(out_dir, "reports"), exist_ok=True)
     joblib.dump(bundle, os.path.join(out_dir, "model", "model.joblib"))
-    report = {"data": "synthetic (fraud/merchant.py generate)", "selected": best, "metrics": metrics}
+    shifted = merchant.generate_shifted(20000, seed=11)
+    y_test = test["is_fraud"].to_numpy()
+    report = {
+        "data": "synthetic (fraud/merchant.py generate); shifted holdout: generate_shifted",
+        "selected": best,
+        "version": bundle["version"],
+        "metrics": metrics,
+        "shifted": shift_report(fitted, metrics, shifted),
+        "calibration_in_distribution": {k: calibration_report(y_test, m.predict_proba(merchant.build_frame(test))[:, 1]) for k, m in fitted.items()},
+    }
     with open(os.path.join(out_dir, "reports", "merchant_fraud_eval.json"), "w") as f:
         json.dump(report, f, indent=2)
     print(f"selected {best}: PR-AUC {metrics[best]['pr_auc']:.3f} (baseline {metrics[best]['baseline_pr_auc']:.3f})")

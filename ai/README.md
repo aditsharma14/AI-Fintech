@@ -47,3 +47,12 @@ PaySim, a synthetic mobile-money simulator ([Lopez-Rojas et al.](https://www.kag
 ## Merchant-payment model (served)
 
 The model Flask serves is `merchant_v1`: features in `fraud/merchant.py` (velocity per merchant, card token and IP in the last hour, amount vs merchant median, new device, hour), trained by `scripts/train_merchant.py` (also run in the Docker build) on **synthetic data** from `fraud/merchant.py:generate` (seeded; 2% fraud; card testing, takeover and burst patterns, 15% disguised). `notebooks/03_merchant_fraud.ipynb` (committed with outputs) compares LogReg and XGBoost; `reports/merchant_fraud_eval.json` holds the numbers (XGBoost PR-AUC 0.827 vs 0.019 base rate; precision 0.67 / recall 0.82 at a threshold chosen under an assumed 100:1 miss-to-false-alarm cost). These show the model learns the generator, not real fraud. The PaySim notes above apply only to the older notebooks.
+
+### How far to trust these numbers (S2)
+
+Every metric above is measured on data from **our own generator**, so it shows that the model recovers the generator's rules, not how it would perform on real fraud. Two checks (both committed with outputs in the notebook and in `reports/merchant_fraud_eval.json`) probe how fragile that is:
+
+- **Shifted holdout** (`fraud.merchant.generate_shifted`): 5% fraud, a noisier legitimate population, and a fourth attack (IP-spraying probes) that training never produces. Scored at the in-distribution thresholds, no re-tuning. XGBoost PR-AUC falls from 0.827 to 0.575, and it flags only 8% of the new attack (77% of the known attacks); the logistic regression falls from 0.805 to 0.724 but flags all of the new attack.
+- **Calibration** (reliability curve, Brier score vs predicting the base rate, ECE): XGBoost is well calibrated in-distribution (Brier 0.0044 vs 0.0186 baseline, ECE 0.001) and degrades on the shifted data (Brier 0.033 vs 0.047). The balanced logistic regression is poorly calibrated (Brier 0.055, worse than the 0.019 baseline): use its scores for ranking only.
+
+Serving uses the same code as training: `fraud/merchant.py` builds features for both, `tests/test_honest_eval.py` checks that Flask goes through `merchant.row_features` and gets the same probability as the batch path. Every `/score` response and `/health` carries `modelVersion` (`schema.kind.hash` of the model, hyperparameters, feature list and generator source, or `heuristic-v1`); the backend stores it on the payment as `riskModelVersion`.
