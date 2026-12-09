@@ -12,6 +12,7 @@ const LEGAL = new Set([
   'created>pending',
   'pending>captured',
   'pending>failed',
+  'created>failed',
   'pending>expired',
   'captured>partially_refunded',
   'captured>refunded',

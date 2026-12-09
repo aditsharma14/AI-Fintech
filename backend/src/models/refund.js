@@ -18,6 +18,8 @@ const schema = new mongoose.Schema(
     },
     reason: { type: String },
     gatewayRefundId: { type: String },
+    // Refund of a capture we never applied to the payment (it was already failed/expired): the payment status stays terminal.
+    orphan: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

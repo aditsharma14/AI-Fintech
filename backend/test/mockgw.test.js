@@ -28,10 +28,16 @@ function setup(opts = {}) {
   return { gw, calls };
 }
 
-const create = (/** @type {ReturnType<typeof setup>} */ s, gateway = 'swiftpay') =>
+let refCounter = 0;
+/** Each call is a distinct payment unless the test passes a fixed reference (the gateway dedupes by reference). */
+const create = (
+  /** @type {ReturnType<typeof setup>} */ s,
+  gateway = 'swiftpay',
+  reference = `pay_${++refCounter}`,
+) =>
   request(s.gw.app)
     .post(`/gateways/${gateway}/payments`)
-    .send({ reference: 'pay_1', amount: 12345, currency: 'INR' });
+    .send({ reference, amount: 12345, currency: 'INR' });
 
 describe('swiftpay', () => {
   it('creates a payment and serves a checkout page with no card inputs', async () => {
@@ -49,7 +55,7 @@ describe('swiftpay', () => {
 
   it('Pay captures and sends a correctly signed payment.captured webhook', async () => {
     const s = setup();
-    const created = await create(s);
+    const created = await create(s, 'swiftpay', 'pay_1');
     const path = new URL(created.body.checkoutUrl).pathname;
     await request(s.gw.app).post(`${path}/action`).type('form').send({ action: 'pay' }).expect(303);
     await s.gw.drain();
@@ -166,6 +172,25 @@ describe('refunds', () => {
       'payment.captured',
       'refund.processed',
     ]);
+  });
+});
+
+describe('payment create idempotency and lookup by reference', () => {
+  it('creating twice with one reference returns the same payment; lookup finds it, unknown reference is 404', async () => {
+    const s = setup();
+    expect(
+      (await request(s.gw.app).get('/gateways/swiftpay/payments/by-reference/pay_1')).status,
+    ).toBe(404);
+    const a = await create(s, 'swiftpay', 'pay_1');
+    const b = await create(s, 'swiftpay', 'pay_1');
+    expect(b.status).toBe(201);
+    expect(b.body.gatewayPaymentId).toBe(a.body.gatewayPaymentId);
+    expect(s.gw.payments.size).toBe(1);
+    const found = await request(s.gw.app).get('/gateways/swiftpay/payments/by-reference/pay_1');
+    expect(found.body).toMatchObject({
+      gatewayPaymentId: a.body.gatewayPaymentId,
+      status: 'pending',
+    });
   });
 });
 

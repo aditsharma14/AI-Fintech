@@ -114,8 +114,9 @@ describe('payments', () => {
 
   it('lists with cursor pagination, filters and strict validation', async () => {
     const { token } = await registerMerchant(app);
-    const orderId = await makeOrder(token);
-    for (const gw of ['swiftpay', 'flakypay', 'upislow']) await makePayment(token, orderId, gw);
+    // One payment per order (an order can only have one live payment), on three different gateways.
+    for (const gw of ['swiftpay', 'flakypay', 'upislow'])
+      await makePayment(token, await makeOrder(token), gw);
 
     const p1 = await request(app).get('/api/v1/payments?limit=2').set(auth(token));
     expect(p1.body.data).toHaveLength(2);

@@ -5,6 +5,7 @@ import { connectDb } from '../db/connect.js';
 import { createGatewayClient } from '../lib/gatewayClient.js';
 import { logger } from '../lib/logger.js';
 import { pollPendingPayments } from './paymentPoller.js';
+import { resolveCreatedPayments } from './paymentSweeper.js';
 import { resolveRefunds } from './refundResolver.js';
 import { dispatchOutbox } from './outboxDispatcher.js';
 import { retryDueEvents } from '../services/webhookService.js';
@@ -46,6 +47,7 @@ every(
     }),
   2_000,
 );
+every('payment-sweeper', () => resolveCreatedPayments({ gatewayClient }), 15_000);
 every('refund-resolver', () => resolveRefunds({ gatewayClient }), 15_000);
 every('webhook-retry', () => retryDueEvents(), 10_000);
 logger.info('worker started');

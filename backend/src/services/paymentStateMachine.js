@@ -10,7 +10,8 @@ import * as ledgerService from './ledgerService.js';
 
 /** @type {Record<PaymentStatus, readonly PaymentStatus[]>} */
 export const TRANSITIONS = {
-  created: ['pending'],
+  // created -> failed: the gateway definitely never accepted the payment (D20).
+  created: ['pending', 'failed'],
   pending: ['captured', 'failed', 'expired'],
   captured: ['partially_refunded', 'refunded'],
   // Another partial refund keeps the status, so it is a legal self-transition.

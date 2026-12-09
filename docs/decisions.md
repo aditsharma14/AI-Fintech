@@ -132,3 +132,24 @@ file touched on every job tick, since it has no port), `api` waits for `dbsetup`
 runs `up -d --build --wait` then `scripts/smoke.mjs` against nginx. The smoke script signs webhooks itself (independent of the backend signer),
 and checks the immutability role by running a tamper attempt inside the api container with the app's real credentials. Secrets in CI are generated per run.
 Why: "written from documentation" is not evidence; a healthy-and-smoke-tested stack is.
+
+## D20. Ambiguous gateway outcomes: reject is definite, everything else is unknown
+
+Context: the gateway client turned every failure into one 502, so a timeout (the gateway may have acted) was treated like a rejection.
+Decision: `GatewayError.outcome` is `rejected` (HTTP 4xx) or `unknown` (timeout, network error, 5xx). Only `rejected` undoes local state.
+Refunds: an unknown outcome keeps the reservation and marks the refund `unknown`; `refund.processed` webhooks settle `pending` or `unknown`
+refunds, and a worker (`refundResolver`) asks the gateway by our refund id, re-sends with the same reference when the gateway has no record
+(the gateway dedupes by reference) and releases the reservation only on a definite rejection. A refund still `pending` after a crash is recovered by the same path.
+Payments: a rejection moves `created -> failed` (new legal transition, D10 is superseded); an unknown outcome leaves `created` and `paymentSweeper`
+looks the payment up by reference (found -> pending, absent -> failed). A webhook that finds the payment still `created` is deferred.
+Trade-off: money-affecting state may stay reserved for up to the resolver interval plus staleness (about 45s); we prefer that to ever releasing money the gateway may have sent.
+
+## D21. One active payment per order; late captures become orphan refunds
+
+Context: a payment that expires (UPI, 15 minutes) can still be paid later while the customer retries on a new payment, which would charge twice.
+Decision: a partial unique index on `payments.orderId` (status created, pending, captured, partially_refunded, refunded) allows one live payment per order; a
+second attempt is 409 `ORDER_HAS_ACTIVE_PAYMENT`. `orderRepo.markPaid` is conditional. If a capture webhook arrives for a failed/expired payment and the order is already
+paid, the event is processed with note `anomaly:duplicate_capture_auto_refund`: in the same transaction we book Dr gateway_receivable / Cr refunds_payable and create a pending
+`orphan` refund for the full amount, which the refund resolver sends to the gateway like any other. Why orphan instead of moving the payment to captured: failed/expired
+are terminal (rule 3, tested), so the payment status is never rewritten; only the money and the refund are recorded. A late capture on an order that is NOT paid is still only flagged (no money moves automatically).
+Trade-off: the orphan refund is not visible in the payment's status or refundedAmount, only through its refund row, ledger entries and the webhook event note.

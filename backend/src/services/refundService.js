@@ -17,42 +17,78 @@ export async function reserveRefund(merchantId, paymentId, amount, reason) {
     /** @type {Awaited<ReturnType<typeof refundRepo.create>> | undefined} */
     let refund;
     await session.withTransaction(async () => {
-      const reserved = await paymentRepo.reserveRefundCapacity(
-        merchantId,
-        paymentId,
-        amount,
-        session,
-      );
-      if (!reserved) {
-        const payment = await paymentRepo.findById(merchantId, paymentId, session);
-        if (!payment) throw notFound('Payment not found');
-        if (payment.status !== 'captured' && payment.status !== 'partially_refunded') {
-          throw conflict(
-            `Payment is ${payment.status} and cannot be refunded`,
-            'PAYMENT_NOT_REFUNDABLE',
-          );
-        }
-        const left = payment.amount - payment.refundedAmount - payment.refundPending;
-        throw badRequest(
-          `Refund exceeds refundable amount (${left} paise left)`,
-          'REFUND_EXCEEDS_CAPTURED',
-        );
-      }
-      refund = await refundRepo.create({ merchantId, paymentId, amount, reason }, session);
-      await ledgerService.post(
-        merchantId,
-        [
-          { account: 'merchant_balance', side: 'debit', amount },
-          { account: 'refunds_payable', side: 'credit', amount },
-        ],
-        { reference: paymentId, idempotencyKey: `refund-reserve:${refund._id}`, session },
-      );
+      refund = await reserveRefundIn(session, merchantId, paymentId, amount, reason);
     });
     if (!refund) throw new Error('refund reservation produced no refund');
     return refund;
   } finally {
     await session.endSession();
   }
+}
+
+/**
+ * The reservation steps, run inside a transaction the caller owns (so a webhook can capture and reserve atomically).
+ * @param {import('mongoose').ClientSession} session
+ * @param {string} merchantId @param {string} paymentId @param {number} amount @param {string} [reason]
+ */
+export async function reserveRefundIn(session, merchantId, paymentId, amount, reason) {
+  const reserved = await paymentRepo.reserveRefundCapacity(merchantId, paymentId, amount, session);
+  if (!reserved) {
+    const payment = await paymentRepo.findById(merchantId, paymentId, session);
+    if (!payment) throw notFound('Payment not found');
+    if (payment.status !== 'captured' && payment.status !== 'partially_refunded') {
+      throw conflict(
+        `Payment is ${payment.status} and cannot be refunded`,
+        'PAYMENT_NOT_REFUNDABLE',
+      );
+    }
+    const left = payment.amount - payment.refundedAmount - payment.refundPending;
+    throw badRequest(
+      `Refund exceeds refundable amount (${left} paise left)`,
+      'REFUND_EXCEEDS_CAPTURED',
+    );
+  }
+  const refund = await refundRepo.create({ merchantId, paymentId, amount, reason }, session);
+  await ledgerService.post(
+    merchantId,
+    [
+      { account: 'merchant_balance', side: 'debit', amount },
+      { account: 'refunds_payable', side: 'credit', amount },
+    ],
+    { reference: paymentId, idempotencyKey: `refund-reserve:${refund._id}`, session },
+  );
+  return refund;
+}
+
+/**
+ * A capture arrived for a payment that is already failed/expired while another payment paid the order: the customer was
+ * charged twice. Books the money received (Dr gateway_receivable / Cr refunds_payable) and a pending full refund, in the
+ * caller's transaction. The payment keeps its terminal status; the resolver sends the refund through the normal path (D21).
+ * @param {import('mongoose').ClientSession} session
+ * @param {{ _id: unknown, merchantId: unknown, amount: number }} payment
+ */
+export async function reserveOrphanRefundIn(session, payment) {
+  const merchantId = String(payment.merchantId);
+  const paymentId = String(payment._id);
+  const refund = await refundRepo.create(
+    {
+      merchantId,
+      paymentId,
+      amount: payment.amount,
+      reason: 'auto: duplicate capture on paid order',
+      orphan: true,
+    },
+    session,
+  );
+  await ledgerService.post(
+    merchantId,
+    [
+      { account: 'gateway_receivable', side: 'debit', amount: payment.amount },
+      { account: 'refunds_payable', side: 'credit', amount: payment.amount },
+    ],
+    { reference: paymentId, idempotencyKey: `refund-reserve:${refund._id}`, session },
+  );
+  return refund;
 }
 
 /** @param {Awaited<ReturnType<typeof refundRepo.create>>} r */
@@ -108,12 +144,13 @@ export async function cancelReservation(merchantId, refundId) {
     await session.withTransaction(async () => {
       const failed = await refundRepo.settle(refundId, 'failed', session);
       if (!failed) return; // already settled by a webhook; nothing to undo
-      await paymentRepo.releaseRefundCapacity(
-        merchantId,
-        String(failed.paymentId),
-        failed.amount,
-        session,
-      );
+      if (!failed.orphan)
+        await paymentRepo.releaseRefundCapacity(
+          merchantId,
+          String(failed.paymentId),
+          failed.amount,
+          session,
+        );
       const entry = await ledgerRepo.findByKey(merchantId, `refund-reserve:${refundId}`, session);
       if (entry)
         await ledgerService.reverse(merchantId, String(entry._id), 'gateway rejected refund', {

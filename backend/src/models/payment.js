@@ -49,4 +49,14 @@ schema.index(
   { unique: true, partialFilterExpression: { gatewayPaymentId: { $type: 'string' } } },
 );
 schema.index({ status: 1, updatedAt: 1 });
+// At most one payment per order may hold (or be about to hold) the customer's money: double-charge guard (D21).
+schema.index(
+  { orderId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ['created', 'pending', 'captured', 'partially_refunded', 'refunded'] },
+    },
+  },
+);
 export const Payment = mongoose.model('Payment', schema);

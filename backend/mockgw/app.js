@@ -40,6 +40,8 @@ export function createMockGateways(options = {}) {
 
   /** @type {Map<string, GwPayment>} */
   const payments = new Map();
+  /** @type {Map<string, GwPayment>} */
+  const paymentsByReference = new Map();
   /** @type {Map<string, { refundId: string, amount: number }>} */
   const refundsByReference = new Map();
   /** @type {Set<Promise<void>>} */
@@ -87,6 +89,19 @@ export function createMockGateways(options = {}) {
   app.use(express.urlencoded({ extended: false }));
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
+  app.get('/gateways/:gw/payments/by-reference/:reference', (req, res) => {
+    const p = paymentsByReference.get(`${req.params.gw}:${req.params.reference}`);
+    if (!p) {
+      res.status(404).json({ error: 'not found' });
+      return;
+    }
+    res.json({
+      gatewayPaymentId: p.id,
+      checkoutUrl: `${publicUrl}/checkout/${p.id}`,
+      status: refreshExpiry(p).status,
+    });
+  });
+
   app.post('/gateways/:gw/payments', async (req, res) => {
     const gw = String(req.params.gw);
     const personality = PERSONALITIES[gw];
@@ -104,6 +119,14 @@ export function createMockGateways(options = {}) {
       res.status(503).json({ error: 'gateway unavailable' });
       return;
     }
+    // Idempotent by our reference (the API's payment id): a retry returns the payment created the first time.
+    const known = paymentsByReference.get(`${gw}:${reference}`);
+    if (known) {
+      res
+        .status(201)
+        .json({ gatewayPaymentId: known.id, checkoutUrl: `${publicUrl}/checkout/${known.id}` });
+      return;
+    }
     const id = `${gw}_${randomUUID()}`;
     payments.set(id, {
       id,
@@ -115,6 +138,7 @@ export function createMockGateways(options = {}) {
       refunded: 0,
       createdAt: now(),
     });
+    paymentsByReference.set(`${gw}:${reference}`, /** @type {GwPayment} */ (payments.get(id)));
     res.status(201).json({ gatewayPaymentId: id, checkoutUrl: `${publicUrl}/checkout/${id}` });
   });
 

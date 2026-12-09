@@ -9,6 +9,8 @@ import { webhookSecretFor } from '../config.js';
 import * as eventRepo from '../repositories/webhookEventRepo.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
+import * as orderRepo from '../repositories/orderRepo.js';
+import { reserveOrphanRefundIn } from './refundService.js';
 import * as settlement from './settlementService.js';
 
 const MAX_ATTEMPTS = 10;
@@ -120,6 +122,9 @@ async function dispatch(event, session) {
   // Not found yet usually means the webhook beat our own "payment created" write; try again later.
   if (!payment) return { status: 'deferred', note: 'payment_not_found_yet' };
   const merchantId = payment.merchantId;
+  // Our own gateway call has not been confirmed yet (timeout in flight); the sweeper will resolve it. Never ignore.
+  if (payment.status === 'created' && event.type !== 'refund.processed')
+    return { status: 'deferred', note: 'payment_created_not_confirmed', merchantId };
 
   if (event.type === 'payment.captured') {
     if (data.amount !== payment.amount)
@@ -129,6 +134,13 @@ async function dispatch(event, session) {
       return { status: 'processed', merchantId };
     }
     if (payment.status === 'failed' || payment.status === 'expired') {
+      // The customer was charged for an attempt we gave up on. If another payment already paid the order this is a
+      // double charge: book the money received and reserve a full refund, atomically (D21).
+      const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);
+      if (order?.status === 'paid') {
+        await reserveOrphanRefundIn(session, payment);
+        return { status: 'processed', note: 'anomaly:duplicate_capture_auto_refund', merchantId };
+      }
       return { status: 'ignored', note: `anomaly:capture_after_${payment.status}`, merchantId };
     }
     return { status: 'ignored', note: 'already_applied', merchantId };

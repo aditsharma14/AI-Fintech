@@ -1,5 +1,5 @@
 // Payment rules: create a payment on a gateway, read payments with their timeline and ledger entries.
-import { conflict, notFound } from '../lib/errors.js';
+import { GatewayError, conflict, notFound } from '../lib/errors.js';
 import { buildPage } from '../lib/pagination.js';
 import * as orderRepo from '../repositories/orderRepo.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
@@ -54,13 +54,23 @@ export async function createPayment(deps, merchantId, orderId, input) {
     attemptsLastHour: await paymentRepo.countSince(merchantId, new Date(Date.now() - 3600_000)),
   });
   await paymentRepo.setRisk(merchantId, String(payment._id), risk);
-  // A gateway failure throws 502 and leaves the payment in `created`; nothing was charged.
-  const gw = await deps.gatewayClient.createPayment({
-    gateway: input.gateway,
-    paymentId: String(payment._id),
-    amount: order.amount,
-    currency: order.currency,
-  });
+  // Definite rejection: nothing exists at the gateway, so the payment fails now. Unknown outcome (timeout): the
+  // gateway may have created it, so it stays `created` for the sweeper to resolve by reference (never an orphan).
+  /** @type {{ gatewayPaymentId: string, checkoutUrl: string }} */
+  let gw;
+  try {
+    gw = await deps.gatewayClient.createPayment({
+      gateway: input.gateway,
+      paymentId: String(payment._id),
+      amount: order.amount,
+      currency: order.currency,
+    });
+  } catch (err) {
+    if (err instanceof GatewayError && err.outcome === 'rejected') {
+      await transition(merchantId, String(payment._id), 'failed', { reason: 'gateway_rejected' });
+    }
+    throw err;
+  }
   const pending = await transition(merchantId, String(payment._id), 'pending', {
     reason: 'gateway_accepted',
     patch: {

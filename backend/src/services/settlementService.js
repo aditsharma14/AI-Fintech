@@ -2,6 +2,7 @@
 import { computeFees } from '../lib/fees.js';
 import * as orderRepo from '../repositories/orderRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
+import * as ledgerService from './ledgerService.js';
 import { transition } from './paymentStateMachine.js';
 
 /** @typedef {import('mongoose').ClientSession} Session */
@@ -56,6 +57,18 @@ export const close = (p, to, reason, session) =>
 export async function applyRefundProcessed(p, refundId, amount, gatewayRefundId, session) {
   const settled = await refundRepo.settle(refundId, 'processed', session, { gatewayRefundId });
   if (!settled) return 'already_settled';
+  if (settled.orphan) {
+    // The payment never counted this money, so only the books move: refunds_payable -> gateway_receivable.
+    await ledgerService.post(
+      String(p.merchantId),
+      [
+        { account: 'refunds_payable', side: 'debit', amount },
+        { account: 'gateway_receivable', side: 'credit', amount },
+      ],
+      { reference: String(p._id), idempotencyKey: `refund-settle:${refundId}`, session },
+    );
+    return 'applied';
+  }
   const refunded = (p.refundedAmount ?? 0) + amount;
   const to = refunded === p.amount ? 'refunded' : 'partially_refunded';
   await transition(String(p.merchantId), String(p._id), to, {

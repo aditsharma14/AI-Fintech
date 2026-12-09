@@ -10,6 +10,11 @@ export function fakeGateway(opts = {}) {
   /** Refunds the fake gateway has really processed, keyed by our reference (dedupes like a real gateway). */
   /** @type {Map<string, { refundId: string, amount: number }>} */
   const refunds = new Map();
+  /** Payments the fake gateway really created, keyed by our reference (dedupes like the mock gateway). */
+  /** @type {Map<string, { gatewayPaymentId: string, checkoutUrl: string }>} */
+  const payments = new Map();
+  /** @type {'ok' | 'timeout_after_creating' | 'timeout_before_creating'} */
+  let createMode = 'ok';
   /** @type {'ok' | 'reject' | 'timeout_after_processing' | 'timeout_before_processing'} */
   let refundMode = opts.failRefunds ? 'reject' : 'ok';
   /** @type {import('../../src/lib/gatewayClient.js').GatewayClient} */
@@ -17,11 +22,22 @@ export function fakeGateway(opts = {}) {
     async createPayment({ gateway, paymentId }) {
       await opts.delay;
       if (opts.fail) throw new GatewayError(opts.fail === 'unknown' ? 'unknown' : 'rejected');
-      n += 1;
-      return {
-        gatewayPaymentId: `gw_${gateway}_${paymentId}_${n}`,
-        checkoutUrl: `http://mockgw/checkout/${n}`,
-      };
+      if (createMode === 'timeout_before_creating') throw new GatewayError('unknown');
+      if (!payments.has(paymentId)) {
+        n += 1;
+        payments.set(paymentId, {
+          gatewayPaymentId: `gw_${gateway}_${paymentId}_${n}`,
+          checkoutUrl: `http://mockgw/checkout/${n}`,
+        });
+      }
+      if (createMode === 'timeout_after_creating') throw new GatewayError('unknown');
+      return /** @type {{ gatewayPaymentId: string, checkoutUrl: string }} */ (
+        payments.get(paymentId)
+      );
+    },
+    async findPayment({ reference }) {
+      const p = payments.get(reference);
+      return p ? { status: 'found', ...p } : { status: 'not_found' };
     },
     async createRefund({ reference, amount }) {
       if (refundMode === 'reject') throw new GatewayError('rejected');
@@ -41,6 +57,10 @@ export function fakeGateway(opts = {}) {
   return Object.assign(client, {
     /** Lets a test decide what the "gateway" answers when polled. */
     refunds,
+    payments,
+    setCreateMode: (/** @type {typeof createMode} */ m) => {
+      createMode = m;
+    },
     setRefundMode: (/** @type {typeof refundMode} */ m) => {
       refundMode = m;
     },

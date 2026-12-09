@@ -1,13 +1,21 @@
 // Persistence for payments; the only code that writes `status` is conditionalUpdate (called by the state machine).
 import mongoose from 'mongoose';
 import { Payment } from '../models/payment.js';
+import { conflict } from '../lib/errors.js';
 
 /** @typedef {import('mongoose').ClientSession | undefined} Session */
 
 /** @param {Record<string, unknown>} doc @param {Session} [session] */
 export async function create(doc, session) {
-  const [payment] = await Payment.create([doc], { session, ordered: true });
-  return payment;
+  try {
+    const [payment] = await Payment.create([doc], { session, ordered: true });
+    return payment;
+  } catch (err) {
+    // The partial unique index on orderId: another attempt for this order is already active.
+    if (err instanceof Error && 'code' in err && err.code === 11000)
+      throw conflict('Order already has an active payment', 'ORDER_HAS_ACTIVE_PAYMENT');
+    throw err;
+  }
 }
 
 /** @param {string} merchantId @param {string} id @param {Session} [session] */
@@ -104,3 +112,10 @@ export const setRisk = (merchantId, id, risk) =>
       },
     },
   );
+
+/** Payments whose gateway call never confirmed (timeout or crash): the sweeper resolves them by reference. */
+/** @param {Date} olderThan @param {number} limit */
+export const listCreatedOlderThan = (olderThan, limit) =>
+  Payment.find({ status: 'created', updatedAt: { $lte: olderThan } })
+    .sort({ updatedAt: 1 })
+    .limit(limit);

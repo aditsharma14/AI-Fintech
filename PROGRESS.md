@@ -17,8 +17,8 @@
 
 - [x] P0-1 typed gateway outcomes (definite vs unknown)
 - [x] P0-2 refund `unknown` status, resolver, webhook settles pending|unknown
-- [ ] P0-3 idempotent gateway create, `created` sweeper, defer webhooks for `created`
-- [ ] P0-4 one active payment per order, conditional markPaid, auto-refund on duplicate capture
+- [x] P0-3 idempotent gateway create, `created` sweeper, defer webhooks for `created`
+- [x] P0-4 one active payment per order, conditional markPaid, auto-refund on duplicate capture
 - [x] P0-5 crash between refund reserve and gateway call recovered by worker
 - [ ] P1-1 Mongo-backed rate limiting
 - [ ] P1-2 SSRF resolve-then-check
