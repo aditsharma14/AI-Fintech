@@ -17,7 +17,7 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
 
   await page.goto('/register');
   await expectAccessible(page, 'register');
-  await page.getByLabel('Merchant name').fill('E2E Stores');
+  await page.getByLabel('Business name').fill('E2E Stores');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('correct-horse-1');
   await page.getByRole('button', { name: /create account|register|sign up/i }).click();
@@ -25,7 +25,7 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
   await expectAccessible(page, 'payments (empty)');
 
   // Create an order and a payment, then pay on the mock hosted checkout (opens in a new tab).
-  await page.getByRole('link', { name: 'Test checkout' }).click();
+  await page.getByRole('link', { name: 'Test checkout', exact: true }).click();
   await expectAccessible(page, 'test checkout');
   await page.getByLabel(/Amount/).fill('499');
   const popupPromise = context.waitForEvent('page');
@@ -37,7 +37,7 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
   await checkout.close();
 
   // The webhook captures the payment; the list shows it with the amount in en-IN format.
-  await page.getByRole('link', { name: 'Payments' }).click();
+  await page.getByRole('link', { name: 'Payments', exact: true }).click();
   const row = page.getByRole('link', { name: /^[0-9a-f]{8}$/ }).first();
   await expect(row).toBeVisible();
   await expect(async () => {
@@ -67,10 +67,10 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
   }).toPass({ timeout: 120000 });
 
   // Ledger and reconciliation pages load and are accessible.
-  await page.getByRole('link', { name: 'Ledger' }).click();
+  await page.getByRole('link', { name: 'Ledger', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Ledger' })).toBeVisible();
   await expectAccessible(page, 'ledger');
-  await page.getByRole('link', { name: 'Reconciliation' }).click();
+  await page.getByRole('link', { name: 'Reconciliation', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Reconciliation' })).toBeVisible();
   await expectAccessible(page, 'reconciliation');
 });
