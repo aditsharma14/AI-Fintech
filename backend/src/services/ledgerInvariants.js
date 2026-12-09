@@ -1,4 +1,5 @@
 // Recomputes ledger truth from the journal and reports violations; the nightly check wraps this.
+import { BalanceSnapshot } from '../models/balanceSnapshot.js';
 import { JournalEntry } from '../models/journalEntry.js';
 
 /**
@@ -11,6 +12,8 @@ export async function checkInvariants() {
   /** @type {Map<string, number>} */
   const merchantNet = new Map();
   const ids = new Set();
+  /** @type {Map<string, number>} journal truth per merchant|account|side */
+  const truth = new Map();
   const cursor = JournalEntry.collection.find({});
   const entries = await cursor.toArray();
   for (const e of entries) ids.add(String(e._id));
@@ -22,6 +25,8 @@ export async function checkInvariants() {
         problems.push(`entry ${e._id}: bad amount ${l.amount}`);
       if (l.side === 'debit') debit += l.amount;
       else credit += l.amount;
+      const k = `${e.merchantId}|${l.account}|${l.side}`;
+      truth.set(k, (truth.get(k) ?? 0) + l.amount);
     }
     if (debit !== credit) problems.push(`entry ${e._id}: debits ${debit} != credits ${credit}`);
     const key = String(e.merchantId);
@@ -32,6 +37,22 @@ export async function checkInvariants() {
   }
   for (const [merchantId, net] of merchantNet) {
     if (net !== 0) problems.push(`merchant ${merchantId}: trial balance off by ${net}`);
+  }
+  // Snapshots are a cache of the journal: any difference means a write bypassed the posting path or a snapshot drifted.
+  const snaps = new Map();
+  for (const d of await BalanceSnapshot.collection.find({}).toArray()) {
+    snaps.set(`${d.merchantId}|${d.account}|debit`, d.debit);
+    snaps.set(`${d.merchantId}|${d.account}|credit`, d.credit);
+  }
+  for (const k of new Set([...truth.keys(), ...snaps.keys()])) {
+    const expected = truth.get(k) ?? 0;
+    const actual = snaps.get(k) ?? 0;
+    if (expected !== actual) {
+      const [merchantId, account, side] = k.split('|');
+      problems.push(
+        `merchant ${merchantId}: snapshot ${account} ${side} is ${actual}, journal says ${expected}`,
+      );
+    }
   }
   return problems;
 }

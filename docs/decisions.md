@@ -206,3 +206,10 @@ Context: our books say what the gateway owes us; only the gateway's settlement f
 matches post Dr `bank` / Cr `gateway_receivable` once (claim `settledAt` in the same transaction). Everything else is a `ReconException` with a reason code
 (`missing_in_settlement`, `missing_in_ledger`, `duplicate_row`, `amount_mismatch`, `fee_mismatch`, `bank_total_mismatch`), unique per (gateway, date, reason, item) so re-runs never duplicate. A seventh account `bank` was added to the chart (existing merchants created before this change do not get the account row; postings still work, balances list it only for new merchants).
 Trade-offs: payments only (refunds are not reconciled); a mismatched row blocks settlement of that payment until a human resolves it; unattributable exceptions (bank totals, unknown payments) have no merchant and are not visible in the merchant API; the worker reconciles hourly against today's file only.
+
+## D30. Balance snapshots written in the posting transaction
+
+Context: `getBalances` aggregated every journal line of a merchant (O(entries)). Decision: a `balancesnapshots` document per (merchant, account) holds running debit/credit totals and is `$inc`-ed in the same transaction as every journal entry
+(`createEntry` opens its own transaction when the caller has none); `getBalances` reads the snapshots. The invariant checker recomputes from the journal and reports any snapshot that differs; `rebuildSnapshots` (run by `dbsetup` on every `up`) backfills and repairs.
+Trade-offs: every posting for a merchant updates the same few snapshot documents, so postings for one merchant serialise on them (write conflicts are retried by `withTransaction`; 30 concurrent postings are tested) and a hot merchant is the first thing to hit a ceiling (see docs/scaling.md);
+a write that bypasses the app (raw driver) leaves a stale snapshot until the checker or rebuild runs, which is exactly what the checker is for. Not measured yet: the actual speed-up (P2-4 benchmark).

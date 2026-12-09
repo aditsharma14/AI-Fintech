@@ -28,7 +28,7 @@
 - [x] P1-6 AI scoring off the hot path
 - [x] P1-7 npm audit + pip-audit in CI
 - [x] P2-1 reconciliation
-- [ ] P2-2 balance snapshots
+- [x] P2-2 balance snapshots
 - [ ] P2-3 observability
 - [ ] P2-4 load benchmark
 - [ ] P2-5 domain fraud features

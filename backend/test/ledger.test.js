@@ -201,12 +201,13 @@ describe('database-level guarantees', () => {
   });
 
   it('accepts a well-formed entry and large integer amounts (stored as doubles by the driver)', async () => {
-    await expect(
-      rawInsert([
-        { account: 'gateway_receivable', side: 'debit', amount: 5_000_000_000 },
-        { account: 'customer_clearing', side: 'credit', amount: 5_000_000_000 },
-      ]),
-    ).resolves.toBeTruthy();
+    const res = await rawInsert([
+      { account: 'gateway_receivable', side: 'debit', amount: 5_000_000_000 },
+      { account: 'customer_clearing', side: 'credit', amount: 5_000_000_000 },
+    ]);
+    expect(res.acknowledged).toBe(true);
+    // Written around the app, so it has no balance snapshot: remove it to keep the invariant checks below clean.
+    await JournalEntry.collection.deleteOne({ _id: res.insertedId });
   });
 
   it('invariant check is clean normally and flags an entry written with validation bypassed', async () => {

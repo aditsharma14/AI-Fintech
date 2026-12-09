@@ -1,6 +1,7 @@
 // Persistence for accounts and journal entries; every query is scoped by merchantId (rule 7).
 import mongoose from 'mongoose';
 import { Account } from '../models/account.js';
+import { BalanceSnapshot } from '../models/balanceSnapshot.js';
 import { JournalEntry } from '../models/journalEntry.js';
 
 /** @typedef {import('mongoose').ClientSession | undefined} Session */
@@ -16,10 +17,50 @@ export const countAccounts = (merchantId, codes) =>
 /** @param {string} merchantId */
 export const listAccounts = (merchantId) => Account.find({ merchantId }).lean();
 
-/** @param {Record<string, unknown>} doc @param {Session} session */
-export async function createEntry(doc, session) {
+/** @param {Record<string, unknown>} doc @param {import('mongoose').ClientSession} session */
+async function createInSession(doc, session) {
   const [entry] = await JournalEntry.create([doc], { session });
+  /** @type {Map<string, { debit: number, credit: number }>} */
+  const deltas = new Map();
+  for (const l of /** @type {Array<{ account: string, side: 'debit' | 'credit', amount: number }>} */ (
+    doc.lines
+  )) {
+    const d = deltas.get(l.account) ?? { debit: 0, credit: 0 };
+    d[l.side] += l.amount;
+    deltas.set(l.account, d);
+  }
+  // Same transaction as the entry: the snapshot can never disagree with the journal because of a partial failure.
+  await BalanceSnapshot.bulkWrite(
+    [...deltas].map(([account, d]) => ({
+      updateOne: {
+        filter: {
+          merchantId: /** @type {import('mongoose').Types.ObjectId} */ (doc.merchantId),
+          account,
+        },
+        update: { $inc: { debit: d.debit, credit: d.credit } },
+        upsert: true,
+      },
+    })),
+    { session, ordered: true },
+  );
   return entry;
+}
+
+/** Writes the entry and its snapshot deltas atomically; opens its own transaction unless the caller has one. @param {Record<string, unknown>} doc @param {Session} session */
+export async function createEntry(doc, session) {
+  if (session) return createInSession(doc, session);
+  const own = await mongoose.startSession();
+  try {
+    /** @type {Awaited<ReturnType<typeof createInSession>> | undefined} */
+    let entry;
+    await own.withTransaction(async () => {
+      entry = await createInSession(doc, own);
+    });
+    if (!entry) throw new Error('journal entry was not created');
+    return entry;
+  } finally {
+    await own.endSession();
+  }
 }
 
 /** @param {string} merchantId @param {string} idempotencyKey @param {Session} [session] */
@@ -32,17 +73,12 @@ export function findEntry(merchantId, id, session) {
   return JournalEntry.findOne({ _id: id, merchantId }).session(session ?? null);
 }
 
-/** Sums of line amounts per account and side, computed from the journal itself. */
-export function sumsByAccount(/** @type {string} */ merchantId) {
-  return JournalEntry.aggregate([
-    { $match: { merchantId: new mongoose.Types.ObjectId(merchantId) } },
-    { $unwind: '$lines' },
-    {
-      $group: {
-        _id: { account: '$lines.account', side: '$lines.side' },
-        total: { $sum: '$lines.amount' },
-      },
-    },
+/** Sums per account and side from the running snapshots (O(accounts), not O(entries)). */
+export async function sumsByAccount(/** @type {string} */ merchantId) {
+  const docs = await BalanceSnapshot.find({ merchantId }).lean();
+  return docs.flatMap((d) => [
+    { _id: { account: d.account, side: 'debit' }, total: d.debit },
+    { _id: { account: d.account, side: 'credit' }, total: d.credit },
   ]);
 }
 
