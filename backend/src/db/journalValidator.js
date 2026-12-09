@@ -1,5 +1,7 @@
 // Mongo collection validator: the database itself rejects unbalanced journal entries (rule 2).
 
+import { ACCOUNT_CODES } from '../lib/chartOfAccounts.js';
+
 /** Sum of line amounts for one side, as an aggregation expression. */
 const sideTotal = (/** @type {string} */ side) => ({
   $sum: {
@@ -10,9 +12,41 @@ const sideTotal = (/** @type {string} */ side) => ({
   },
 });
 
+/** Every amount is a whole number (the driver stores large integers as doubles, so a type check alone is not enough). */
+const allWholeNumbers = {
+  $allElementsTrue: {
+    $map: { input: '$lines', in: { $eq: [{ $trunc: '$$this.amount' }, '$$this.amount'] } },
+  },
+};
+
 export const JOURNAL_VALIDATOR = {
+  // Shape: account codes and sides come from fixed sets, amounts are numbers >= 1 (positive, non-zero).
+  $jsonSchema: {
+    bsonType: 'object',
+    required: ['lines'],
+    properties: {
+      lines: {
+        bsonType: 'array',
+        minItems: 2,
+        items: {
+          bsonType: 'object',
+          required: ['account', 'side', 'amount'],
+          properties: {
+            account: { enum: ACCOUNT_CODES },
+            side: { enum: ['debit', 'credit'] },
+            amount: { bsonType: ['int', 'long', 'double', 'decimal'], minimum: 1 },
+          },
+        },
+      },
+    },
+  },
+  // Arithmetic: whole numbers, and debits equal credits.
   $expr: {
-    $and: [{ $gte: [{ $size: '$lines' }, 2] }, { $eq: [sideTotal('debit'), sideTotal('credit')] }],
+    $and: [
+      { $gte: [{ $size: '$lines' }, 2] },
+      allWholeNumbers,
+      { $eq: [sideTotal('debit'), sideTotal('credit')] },
+    ],
   },
 };
 

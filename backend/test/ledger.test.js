@@ -134,6 +134,80 @@ describe('database-level guarantees', () => {
     ).rejects.toMatchObject({ code: 121 });
   });
 
+  /** @param {object[]} lines @param {Record<string, unknown>} [extra] */
+  const rawInsert = async (lines, extra = {}) =>
+    JournalEntry.collection.insertOne({
+      merchantId: new mongoose.Types.ObjectId(await newMerchant()),
+      currency: 'INR',
+      reference: 'raw-shape',
+      lines,
+      ...extra,
+    });
+
+  it.each([
+    [
+      'zero amounts',
+      [
+        { account: 'gateway_receivable', side: 'debit', amount: 0 },
+        { account: 'customer_clearing', side: 'credit', amount: 0 },
+      ],
+    ],
+    [
+      'a negative line that still balances',
+      [
+        { account: 'gateway_receivable', side: 'debit', amount: 100 },
+        { account: 'gateway_receivable', side: 'debit', amount: -50 },
+        { account: 'customer_clearing', side: 'credit', amount: 50 },
+      ],
+    ],
+    [
+      'fractional amounts',
+      [
+        { account: 'gateway_receivable', side: 'debit', amount: 10.5 },
+        { account: 'customer_clearing', side: 'credit', amount: 10.5 },
+      ],
+    ],
+    [
+      'string amounts',
+      [
+        { account: 'gateway_receivable', side: 'debit', amount: '100' },
+        { account: 'customer_clearing', side: 'credit', amount: '100' },
+      ],
+    ],
+    [
+      'an unknown account code',
+      [
+        { account: 'cash', side: 'debit', amount: 100 },
+        { account: 'customer_clearing', side: 'credit', amount: 100 },
+      ],
+    ],
+    [
+      'an invalid side',
+      [
+        { account: 'gateway_receivable', side: 'both', amount: 100 },
+        { account: 'customer_clearing', side: 'credit', amount: 100 },
+      ],
+    ],
+    [
+      'a line missing its side',
+      [
+        { account: 'gateway_receivable', amount: 100 },
+        { account: 'customer_clearing', side: 'credit', amount: 100 },
+      ],
+    ],
+  ])('rejects %s inserted through the raw driver', async (_name, lines) => {
+    await expect(rawInsert(lines)).rejects.toMatchObject({ code: 121 });
+  });
+
+  it('accepts a well-formed entry and large integer amounts (stored as doubles by the driver)', async () => {
+    await expect(
+      rawInsert([
+        { account: 'gateway_receivable', side: 'debit', amount: 5_000_000_000 },
+        { account: 'customer_clearing', side: 'credit', amount: 5_000_000_000 },
+      ]),
+    ).resolves.toBeTruthy();
+  });
+
   it('invariant check is clean normally and flags an entry written with validation bypassed', async () => {
     expect(await checkInvariants()).toEqual([]);
     const m = await newMerchant();
