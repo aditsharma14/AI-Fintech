@@ -1,8 +1,8 @@
 // App frame: skip link, responsive navigation (collapses behind a menu button on small screens), signed-in user, logout.
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { ThemeToggle } from './kit/index.js';
+import { Skeleton, ThemeToggle } from './kit/index.js';
 import { LiveIndicator, useLiveUpdates } from './LiveUpdates.jsx';
 
 const links = [
@@ -74,7 +74,9 @@ export function Layout() {
         </nav>
       </header>
       <main id="main" className="mx-auto max-w-5xl p-4">
-        <Outlet />
+        <Suspense fallback={<Skeleton label="Loading page…" />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );
