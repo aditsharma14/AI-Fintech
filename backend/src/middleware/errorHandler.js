@@ -10,6 +10,15 @@ export function errorHandler(err, _req, res, _next) {
     res.status(err.status).json(fail(err.code, err.message));
     return;
   }
+  // body-parser failures: too large and unparseable bodies are client errors, not 500s.
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json(fail('PAYLOAD_TOO_LARGE', 'Request body is too large'));
+    return;
+  }
+  if (err?.type === 'entity.parse.failed') {
+    res.status(400).json(fail('INVALID_JSON', 'Request body is not valid JSON'));
+    return;
+  }
   // Unknown errors may carry internals, so the client only sees a generic message.
   logger.error({ err: { message: err?.message, name: err?.name } }, 'unhandled error');
   res.status(500).json(fail('INTERNAL', 'Internal server error'));

@@ -14,6 +14,7 @@ import { createLedgerRouter } from './routes/ledger.js';
 import { createAiClient } from './lib/aiClient.js';
 import { createGatewayClient } from './lib/gatewayClient.js';
 import { webhookLimit } from './middleware/webhookLimit.js';
+import { cors, securityHeaders } from './middleware/securityHeaders.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './lib/errors.js';
 
@@ -28,6 +29,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   };
   const app = express();
   app.disable('x-powered-by');
+  app.use(securityHeaders(config), cors(config));
   // Only trust X-Forwarded-For when a known proxy sets it; otherwise clients could pick their own rate-limit key.
   app.set(
     'trust proxy',
@@ -44,7 +46,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
     express.raw({ type: '*/*', limit: '256kb' }),
     createWebhooksRouter(config),
   );
-  app.use(express.json());
+  app.use(express.json({ limit: config.JSON_BODY_LIMIT }));
   app.use(cookieParser());
   app.use('/api/v1', healthRouter);
   app.use('/api/v1/auth', createAuthRouter(config));

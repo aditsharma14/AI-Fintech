@@ -25,6 +25,9 @@ const schema = z.object({
   RL_REGISTER_WINDOW_SECONDS: z.coerce.number().int().default(3600),
   RL_WEBHOOK_GATEWAY_LIMIT: z.coerce.number().int().default(6000),
   RL_WEBHOOK_WINDOW_SECONDS: z.coerce.number().int().default(60),
+  // Browser origins allowed to call the API with credentials (comma separated, exact match); empty means none.
+  CORS_ORIGINS: z.string().default(''),
+  JSON_BODY_LIMIT: z.string().default('100kb'),
   // Express "trust proxy" setting; only enable behind a proxy that overwrites X-Forwarded-For (nginx in compose).
   TRUST_PROXY: z.string().default('false'),
   BCRYPT_COST: z.coerce.number().int().min(4).max(14).default(10),

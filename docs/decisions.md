@@ -170,3 +170,9 @@ Decision: `lib/ssrf.js` blocks private, loopback, link-local, CGNAT, multicast/r
 at save time every resolved address must be public (https only, no credentials). Delivery uses `safeFetch` (node http/https with a `lookup` that rejects non-public answers on every connect,
 plus an explicit check for IP-literal hosts, which Node never looks up); redirects are never followed and responses are capped at 64 KB. Dev/compose set `ALLOW_PRIVATE_WEBHOOK_URLS=true` and use plain fetch.
 Trade-off: `safeFetch` is a small hand-written client (no HTTP keep-alive, no proxy support); chosen over adding a dependency such as undici's Agent.
+
+## D24. Security headers and CORS without helmet or cors packages
+
+Context: P1-3 needs headers, an explicit CORS policy and body limits. Decision: ~50 lines in `middleware/securityHeaders.js` (nosniff, frame deny, no-referrer, CSP `default-src 'none'`, no-store, HSTS in production);
+CORS is an exact-match allow-list from `CORS_ORIGINS` (default: none), credentials allowed only for listed origins, preflight from unlisted origins is 403; JSON bodies are limited to `JSON_BODY_LIMIT` (100 kb), webhooks to 256 kb, oversize is 413 and malformed JSON is 400 in the envelope.
+Why no dependency: the policy is small and fixed, and a hand-written version is fully covered by `security.test.js`. Not covered: headers on the nginx-served SPA (a follow-up for the frontend image).
