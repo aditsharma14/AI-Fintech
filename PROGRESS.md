@@ -51,9 +51,9 @@
 
 ## Quality round (B1-B5, F1-F6, A1-A8)
 
-Next step: B1.
+Next step: B2.
 
-- [ ] B1 root-cause the vitest "failed to find the current suite" flake; prove with 20 single-file runs
+- [x] B1 flake not reproduced (20-run proofs, D42); root cause NOT found, left open
 - [ ] B2 durable gateway-command outbox, crash-injection tests
 - [ ] B3 OpenAPI 3.1 from Zod, contract test, /api/v1/docs
 - [ ] B4 Stryker on ledger, state machine, refund, idempotency; score >= 85%; CI gate
