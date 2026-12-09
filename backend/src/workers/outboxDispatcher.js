@@ -1,5 +1,6 @@
 // Outbox dispatcher: delivers events to merchant endpoints with signature, backoff retries and a dead-letter state.
 import { randomToken } from '../lib/crypto.js';
+import { newTraceId, runWithTrace, traceHeaders } from '../lib/trace.js';
 import { SIGNATURE_HEADER, signHeader } from '../lib/webhookSignature.js';
 import * as outboxRepo from '../repositories/outboxRepo.js';
 import * as endpointRepo from '../repositories/webhookEndpointRepo.js';
@@ -27,6 +28,7 @@ async function send(event, endpoint, fetchImpl) {
         'content-type': 'application/json',
         [SIGNATURE_HEADER]: signHeader(endpoint.secret, body),
         'x-aegis-event-id': String(event._id),
+        ...traceHeaders(),
       },
       body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -71,7 +73,9 @@ export async function dispatchOutbox(deps = {}) {
       summary.skipped += 1;
       continue;
     }
-    const result = await send(event, endpoint, fetchImpl);
+    const result = await runWithTrace(event.traceId ?? newTraceId(), () =>
+      send(event, endpoint, fetchImpl),
+    );
     const attempt = event.attempts + 1;
     await endpointRepo.logAttempt({
       merchantId,

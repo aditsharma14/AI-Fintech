@@ -15,6 +15,9 @@ import { createLedgerRouter } from './routes/ledger.js';
 import { createAiClient } from './lib/aiClient.js';
 import { createGatewayClient } from './lib/gatewayClient.js';
 import { webhookLimit } from './middleware/webhookLimit.js';
+import { createMetricsRouter } from './routes/metrics.js';
+import { observeHttp } from './lib/metrics.js';
+import { tracing } from './lib/trace.js';
 import { cors, securityHeaders } from './middleware/securityHeaders.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './lib/errors.js';
@@ -30,6 +33,21 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   };
   const app = express();
   app.disable('x-powered-by');
+  app.use(tracing());
+  app.use((req, res, next) => {
+    const started = process.hrtime.bigint();
+    res.on('finish', () => {
+      // Route template (e.g. /api/v1/webhooks/:gateway), not the raw URL, keeps label cardinality bounded.
+      const route = req.route ? `${req.baseUrl}${req.route.path}` : 'unmatched';
+      observeHttp(
+        req.method,
+        route,
+        res.statusCode,
+        Number(process.hrtime.bigint() - started) / 1e9,
+      );
+    });
+    next();
+  });
   app.use(securityHeaders(config), cors(config));
   // Only trust X-Forwarded-For when a known proxy sets it; otherwise clients could pick their own rate-limit key.
   app.set(
@@ -49,6 +67,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   );
   app.use(express.json({ limit: config.JSON_BODY_LIMIT }));
   app.use(cookieParser());
+  app.use(createMetricsRouter(config));
   app.use('/api/v1', healthRouter);
   app.use('/api/v1/auth', createAuthRouter(config));
   app.use('/api/v1/api-keys', createApiKeysRouter(config));

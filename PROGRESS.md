@@ -29,7 +29,7 @@
 - [x] P1-7 npm audit + pip-audit in CI
 - [x] P2-1 reconciliation
 - [x] P2-2 balance snapshots
-- [ ] P2-3 observability
+- [x] P2-3 observability
 - [ ] P2-4 load benchmark
 - [ ] P2-5 domain fraud features
 - [ ] P3-1 failure-modes.md

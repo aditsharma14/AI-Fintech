@@ -1,12 +1,17 @@
 """Flask scoring service: POST /score (token protected) and GET /health. It only scores; it never acts on payments."""
 import hmac
+import logging
 import os
+import re
+import secrets
 
 from flask import Flask, jsonify, request
 from pydantic import ValidationError
 
 from fraud.scoring import decide, load_scorer
 from schemas import ScoreRequest, ScoreResponse
+
+logging.basicConfig(level=logging.INFO)
 
 
 def create_app(token=None, model_path=None):
@@ -15,6 +20,22 @@ def create_app(token=None, model_path=None):
     if not token:
         raise RuntimeError("AI_INTERNAL_TOKEN must be set")
     scorer = load_scorer(model_path if model_path is not None else os.environ.get("MODEL_PATH", "model/model.joblib"))
+
+    log = logging.getLogger("aegis.ai")
+    traceparent = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
+
+    @app.before_request
+    def start_trace():
+        # W3C Trace Context: continue the caller's trace (api/worker) so one id follows the payment across services.
+        m = traceparent.match(request.headers.get("traceparent", ""))
+        valid = m and set(m.group(1)) != {"0"} and set(m.group(2)) != {"0"}
+        request.trace_id = m.group(1) if valid else secrets.token_hex(16)
+
+    @app.after_request
+    def echo_trace(response):
+        response.headers["X-Trace-Id"] = request.trace_id
+        log.info("trace_id=%s method=%s path=%s status=%s", request.trace_id, request.method, request.path, response.status_code)
+        return response
 
     @app.get("/health")
     def health():

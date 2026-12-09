@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import express from 'express';
 import { checkoutPage } from './checkout.js';
 import { PERSONALITIES, UPI_NEVER_COMPLETES_RATE } from './personalities.js';
+import { tracing } from '../src/lib/trace.js';
 import { buildBankStatement, buildSettlementFile } from './settlement.js';
 import { createWebhookSender } from './webhookSender.js';
 
@@ -87,6 +88,7 @@ export function createMockGateways(options = {}) {
   }
 
   const app = express();
+  app.use(tracing());
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));

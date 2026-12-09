@@ -8,6 +8,9 @@ const API = `${BASE}/api/v1`;
 // Only used to put a payment into the "captured" state on the mock gateway so it accepts the refund.
 const MOCKGW = (process.env.SMOKE_MOCKGW_URL ?? 'http://localhost:4000').replace(/\/$/, '');
 const SECRET = process.env.WEBHOOK_SECRET_SWIFTPAY ?? 'whsec_dev_swiftpay';
+const METRICS_BASE = (process.env.SMOKE_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+const METRICS_TOKEN = process.env.METRICS_TOKEN ?? 'dev-metrics-token';
+const PROMETHEUS = (process.env.SMOKE_PROMETHEUS_URL ?? 'http://localhost:9090').replace(/\/$/, '');
 const ALLOW_AI_DOWN = process.env.SMOKE_ALLOW_AI_DOWN === 'true';
 
 /** @type {string} */
@@ -243,6 +246,35 @@ try {
       out.delete.code,
       13,
       `journal delete must fail with Unauthorized: ${JSON.stringify(out.delete)}`,
+    );
+  });
+
+  await step('trace id continues through nginx and /metrics shows the payment', async () => {
+    const trace = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+    const res = await fetch(`${API}/health`, {
+      headers: { traceparent: `00-${trace}-00f067aa0ba902b7-01` },
+    });
+    assert.equal(res.headers.get('x-trace-id'), trace, 'api did not continue the incoming trace');
+    const m = await fetch(`${METRICS_BASE}/metrics`, {
+      headers: { authorization: `Bearer ${METRICS_TOKEN}` },
+    });
+    assert.equal(m.status, 200, `metrics returned ${m.status}`);
+    const text = await m.text();
+    assert.match(text, /aegis_payments_by_status\{gateway="swiftpay",status="[a-z_]+"\} [1-9]/);
+    assert.match(
+      text,
+      /aegis_http_requests_total\{method="POST",route="\/api\/v1\/webhooks\/:gateway"/,
+    );
+  });
+
+  await step('prometheus scrapes the api (target is up)', async () => {
+    await waitFor(
+      async () => {
+        const r = await (await fetch(`${PROMETHEUS}/api/v1/targets`)).json();
+        return r.data.activeTargets.some((/** @type {any} */ t) => t.health === 'up');
+      },
+      'prometheus to report the api target up',
+      40000,
     );
   });
 

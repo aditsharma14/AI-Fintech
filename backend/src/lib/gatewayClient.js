@@ -1,4 +1,5 @@
 // HTTP client for the (mock) gateways; the only place the API talks to a gateway.
+import { traceHeaders } from './trace.js';
 import { GatewayError } from './errors.js';
 
 /**
@@ -18,7 +19,7 @@ export function createGatewayClient(config) {
     try {
       const res = await fetch(`${config.MOCKGW_URL}${path}`, {
         ...init,
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...traceHeaders() },
         signal: AbortSignal.timeout(config.GATEWAY_TIMEOUT_MS),
       });
       if (notFoundIsAnswer && res.status === 404) return { status: 'not_found' };

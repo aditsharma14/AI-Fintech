@@ -5,6 +5,8 @@
  * @typedef {{ score(input: { amount: number, currency: string, gateway: string, hourOfDay: number, attemptsLastHour: number }): Promise<RiskResult> }} AiClient
  */
 
+import { traceHeaders } from './trace.js';
+
 /** Used whenever scoring is impossible; payments must never stop because the AI is down. */
 export const FALLBACK = /** @type {RiskResult} */ ({
   riskScore: null,
@@ -23,6 +25,7 @@ export function createAiClient(config, fetchImpl = fetch) {
           headers: {
             'content-type': 'application/json',
             'x-internal-token': config.AI_INTERNAL_TOKEN,
+            ...traceHeaders(),
           },
           body: JSON.stringify(input),
           signal: AbortSignal.timeout(config.AI_TIMEOUT_MS),

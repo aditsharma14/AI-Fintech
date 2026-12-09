@@ -1,5 +1,6 @@
 // Signs and delivers gateway webhooks to the API; CHAOS mode duplicates, delays and reorders them.
 import { randomUUID } from 'node:crypto';
+import { traceHeaders } from '../src/lib/trace.js';
 import { SIGNATURE_HEADER, signHeader } from '../src/lib/webhookSignature.js';
 
 /**
@@ -16,8 +17,8 @@ export function createWebhookSender(cfg) {
   /** @type {Set<Promise<void>>} */
   const inFlight = new Set();
 
-  /** @param {string} gateway @param {string} body @param {string} eventId */
-  async function post(gateway, body, eventId) {
+  /** @param {string} gateway @param {string} body @param {string} eventId @param {Record<string, string>} trace */
+  async function post(gateway, body, eventId, trace) {
     try {
       await cfg.fetchImpl(`${cfg.apiUrl}/api/v1/webhooks/${gateway}`, {
         method: 'POST',
@@ -25,6 +26,7 @@ export function createWebhookSender(cfg) {
           'content-type': 'application/json',
           [SIGNATURE_HEADER]: signHeader(cfg.secrets[gateway], body),
           'x-aegis-event-id': eventId,
+          ...trace,
         },
         body,
       });
@@ -46,6 +48,7 @@ export function createWebhookSender(cfg) {
    */
   function send(gateway, type, data) {
     const eventId = `evt_${randomUUID()}`;
+    const trace = traceHeaders(); // captured now: delivery may happen later, outside the request
     // Signed body is built once; every copy is byte-identical, as with a real gateway retry.
     const body = JSON.stringify({
       id: eventId,
@@ -59,7 +62,7 @@ export function createWebhookSender(cfg) {
       const delay = cfg.chaos ? Math.floor(cfg.random() * cfg.chaosMaxDelayMs) : 0;
       track(async () => {
         if (delay > 0) await new Promise((r) => setTimeout(r, delay).unref());
-        await post(gateway, body, eventId);
+        await post(gateway, body, eventId, trace);
       });
     }
     return eventId;

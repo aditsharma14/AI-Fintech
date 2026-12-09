@@ -1,0 +1,11 @@
+# Prometheus scrape config for compose: the API serves /metrics behind a bearer token (dev-only value, see docker-compose.yml).
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: aegis-api
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials: dev-metrics-token
+    static_configs:
+      - targets: ['api:3000']

@@ -6,6 +6,8 @@ const schema = new mongoose.Schema(
     merchantId: { type: mongoose.Schema.Types.ObjectId, required: true },
     type: { type: String, required: true },
     aggregateId: { type: String, required: true },
+    // Trace of the request that produced the event; delivery attempts in the worker continue it.
+    traceId: { type: String },
     payload: { type: mongoose.Schema.Types.Mixed, required: true },
     status: { type: String, enum: ['pending', 'delivered', 'dead', 'skipped'], default: 'pending' },
     lastError: { type: String },

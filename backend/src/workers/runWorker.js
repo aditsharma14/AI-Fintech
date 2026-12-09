@@ -4,6 +4,7 @@ import { loadConfig } from '../config.js';
 import { connectDb } from '../db/connect.js';
 import { createGatewayClient } from '../lib/gatewayClient.js';
 import { safeFetch } from '../lib/ssrf.js';
+import { newTraceId, runWithTrace } from '../lib/trace.js';
 import { logger } from '../lib/logger.js';
 import { pollPendingPayments } from './paymentPoller.js';
 import { createReconClient } from '../lib/reconClient.js';
@@ -28,7 +29,7 @@ function every(name, job, everyMs) {
     if (running) return;
     running = true;
     try {
-      const result = await job();
+      const result = await runWithTrace(newTraceId(), job); // one trace per job run, so its logs correlate
       logger.debug({ name, result }, 'job finished');
     } catch (err) {
       logger.error(

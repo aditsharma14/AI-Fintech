@@ -33,6 +33,8 @@ const schema = new mongoose.Schema(
     gatewayPaymentId: { type: String },
     checkoutUrl: { type: String },
     // Set once reconciliation has matched this capture to a gateway settlement and booked the payout.
+    // Trace id of the request that created the payment, so worker jobs on it continue the same trace.
+    traceId: { type: String },
     settledAt: { type: Date },
     riskPending: { type: Boolean, default: true },
     riskScore: { type: Number },

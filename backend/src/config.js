@@ -26,6 +26,8 @@ const schema = z.object({
   RL_WEBHOOK_GATEWAY_LIMIT: z.coerce.number().int().default(6000),
   RL_WEBHOOK_WINDOW_SECONDS: z.coerce.number().int().default(60),
   // Browser origins allowed to call the API with credentials (comma separated, exact match); empty means none.
+  // When set, GET /metrics requires `Authorization: Bearer <token>`.
+  METRICS_TOKEN: z.string().optional(),
   CORS_ORIGINS: z.string().default(''),
   JSON_BODY_LIMIT: z.string().default('100kb'),
   // Express "trust proxy" setting; only enable behind a proxy that overwrites X-Forwarded-For (nginx in compose).

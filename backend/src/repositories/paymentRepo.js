@@ -1,6 +1,7 @@
 // Persistence for payments; the only code that writes `status` is conditionalUpdate (called by the state machine).
 import mongoose from 'mongoose';
 import { Payment } from '../models/payment.js';
+import { currentTraceId } from '../lib/trace.js';
 import { conflict } from '../lib/errors.js';
 
 /** @typedef {import('mongoose').ClientSession | undefined} Session */
@@ -8,7 +9,10 @@ import { conflict } from '../lib/errors.js';
 /** @param {Record<string, unknown>} doc @param {Session} [session] */
 export async function create(doc, session) {
   try {
-    const [payment] = await Payment.create([doc], { session, ordered: true });
+    const [payment] = await Payment.create([{ traceId: currentTraceId(), ...doc }], {
+      session,
+      ordered: true,
+    });
     return payment;
   } catch (err) {
     // The partial unique index on orderId: another attempt for this order is already active.

@@ -104,3 +104,23 @@ def test_model_with_mismatched_features_is_rejected(tmp_path):
     joblib.dump({"kind": "logreg", "model": object(), "features": ["only_one"]}, path)
     with pytest.raises(ValueError):
         create_app(token=TOKEN, model_path=str(path))
+
+
+TRACE = "4bf92f3577b34da6a3ce929d0e0e4736"
+
+
+def test_continues_an_incoming_w3c_trace_and_echoes_the_trace_id(client):
+    res = client.post("/score", json=OK_BODY, headers={"X-Internal-Token": TOKEN, "traceparent": f"00-{TRACE}-00f067aa0ba902b7-01"})
+    assert res.status_code == 200
+    assert res.headers["X-Trace-Id"] == TRACE
+
+
+@pytest.mark.parametrize("bad", ["", "garbage", f"00-{'0' * 32}-00f067aa0ba902b7-01", f"00-{TRACE}-{'0' * 16}-01"])
+def test_ignores_malformed_traceparent_and_starts_a_new_trace(client, bad):
+    res = client.post("/score", json=OK_BODY, headers={"X-Internal-Token": TOKEN, "traceparent": bad})
+    trace_id = res.headers["X-Trace-Id"]
+    assert len(trace_id) == 32 and trace_id != TRACE
+
+
+def test_health_is_traced_too(client):
+    assert len(client.get("/health").headers["X-Trace-Id"]) == 32
