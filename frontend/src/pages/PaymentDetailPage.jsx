@@ -4,7 +4,8 @@ import { useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { RefundForm } from '../components/RefundForm.jsx';
-import { Badge, ErrorText, Page } from '../components/ui.jsx';
+import { Badge, ErrorState, Loading, Page } from '../components/ui.jsx';
+import { formatDateTime } from '../lib/format.js';
 import { formatPaise } from '../lib/money.js';
 
 export function PaymentDetailPage() {
@@ -14,9 +15,10 @@ export function PaymentDetailPage() {
     data: p,
     error,
     isPending,
+    refetch,
   } = useQuery({ queryKey: ['payment', id], queryFn: () => api(`/payments/${id}`) });
-  if (isPending) return <p>Loading…</p>;
-  if (error) return <ErrorText error={error} />;
+  if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
+  if (isPending) return <Loading label="Loading payment…" />;
   const reserved = p.refunds
     .filter((r) => r.status === 'pending')
     .reduce((t, r) => t + r.amount, 0);
@@ -52,7 +54,7 @@ export function PaymentDetailPage() {
           <li key={i}>
             <Badge value={h.to} />{' '}
             <span className="text-slate-500">
-              {h.reason} · {new Date(h.at).toLocaleString()}
+              {h.reason} · {formatDateTime(h.at)}
             </span>
           </li>
         ))}

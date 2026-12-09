@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { mutate } from '../api/client.js';
 import { formatPaise, rupeesToPaise } from '../lib/money.js';
-import { ErrorText, buttonClass, inputClass } from './ui.jsx';
+import { ErrorText, Field, buttonClass, inputClass } from './ui.jsx';
 
 /** @param {number} refundablePaise */
 const makeSchema = (refundablePaise) =>
@@ -59,34 +59,23 @@ export function RefundForm({ payment, refundPendingPaise = 0, onDone }) {
       className="space-y-2"
       aria-label="Refund"
     >
-      <div>
-        <label htmlFor="refund-amount" className="block text-sm font-medium">
-          Amount (₹), blank for full {formatPaise(refundable)}
-        </label>
-        <input
-          id="refund-amount"
-          inputMode="decimal"
-          className={inputClass}
-          {...register('amount')}
-        />
-        {formState.errors.amount && (
-          <p role="alert" className="text-sm text-red-700">
-            {formState.errors.amount.message}
-          </p>
-        )}
-      </div>
-      <div>
-        <label htmlFor="refund-reason" className="block text-sm font-medium">
-          Reason
-        </label>
-        <input id="refund-reason" className={inputClass} {...register('reason')} />
-      </div>
+      <Field
+        label={`Amount (₹), blank for full ${formatPaise(refundable)}`}
+        error={formState.errors.amount?.message}
+      >
+        {(p) => <input {...p} inputMode="decimal" className={inputClass} {...register('amount')} />}
+      </Field>
+      <Field label="Reason" error={formState.errors.reason?.message}>
+        {(p) => <input {...p} className={inputClass} {...register('reason')} />}
+      </Field>
       <button type="submit" className={buttonClass} disabled={refund.isPending}>
         {refund.isPending ? 'Refunding…' : 'Refund'}
       </button>
       <ErrorText error={refund.error} />
       {refund.isSuccess && (
-        <p className="text-sm text-green-700">Refund accepted, waiting for the gateway.</p>
+        <p role="status" className="text-sm text-green-800">
+          Refund accepted, waiting for the gateway.
+        </p>
       )}
     </form>
   );

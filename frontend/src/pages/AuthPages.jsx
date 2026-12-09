@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { ErrorText, buttonClass, inputClass } from '../components/ui.jsx';
+import { ErrorText, Field, buttonClass, inputClass } from '../components/ui.jsx';
 
 const credentials = {
   email: z.string().email('Enter a valid email'),
@@ -22,21 +22,27 @@ function AuthForm({ title, schema, fields, onSubmit, footer }) {
   const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(schema) });
   const m = useMutation({ mutationFn: onSubmit, onSuccess: () => navigate('/payments') });
   return (
-    <div className="mx-auto mt-24 max-w-sm rounded bg-white p-6 shadow">
+    <main className="mx-auto mt-8 max-w-sm rounded bg-white p-6 shadow sm:mt-24">
       <h1 className="mb-4 text-xl font-semibold">{title}</h1>
       <form onSubmit={handleSubmit((v) => m.mutate(v))} className="space-y-3">
         {fields.map(([name, label, type]) => (
-          <div key={name}>
-            <label htmlFor={name} className="block text-sm font-medium">
-              {label}
-            </label>
-            <input id={name} type={type} className={`${inputClass} w-full`} {...register(name)} />
-            {formState.errors[name] && (
-              <p role="alert" className="text-sm text-red-700">
-                {formState.errors[name].message}
-              </p>
+          <Field key={name} label={label} error={formState.errors[name]?.message}>
+            {(p) => (
+              <input
+                {...p}
+                type={type}
+                autoComplete={
+                  type === 'password'
+                    ? 'current-password'
+                    : name === 'email'
+                      ? 'email'
+                      : 'organization'
+                }
+                className={`${inputClass} w-full`}
+                {...register(name)}
+              />
             )}
-          </div>
+          </Field>
         ))}
         <button className={`${buttonClass} w-full`} disabled={m.isPending}>
           {title}
@@ -44,7 +50,7 @@ function AuthForm({ title, schema, fields, onSubmit, footer }) {
         <ErrorText error={m.error} />
       </form>
       <p className="mt-4 text-sm">{footer}</p>
-    </div>
+    </main>
   );
 }
 

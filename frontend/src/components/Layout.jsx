@@ -1,4 +1,5 @@
-// App frame: navigation, signed-in user and logout.
+// App frame: skip link, responsive navigation (collapses behind a menu button on small screens), signed-in user, logout.
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 
@@ -13,23 +14,49 @@ const links = [
 
 export function Layout() {
   const { user, logout } = useAuth();
+  const [open, setOpen] = useState(false);
   return (
     <div>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-20 focus:rounded focus:bg-white focus:p-2"
+      >
+        Skip to content
+      </a>
       <header className="border-b bg-white">
-        <nav className="mx-auto flex max-w-5xl items-center gap-5 p-3 text-sm">
+        <nav
+          aria-label="Main"
+          className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 p-3 text-sm"
+          onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+        >
           <strong>AEGIS Lite</strong>
-          {links.map(([to, label]) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                isActive ? 'font-semibold underline' : 'text-slate-600'
-              }
-            >
-              {label}
-            </NavLink>
-          ))}
-          <span className="ml-auto text-slate-500">
+          <button
+            type="button"
+            className="ml-auto rounded border px-3 py-1.5 md:hidden"
+            aria-expanded={open}
+            aria-controls="primary-links"
+            onClick={() => setOpen((o) => !o)}
+          >
+            Menu
+          </button>
+          <div
+            id="primary-links"
+            className={`${open ? 'flex' : 'hidden'} w-full flex-col gap-2 md:flex md:w-auto md:flex-row md:items-center md:gap-5`}
+          >
+            {links.map(([to, label]) => (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `py-1 ${isActive ? 'font-semibold underline' : 'text-slate-700'}`
+                }
+              >
+                {label}
+              </NavLink>
+            ))}
+          </div>
+          <span className="w-full break-all text-slate-600 md:ml-auto md:w-auto">
             {user?.email} ({user?.role})
           </span>
           <button className="underline" onClick={logout}>
@@ -37,7 +64,7 @@ export function Layout() {
           </button>
         </nav>
       </header>
-      <main className="mx-auto max-w-5xl p-4">
+      <main id="main" className="mx-auto max-w-5xl p-4">
         <Outlet />
       </main>
     </div>

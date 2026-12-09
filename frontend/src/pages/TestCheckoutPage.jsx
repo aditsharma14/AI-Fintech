@@ -6,7 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { mutate } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { rupeesToPaise } from '../lib/money.js';
-import { ErrorText, Page, buttonClass, inputClass } from '../components/ui.jsx';
+import { ErrorText, Field, Page, buttonClass, inputClass } from '../components/ui.jsx';
 
 const schema = z.object({
   amount: z
@@ -32,33 +32,30 @@ export function TestCheckoutPage() {
   return (
     <Page title="Test checkout">
       <form onSubmit={handleSubmit((v) => pay.mutate(v))} className="max-w-sm space-y-3">
-        <div>
-          <label htmlFor="amount" className="block text-sm font-medium">
-            Amount (₹)
-          </label>
-          <input id="amount" className={inputClass} {...register('amount')} />
-          {formState.errors.amount && (
-            <p role="alert" className="text-sm text-red-700">
-              {formState.errors.amount.message}
-            </p>
+        <Field
+          label="Amount (₹)"
+          hint="Rupees, for example 499 or 499.50"
+          error={formState.errors.amount?.message}
+        >
+          {(p) => (
+            <input {...p} inputMode="decimal" className={inputClass} {...register('amount')} />
           )}
-        </div>
-        <div>
-          <label htmlFor="gateway" className="block text-sm font-medium">
-            Gateway
-          </label>
-          <select id="gateway" className={inputClass} {...register('gateway')}>
-            <option>swiftpay</option>
-            <option>flakypay</option>
-            <option>upislow</option>
-          </select>
-        </div>
+        </Field>
+        <Field label="Gateway">
+          {(p) => (
+            <select {...p} className={inputClass} {...register('gateway')}>
+              <option>swiftpay</option>
+              <option>flakypay</option>
+              <option>upislow</option>
+            </select>
+          )}
+        </Field>
         <button className={buttonClass} disabled={pay.isPending}>
           Create order and open checkout
         </button>
         <ErrorText error={pay.error} />
         {pay.isSuccess && (
-          <p className="text-sm text-green-700">
+          <p role="status" className="text-sm text-green-800">
             Payment created: {pay.data.status}. Checkout opened in a new tab.
           </p>
         )}

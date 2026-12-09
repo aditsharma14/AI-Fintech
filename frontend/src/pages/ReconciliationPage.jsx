@@ -2,7 +2,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from '../api/client.js';
 import { formatPaise } from '../lib/money.js';
-import { ErrorText, Page } from '../components/ui.jsx';
+import {
+  EmptyState,
+  ErrorState,
+  ErrorText,
+  Loading,
+  Page,
+  ResponsiveTable,
+} from '../components/ui.jsx';
 
 const REASONS = {
   missing_in_settlement: 'In our ledger, missing from the gateway file',
@@ -30,39 +37,55 @@ export function ReconciliationPage() {
   });
   return (
     <Page title="Reconciliation">
-      <ErrorText error={list.error ?? resolve.error} />
-      {list.data?.length === 0 && <p className="text-slate-600">No open exceptions.</p>}
-      {list.data && list.data.length > 0 && (
-        <table className="w-full rounded bg-white text-sm shadow">
-          <thead className="border-b text-left text-slate-600">
-            <tr>
-              <th className="p-2">Date</th>
-              <th>Gateway</th>
-              <th>Reason</th>
-              <th>Reference</th>
-              <th>Expected</th>
-              <th>Actual</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {list.data.map((/** @type {Record<string, any>} */ e) => (
-              <tr key={e.id} className="border-b">
-                <td className="p-2">{e.date}</td>
-                <td>{e.gateway}</td>
-                <td>{REASONS[/** @type {keyof typeof REASONS} */ (e.reason)] ?? e.reason}</td>
-                <td className="font-mono text-xs">{e.reference}</td>
-                <td>{money(e.expected)}</td>
-                <td>{money(e.actual)}</td>
-                <td>
-                  <button className="text-blue-700 underline" onClick={() => resolve.mutate(e.id)}>
-                    Resolve
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <ErrorText error={resolve.error} />
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={() => list.refetch()} />
+      ) : list.isPending ? (
+        <Loading label="Loading exceptions…" />
+      ) : list.data.length === 0 ? (
+        <EmptyState
+          title="No open exceptions."
+          hint="Every settlement line matched the ledger and the bank."
+        />
+      ) : (
+        <ResponsiveTable
+          caption="Open reconciliation exceptions"
+          rows={list.data}
+          rowKey={(e) => e.id}
+          columns={[
+            { key: 'date', header: 'Date' },
+            { key: 'gateway', header: 'Gateway' },
+            {
+              key: 'reason',
+              header: 'Reason',
+              render: (e) => REASONS[/** @type {keyof typeof REASONS} */ (e.reason)] ?? e.reason,
+            },
+            {
+              key: 'reference',
+              header: 'Reference',
+              render: (e) => (
+                <span id={`ref-${e.id}`} className="font-mono text-xs">
+                  {e.reference}
+                </span>
+              ),
+            },
+            { key: 'expected', header: 'Expected', render: (e) => money(e.expected) },
+            { key: 'actual', header: 'Actual', render: (e) => money(e.actual) },
+            {
+              key: 'action',
+              header: 'Action',
+              render: (e) => (
+                <button
+                  className="text-blue-800 underline"
+                  aria-describedby={`ref-${e.id}`}
+                  onClick={() => resolve.mutate(e.id)}
+                >
+                  Resolve
+                </button>
+              ),
+            },
+          ]}
+        />
       )}
     </Page>
   );

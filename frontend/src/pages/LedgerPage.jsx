@@ -2,7 +2,8 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api, apiList } from '../api/client.js';
 import { formatPaise } from '../lib/money.js';
-import { ErrorText, Page } from '../components/ui.jsx';
+import { formatDateTime } from '../lib/format.js';
+import { EmptyState, ErrorState, Loading, Page, ResponsiveTable } from '../components/ui.jsx';
 
 export function LedgerPage() {
   const balances = useQuery({
@@ -19,48 +20,64 @@ export function LedgerPage() {
   const b = balances.data;
   return (
     <Page title="Ledger">
-      <ErrorText error={balances.error ?? entries.error} />
+      {balances.error || entries.error ? (
+        <ErrorState
+          error={balances.error ?? entries.error}
+          onRetry={() => {
+            balances.refetch();
+            entries.refetch();
+          }}
+        />
+      ) : balances.isPending || entries.isPending ? (
+        <Loading label="Loading ledger…" />
+      ) : null}
       {b && (
-        <table className="mb-8 w-full rounded bg-white text-sm shadow">
-          <thead className="border-b text-left text-slate-600">
-            <tr>
-              <th className="p-2">Account</th>
-              <th>Debit</th>
-              <th>Credit</th>
-              <th>Balance</th>
-            </tr>
-          </thead>
-          <tbody>
-            {b.accounts.map((a) => (
-              <tr key={a.account} className="border-b">
-                <td className="p-2">{a.account}</td>
-                <td>{formatPaise(a.debit)}</td>
-                <td>{formatPaise(a.credit)}</td>
-                <td>{formatPaise(a.balance)}</td>
-              </tr>
-            ))}
-            <tr className="font-medium">
-              <td className="p-2">Trial balance</td>
-              <td>{formatPaise(b.totalDebit)}</td>
-              <td>{formatPaise(b.totalCredit)}</td>
-              <td>{b.balanced ? 'balanced' : 'OUT OF BALANCE'}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div className="mb-8">
+          <ResponsiveTable
+            caption="Account balances"
+            rows={[
+              ...b.accounts,
+              {
+                account: 'Trial balance',
+                debit: b.totalDebit,
+                credit: b.totalCredit,
+                balance: null,
+                status: b.balanced ? 'balanced' : 'OUT OF BALANCE',
+              },
+            ]}
+            rowKey={(a) => a.account}
+            columns={[
+              { key: 'account', header: 'Account' },
+              { key: 'debit', header: 'Debit', render: (a) => formatPaise(a.debit) },
+              { key: 'credit', header: 'Credit', render: (a) => formatPaise(a.credit) },
+              {
+                key: 'balance',
+                header: 'Balance',
+                render: (a) => (a.status ? a.status : formatPaise(a.balance)),
+              },
+            ]}
+          />
+        </div>
       )}
       <h2 className="mb-2 font-medium">Entries</h2>
+      {entries.data && entries.data.pages.every((p) => p.items.length === 0) && (
+        <EmptyState
+          title="No ledger entries yet."
+          hint="Entries appear when a payment is captured."
+        />
+      )}
       <ul className="space-y-1 text-sm">
         {entries.data?.pages
           .flatMap((p) => p.items)
           .map((e) => (
             <li key={e._id} className="rounded bg-white p-2 shadow">
               <span className="text-slate-500">
-                {new Date(e.createdAt).toLocaleString()} · payment {String(e.reference).slice(-8)}
+                {formatDateTime(e.createdAt)} · payment {String(e.reference).slice(-8)}
                 {e.reversalOf ? ' · reversal' : ''}
               </span>
               <div>
                 {e.lines.map((l, i) => (
-                  <span key={i} className="mr-3">
+                  <span key={i} className="mr-3 inline-block">
                     {l.side === 'debit' ? 'Dr' : 'Cr'} {l.account} {formatPaise(l.amount)}
                   </span>
                 ))}

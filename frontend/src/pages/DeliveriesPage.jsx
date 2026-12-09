@@ -3,7 +3,17 @@ import { useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, apiList, mutate } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Badge, ErrorText, Page, buttonClass, inputClass } from '../components/ui.jsx';
+import {
+  Badge,
+  EmptyState,
+  ErrorState,
+  ErrorText,
+  Field,
+  Loading,
+  Page,
+  buttonClass,
+  inputClass,
+} from '../components/ui.jsx';
 
 function EndpointForm() {
   const { canWrite } = useAuth();
@@ -26,15 +36,21 @@ function EndpointForm() {
             e.preventDefault();
             save.mutate();
           }}
-          className="flex gap-2"
+          className="flex flex-col gap-2 sm:flex-row sm:items-end"
         >
-          <input
-            aria-label="Endpoint URL"
-            className={`${inputClass} flex-1`}
-            placeholder="https://shop.example/hooks"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
+          <div className="flex-1">
+            <Field label="Endpoint URL" hint="Must be a public https address">
+              {(p) => (
+                <input
+                  {...p}
+                  className={`${inputClass} w-full`}
+                  placeholder="https://shop.example/hooks"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                />
+              )}
+            </Field>
+          </div>
           <button className={buttonClass}>Save</button>
         </form>
       )}
@@ -86,31 +102,48 @@ export function DeliveriesPage() {
   return (
     <Page title="Webhook deliveries">
       <EndpointForm />
-      <label className="mb-3 block text-sm">
-        Status{' '}
-        <select
-          aria-label="Delivery status"
-          className={inputClass}
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value="">All</option>
-          {['pending', 'delivered', 'dead', 'skipped'].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-      </label>
-      <ErrorText error={list.error ?? redeliver.error} />
+      <div className="mb-3">
+        <Field label="Delivery status">
+          {(p) => (
+            <select
+              {...p}
+              className={inputClass}
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              <option value="">All</option>
+              {['pending', 'delivered', 'dead', 'skipped'].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
+      <ErrorText error={redeliver.error} />
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={() => list.refetch()} />
+      ) : list.isPending ? (
+        <Loading label="Loading deliveries…" />
+      ) : list.data.pages.every((p) => p.items.length === 0) ? (
+        <EmptyState
+          title="No deliveries yet."
+          hint="Events appear here when a payment changes state."
+        />
+      ) : null}
       <ul className="space-y-2 text-sm">
         {list.data?.pages
           .flatMap((p) => p.items)
           .map((d) => (
             <li key={d.id} className="rounded bg-white p-3 shadow">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="font-medium">{d.type}</span>
                 <Badge value={d.status} />
                 <span className="text-slate-500">attempts {d.attempts}</span>
-                <button className="underline" onClick={() => setOpen(open === d.id ? null : d.id)}>
+                <button
+                  className="underline"
+                  aria-expanded={open === d.id}
+                  onClick={() => setOpen(open === d.id ? null : d.id)}
+                >
                   attempts
                 </button>
                 {canWrite && d.status === 'dead' && (

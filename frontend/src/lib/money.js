@@ -1,10 +1,11 @@
 // Money helpers for the UI: integer paise only, never floats and never parseFloat (rule 1).
 
-/** @param {number} paise @returns {string} e.g. 123456 -> "₹1,234.56" */
+/** @param {number} paise @returns {string} e.g. 123456 -> "₹1,234.56", -5 -> "-₹0.05" (en-IN lakh grouping, sign kept) */
 export function formatPaise(paise) {
-  const rupees = Math.trunc(paise / 100);
-  const rest = String(Math.abs(paise % 100)).padStart(2, '0');
-  return `₹${rupees.toLocaleString('en-IN')}.${rest}`;
+  const abs = Math.abs(paise);
+  const rupees = Math.trunc(abs / 100);
+  const rest = String(abs % 100).padStart(2, '0');
+  return `${paise < 0 ? '-' : ''}₹${rupees.toLocaleString('en-IN')}.${rest}`;
 }
 
 /**

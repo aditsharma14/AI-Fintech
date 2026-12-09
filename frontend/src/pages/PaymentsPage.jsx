@@ -4,7 +4,16 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { apiList } from '../api/client.js';
 import { formatPaise } from '../lib/money.js';
-import { Badge, ErrorText, Page, inputClass } from '../components/ui.jsx';
+import { formatDateTime } from '../lib/format.js';
+import {
+  Badge,
+  EmptyState,
+  ErrorState,
+  Loading,
+  Page,
+  ResponsiveTable,
+  inputClass,
+} from '../components/ui.jsx';
 
 const STATUSES = [
   'created',
@@ -43,7 +52,7 @@ export function PaymentsPage() {
 
   return (
     <Page title="Payments">
-      <div className="mb-4 flex flex-wrap gap-3">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <label className="text-sm">
           Status{' '}
           <select
@@ -93,40 +102,36 @@ export function PaymentsPage() {
           />
         </label>
       </div>
-      <ErrorText error={query.error} />
-      {query.isPending ? (
-        <p>Loading…</p>
+      {query.error ? (
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : query.isPending ? (
+        <Loading label="Loading payments…" />
       ) : rows.length === 0 ? (
-        <p className="text-slate-600">No payments found.</p>
+        <EmptyState
+          title="No payments found."
+          hint="Try clearing the filters, or create a payment from an order."
+        />
       ) : (
-        <table className="w-full rounded bg-white text-left text-sm shadow">
-          <thead className="border-b text-slate-600">
-            <tr>
-              <th className="p-2">Payment</th>
-              <th>Gateway</th>
-              <th>Amount</th>
-              <th>Status</th>
-              <th>Created</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((p) => (
-              <tr key={p.id} className="border-b last:border-0">
-                <td className="p-2">
-                  <Link className="underline" to={`/payments/${p.id}`}>
-                    {p.id.slice(-8)}
-                  </Link>
-                </td>
-                <td>{p.gateway}</td>
-                <td>{formatPaise(p.amount)}</td>
-                <td>
-                  <Badge value={p.status} />
-                </td>
-                <td>{new Date(p.createdAt).toLocaleString()}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ResponsiveTable
+          caption="Payments"
+          rows={rows}
+          rowKey={(p) => p.id}
+          columns={[
+            {
+              key: 'id',
+              header: 'Payment',
+              render: (p) => (
+                <Link className="underline" to={`/payments/${p.id}`}>
+                  {p.id.slice(-8)}
+                </Link>
+              ),
+            },
+            { key: 'gateway', header: 'Gateway' },
+            { key: 'amount', header: 'Amount', render: (p) => formatPaise(p.amount) },
+            { key: 'status', header: 'Status', render: (p) => <Badge value={p.status} /> },
+            { key: 'createdAt', header: 'Created', render: (p) => formatDateTime(p.createdAt) },
+          ]}
+        />
       )}
       {query.hasNextPage && (
         <button
