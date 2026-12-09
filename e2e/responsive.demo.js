@@ -1,4 +1,5 @@
 // Responsive layout (F2): every page at 360, 768 and 1280 px in light and dark has no sideways scroll, tables become cards on phones, controls are touch-sized.
+/* global document, localStorage */
 // Screenshots go to e2e/screenshots/ and are uploaded by CI as an artifact for review; pixel baselines are not committed because fonts and the demo's relative dates differ per machine.
 import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
