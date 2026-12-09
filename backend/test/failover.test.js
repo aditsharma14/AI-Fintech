@@ -13,6 +13,7 @@ import { Payment } from '../src/models/payment.js';
 import { Refund } from '../src/models/refund.js';
 import { JournalEntry } from '../src/models/journalEntry.js';
 import { OutboxEvent } from '../src/models/outboxEvent.js';
+import { withCountedTransaction } from '../src/db/transaction.js';
 import { counterSnapshot } from '../src/lib/metrics.js';
 import { checkInvariants } from '../src/services/ledgerInvariants.js';
 import { foldDeltas } from '../src/services/balanceCheckpoint.js';
@@ -79,6 +80,59 @@ async function stepDownWhen(progress, threshold) {
   return { before, at };
 }
 
+/** Polls until a primary other than `old` is writable. @param {string} old */
+async function waitForNewPrimary(old) {
+  for (let i = 0; i < 600; i++) {
+    const h = await adminCmd({ hello: 1 }).catch(() => null);
+    if (h && h.isWritablePrimary && String(h.primary) !== old) return String(h.primary);
+    await sleep(50);
+  }
+  throw new Error('no new primary elected');
+}
+
+/**
+ * Deterministic disruption: a transaction has written (uncommitted) on the primary when the step-down happens, so it
+ * is guaranteed to be hit. Reports the error labels the in-flight transaction saw and how often the callback ran.
+ * @param {() => number} progress completed captures so far
+ * @param {number} threshold start the step-down once this many have completed
+ */
+async function inFlightTransactionAcrossStepDown(progress, threshold) {
+  const probe = mongoose.connection.collection('failover_probe');
+  const key = `probe-${Date.now()}`;
+  const session = await mongoose.startSession();
+  /** @type {string[][]} */
+  const labelsPerAttempt = [];
+  let attempts = 0;
+  let before = '';
+  let at = -1;
+  try {
+    await withCountedTransaction(session, 'failover_probe', async () => {
+      attempts += 1;
+      await probe.insertOne({ key, attempt: attempts }, { session }); // written, not committed
+      if (attempts > 1) return; // the retry runs on the new primary and commits
+      while (progress() < threshold) await sleep(5);
+      before = await primary();
+      at = progress();
+      await adminCmd({ replSetStepDown: 8, secondaryCatchUpPeriodSecs: 5, force: true }).catch(
+        () => {},
+      );
+      await waitForNewPrimary(before);
+      try {
+        await probe.insertOne({ key, attempt: 'after-election' }, { session });
+        await session.commitTransaction();
+      } catch (e) {
+        labelsPerAttempt.push(/** @type {string[]} */ (/** @type {any} */ (e).errorLabels ?? []));
+        throw e; // withTransaction decides whether to retry from the labels
+      }
+      labelsPerAttempt.push([]);
+    });
+  } finally {
+    await session.endSession();
+  }
+  const committed = await probe.find({ key }).toArray();
+  return { before, at, attempts, labelsPerAttempt, committed };
+}
+
 describe('primary step-down during load', () => {
   it('captures and refunds retried through an election leave a balanced ledger, one effect each, valid states', async () => {
     const m = await registerMerchant(app);
@@ -89,7 +143,7 @@ describe('primary step-down during load', () => {
 
     let done = 0;
     const allFailures = /** @type {number[]} */ ([]);
-    const stepdown = stepDownWhen(() => done, 6);
+    const probeRun = inFlightTransactionAcrossStepDown(() => done, 6);
     // Phase 1: all captures at once; the step-down lands while most are in flight.
     await Promise.all(
       payments.map(async (p) => {
@@ -99,8 +153,20 @@ describe('primary step-down during load', () => {
         done += 1;
       }),
     );
-    const sd1 = await stepdown;
+    const sd1 = await probeRun;
     expect(sd1.at).toBeLessThan(N); // the election happened while captures were still in flight
+    // The transaction that had written on the old primary was hit by the election, deterministically:
+    expect(sd1.labelsPerAttempt[0]).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^(TransientTransactionError|UnknownTransactionCommitResult)$/),
+      ]),
+    );
+    // ...and our retry path completed it exactly once, on the new primary.
+    expect(sd1.attempts).toBeGreaterThanOrEqual(2);
+    expect(sd1.committed).toHaveLength(1);
+    expect(
+      counterSnapshot('aegis_txn_retries_total', { name: 'failover_probe' }),
+    ).toBeGreaterThanOrEqual(1);
 
     // Phase 2: a second election while refunds are in flight.
     let refunded = 0;
@@ -123,7 +189,9 @@ describe('primary step-down during load', () => {
     expect(sd2.at).toBeLessThan(N);
     expect(await primary()).not.toBe(sd2.before); // a different node really took over
 
+    expect(sd2.before).not.toBe(sd1.before); // the first election also moved the primary
     const txnRetries = [
+      'failover_probe',
       'webhook_event',
       'refund_reserve',
       'transition',

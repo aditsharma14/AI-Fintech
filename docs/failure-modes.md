@@ -50,7 +50,7 @@ Every external call and multi-step flow, what goes wrong, what the system does, 
 
 ## Not covered
 
-- Mongo primary failover mid-transaction is not tested (the test replica set is a single node).
+- Mongo primary failover mid-transaction: tested in `backend/test/failover.test.js` on a 3-node replica set. A transaction that has written but not committed is deterministically hit by a step-down, sees a transient error label, and is re-run by `withCountedTransaction` and committed exactly once; concurrent captures and refunds keep the ledger balanced (see D38).
 - Worker crash between the _gateway_ acting and our write for payment **capture** relies on the webhook plus the poller; there is no test killing the process at that exact point.
 - Clock skew between API and worker hosts (lease and sweeper cutoffs use each process's clock) is not tested.
 - `flakypay` / `upislow` gateway behaviours are covered in `mockgw.test.js` as the mock's behaviour, not as end-to-end flows through the API.
