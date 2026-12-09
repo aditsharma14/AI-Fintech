@@ -4,6 +4,7 @@ import { WebhookEvent } from '../models/webhookEvent.js';
 import { OutboxEvent } from '../models/outboxEvent.js';
 import { Refund } from '../models/refund.js';
 import { ReconException } from '../models/reconException.js';
+import { BalanceDelta } from '../models/balanceDelta.js';
 
 /** @param {import('mongoose').Model<any>} model @param {string[]} fields group-by fields @returns {Promise<Array<{ labels: Record<string, string>, value: number }>>} */
 async function countsBy(model, fields, match = {}) {
@@ -29,9 +30,19 @@ async function oldestAge(model, match, field) {
   return at ? Math.max(0, (Date.now() - new Date(at).getTime()) / 1000) : 0;
 }
 
+/** Checkpoint lag: how many deltas await folding and how old the oldest is (its ObjectId carries its creation time). */
+async function unfoldedDeltas() {
+  const [count, oldest] = await Promise.all([
+    BalanceDelta.countDocuments({ folded: false }),
+    BalanceDelta.findOne({ folded: false }).sort({ _id: 1 }).select('_id').lean(),
+  ]);
+  const age = oldest ? Math.max(0, (Date.now() - oldest._id.getTimestamp().getTime()) / 1000) : 0;
+  return { count, age };
+}
+
 /** @returns {Promise<import('../lib/metrics.js').Family[]>} */
 export async function collectMetrics() {
-  const [payments, webhooks, outbox, refunds, recon, deferredAge, outboxAge, refundAge] =
+  const [payments, webhooks, outbox, refunds, recon, deferredAge, outboxAge, refundAge, deltas] =
     await Promise.all([
       countsBy(Payment, ['gateway', 'status']),
       countsBy(WebhookEvent, ['status']),
@@ -41,6 +52,7 @@ export async function collectMetrics() {
       oldestAge(WebhookEvent, { status: 'deferred' }, 'createdAt'),
       oldestAge(OutboxEvent, { status: 'pending' }, 'createdAt'),
       oldestAge(Refund, { status: { $in: ['pending', 'unknown'] } }, 'updatedAt'),
+      unfoldedDeltas(),
     ]);
   return [
     {
@@ -90,6 +102,18 @@ export async function collectMetrics() {
       help: 'Open reconciliation exceptions by reason.',
       type: 'gauge',
       samples: recon,
+    },
+    {
+      name: 'aegis_balance_unfolded_deltas',
+      help: 'Balance deltas not yet folded into snapshots (checkpoint backlog).',
+      type: 'gauge',
+      samples: [{ labels: {}, value: deltas.count }],
+    },
+    {
+      name: 'aegis_balance_oldest_unfolded_age_seconds',
+      help: 'Age of the oldest unfolded balance delta (checkpoint lag).',
+      type: 'gauge',
+      samples: [{ labels: {}, value: deltas.age }],
     },
   ];
 }

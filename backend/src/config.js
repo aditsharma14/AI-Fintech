@@ -18,6 +18,8 @@ const schema = z.object({
   MOCKGW_URL: z.string().default('http://localhost:4000'),
   GATEWAY_TIMEOUT_MS: z.coerce.number().int().default(5000),
   // Rate limits (D22). Tests default to "unlimited" so unrelated suites are not throttled.
+  // Measurement switch for the S1 bench (D34): 'off' skips snapshot writes so their contention cost can be isolated. Leave 'on'.
+  BALANCE_SNAPSHOTS: z.enum(['on', 'off']).default('on'),
   RL_LOGIN_EMAIL_IP_LIMIT: z.coerce.number().int().default(10),
   RL_LOGIN_IP_LIMIT: z.coerce.number().int().default(50),
   RL_LOGIN_WINDOW_SECONDS: z.coerce.number().int().default(900),

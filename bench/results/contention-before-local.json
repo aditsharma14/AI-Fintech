@@ -1,0 +1,39 @@
+{
+  "at": "2026-12-09T10:32:37.401Z",
+  "node": "v24.16.0",
+  "results": [
+    {
+      "snapshots": false,
+      "merchants": 1,
+      "postings": 1000,
+      "concurrency": 16,
+      "postingsPerSec": 798,
+      "p50Ms": 17,
+      "p99Ms": 61,
+      "txnRetries": 0,
+      "retriesPerPosting": 0
+    },
+    {
+      "snapshots": true,
+      "merchants": 1,
+      "postings": 1000,
+      "concurrency": 16,
+      "postingsPerSec": 141,
+      "p50Ms": 39,
+      "p99Ms": 1386,
+      "txnRetries": 2962,
+      "retriesPerPosting": 2.96
+    },
+    {
+      "snapshots": true,
+      "merchants": 50,
+      "postings": 1000,
+      "concurrency": 16,
+      "postingsPerSec": 845,
+      "p50Ms": 18,
+      "p99Ms": 30,
+      "txnRetries": 0,
+      "retriesPerPosting": 0
+    }
+  ]
+}

@@ -2,6 +2,10 @@
 name: bench
 on:
   workflow_dispatch:
+    inputs:
+      snapshots:
+        description: 'BALANCE_SNAPSHOTS for the stack: on (default) or off (isolates the cost of balance bookkeeping)'
+        default: 'on'
 jobs:
   bench:
     runs-on: ubuntu-latest
@@ -19,11 +23,12 @@ jobs:
           echo "WEBHOOK_SECRET_FLAKYPAY=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           echo "WEBHOOK_SECRET_UPISLOW=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           echo "RL_WEBHOOK_GATEWAY_LIMIT=100000000" >> "$GITHUB_ENV"
+          echo "BALANCE_SNAPSHOTS=${{ inputs.snapshots }}" >> "$GITHUB_ENV"
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: npm --prefix bench ci
       - run: npm --prefix bench run bench
         env:
-          BENCH_LABEL: github-actions
+          BENCH_LABEL: github-actions-snapshots-${{ inputs.snapshots }}
           BENCH_NOTE: GitHub-hosted ubuntu-latest runner; docker compose stack (mongo, api, worker, mockgw, ai, nginx) and the load generator share the same VM
       - uses: actions/upload-artifact@v4
         if: always()

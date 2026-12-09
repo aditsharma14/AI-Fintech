@@ -14,6 +14,7 @@ import './refund.js';
 import './rateLimit.js';
 import './reconException.js';
 import './balanceSnapshot.js';
+import './balanceDelta.js';
 import './webhookEvent.js';
 import './webhookEndpoint.js';
 import './webhookDelivery.js';

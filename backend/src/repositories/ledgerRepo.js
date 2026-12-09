@@ -1,7 +1,9 @@
 // Persistence for accounts and journal entries; every query is scoped by merchantId (rule 7).
 import mongoose from 'mongoose';
+import { withCountedTransaction } from '../db/transaction.js';
 import { Account } from '../models/account.js';
 import { BalanceSnapshot } from '../models/balanceSnapshot.js';
+import { BalanceDelta } from '../models/balanceDelta.js';
 import { JournalEntry } from '../models/journalEntry.js';
 
 /** @typedef {import('mongoose').ClientSession | undefined} Session */
@@ -17,6 +19,12 @@ export const countAccounts = (merchantId, codes) =>
 /** @param {string} merchantId */
 export const listAccounts = (merchantId) => Account.find({ merchantId }).lean();
 
+let snapshotsEnabled = true;
+/** Process-wide switch set once at startup from config (D34); never toggled at runtime. @param {boolean} on */
+export const setSnapshotsEnabled = (on) => {
+  snapshotsEnabled = on;
+};
+
 /** @param {Record<string, unknown>} doc @param {import('mongoose').ClientSession} session */
 async function createInSession(doc, session) {
   const [entry] = await JournalEntry.create([doc], { session });
@@ -29,19 +37,18 @@ async function createInSession(doc, session) {
     d[l.side] += l.amount;
     deltas.set(l.account, d);
   }
-  // Same transaction as the entry: the snapshot can never disagree with the journal because of a partial failure.
-  await BalanceSnapshot.bulkWrite(
-    [...deltas].map(([account, d]) => ({
-      updateOne: {
-        filter: {
-          merchantId: /** @type {import('mongoose').Types.ObjectId} */ (doc.merchantId),
-          account,
-        },
-        update: { $inc: { debit: d.debit, credit: d.credit } },
-        upsert: true,
+  if (!snapshotsEnabled) return entry;
+  // Append-only: one insert per entry, no document shared with other postings, so concurrent postings for one
+  // merchant never conflict (the snapshot upserts did, D34). The checkpoint folds deltas into snapshots later.
+  await BalanceDelta.create(
+    [
+      {
+        merchantId: /** @type {import('mongoose').Types.ObjectId} */ (doc.merchantId),
+        entryId: entry._id,
+        lines: [...deltas].map(([account, d]) => ({ account, debit: d.debit, credit: d.credit })),
       },
-    })),
-    { session, ordered: true },
+    ],
+    { session },
   );
   return entry;
 }
@@ -53,7 +60,7 @@ export async function createEntry(doc, session) {
   try {
     /** @type {Awaited<ReturnType<typeof createInSession>> | undefined} */
     let entry;
-    await own.withTransaction(async () => {
+    await withCountedTransaction(own, 'ledger_post', async () => {
       entry = await createInSession(doc, own);
     });
     if (!entry) throw new Error('journal entry was not created');
@@ -73,13 +80,47 @@ export function findEntry(merchantId, id, session) {
   return JournalEntry.findOne({ _id: id, merchantId }).session(session ?? null);
 }
 
-/** Sums per account and side from the running snapshots (O(accounts), not O(entries)). */
-export async function sumsByAccount(/** @type {string} */ merchantId) {
-  const docs = await BalanceSnapshot.find({ merchantId }).lean();
-  return docs.flatMap((d) => [
-    { _id: { account: d.account, side: 'debit' }, total: d.debit },
-    { _id: { account: d.account, side: 'credit' }, total: d.credit },
-  ]);
+/**
+ * Per account and side: checkpointed snapshot + not-yet-folded deltas, read in one snapshot-isolated transaction so a
+ * concurrent fold can neither hide nor double-count a delta. O(accounts + unfolded), not O(entries).
+ * @param {string} merchantId
+ */
+export async function sumsByAccount(merchantId) {
+  const session = await mongoose.startSession();
+  try {
+    /** @type {Map<string, number>} */
+    const totals = new Map();
+    const add = (
+      /** @type {string} */ account,
+      /** @type {'debit'|'credit'} */ side,
+      /** @type {number} */ v,
+    ) => totals.set(`${account}|${side}`, (totals.get(`${account}|${side}`) ?? 0) + v);
+    await withCountedTransaction(
+      session,
+      'balance_read',
+      async () => {
+        totals.clear();
+        for (const d of await BalanceSnapshot.find({ merchantId }).session(session).lean()) {
+          add(d.account, 'debit', d.debit);
+          add(d.account, 'credit', d.credit);
+        }
+        for (const delta of await BalanceDelta.find({ merchantId, folded: false })
+          .session(session)
+          .lean())
+          for (const l of delta.lines) {
+            add(l.account, 'debit', l.debit);
+            add(l.account, 'credit', l.credit);
+          }
+      },
+      { readConcern: { level: 'snapshot' } },
+    );
+    return [...totals].map(([k, total]) => {
+      const [account, side] = k.split('|');
+      return { _id: { account, side }, total };
+    });
+  } finally {
+    await session.endSession();
+  }
 }
 
 /**

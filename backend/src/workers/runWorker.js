@@ -1,6 +1,8 @@
 // Worker process: runs the payment poller and the deferred-webhook retrier on timers.
 import { writeFile } from 'node:fs/promises';
+import { foldDeltas } from '../services/balanceCheckpoint.js';
 import { loadConfig } from '../config.js';
+import { setSnapshotsEnabled } from '../repositories/ledgerRepo.js';
 import { connectDb } from '../db/connect.js';
 import { createGatewayClient } from '../lib/gatewayClient.js';
 import { safeFetch } from '../lib/ssrf.js';
@@ -18,6 +20,7 @@ import { dispatchOutbox } from './outboxDispatcher.js';
 import { retryDueEvents } from '../services/webhookService.js';
 
 const config = loadConfig();
+setSnapshotsEnabled(config.BALANCE_SNAPSHOTS === 'on');
 await connectDb(config.MONGO_URL);
 const gatewayClient = createGatewayClient(config);
 const HEARTBEAT_FILE = process.env.WORKER_HEARTBEAT_FILE ?? '/tmp/worker-heartbeat';
@@ -69,6 +72,7 @@ every(
   },
   3_600_000,
 );
+every('balance-checkpoint', () => foldDeltas(), 1_000);
 every('risk-scoring', () => scorePayments({ aiClient }), 2_000);
 every('payment-sweeper', () => resolveCreatedPayments({ gatewayClient }), 15_000);
 every('refund-resolver', () => resolveRefunds({ gatewayClient }), 15_000);

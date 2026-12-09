@@ -133,6 +133,9 @@ describe('/metrics', () => {
       'aegis_outbox_oldest_pending_age_seconds',
       'aegis_refunds_by_status',
       'aegis_recon_open_exceptions',
+      'aegis_balance_unfolded_deltas',
+      'aegis_balance_oldest_unfolded_age_seconds',
+      'aegis_txn_retries_total',
       'aegis_http_requests_total',
       'aegis_http_request_duration_seconds',
     ])

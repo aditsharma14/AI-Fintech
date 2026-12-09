@@ -17,6 +17,10 @@ export async function rebuildSnapshots(db) {
     ])
     .toArray();
   await snapshots.deleteMany({});
+  // The rebuilt snapshots already include every journaled entry, so their pending deltas must not be applied again.
+  await db
+    .collection('balancedeltas')
+    .updateMany({ folded: false }, { $set: { folded: true, foldedAt: new Date() } });
   if (rows.length > 0)
     await snapshots.insertMany(
       rows.map((r) => ({

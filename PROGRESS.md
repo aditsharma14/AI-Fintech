@@ -24,7 +24,7 @@
 - [x] P1-2 SSRF resolve-then-check
 - [x] P1-3 security headers, CORS, body limit
 - [x] P1-4 idempotency lease
-- [ ] P1-5 journal $jsonSchema validator
+- [x] P1-5 journal $jsonSchema validator
 - [x] P1-6 AI scoring off the hot path
 - [x] P1-7 npm audit + pip-audit in CI
 - [x] P2-1 reconciliation
@@ -36,3 +36,15 @@
 - [x] P3-2 threat-model.md
 - [x] P3-3 runbook.md
 - [x] P3-4 scaling.md
+
+## SDE-3 round (S1-S9)
+
+- [ ] S1 webhook ingest bottleneck (measure, explain, fix, re-measure; snapshot read vs scan)
+- [ ] S2 honest AI evaluation (shifted generator, calibration, version in /score)
+- [ ] S3 failure proofs (failover, multi-worker, chaos in CI)
+- [ ] S4 reconciliation of refunds and fees
+- [ ] S5 frontend product quality, Playwright e2e, axe
+- [ ] S6 untested failure-mode rows
+- [ ] S7 OpenTelemetry decision, Prometheus alert rules checked in CI
+- [ ] S8 docs/engineering-story.md
+- [ ] S9 wrap up

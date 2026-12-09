@@ -1,0 +1,13 @@
+{
+  "at": "2026-12-09T10:35:40.048Z",
+  "node": "v24.16.0",
+  "journalLines": 100000,
+  "snapshotRead": {
+    "medianMs": 7.73,
+    "maxMs": 20.1
+  },
+  "fullScan": {
+    "medianMs": 332.67,
+    "maxMs": 354.05
+  }
+}
