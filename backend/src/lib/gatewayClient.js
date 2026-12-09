@@ -6,19 +6,21 @@ import { GatewayError } from './errors.js';
  *   createPayment(input: { gateway: string, paymentId: string, amount: number, currency: string }): Promise<{ gatewayPaymentId: string, checkoutUrl: string }>,
  *   getStatus(gateway: string, gatewayPaymentId: string): Promise<{ status: string }>,
  *   createRefund(input: { gateway: string, gatewayPaymentId: string, amount: number, reference: string }): Promise<{ refundId: string }>,
+ *   getRefundStatus(input: { gateway: string, reference: string }): Promise<{ status: 'processed' | 'not_found', refundId?: string }>,
  * }} GatewayClient
  */
 
 /** @param {{ MOCKGW_URL: string, GATEWAY_TIMEOUT_MS: number }} config @returns {GatewayClient} */
 export function createGatewayClient(config) {
-  /** @param {string} path @param {RequestInit} [init] */
-  async function call(path, init) {
+  /** @param {string} path @param {RequestInit} [init] @param {boolean} [notFoundIsAnswer] a 404 is data, not an error */
+  async function call(path, init, notFoundIsAnswer = false) {
     try {
       const res = await fetch(`${config.MOCKGW_URL}${path}`, {
         ...init,
         headers: { 'content-type': 'application/json' },
         signal: AbortSignal.timeout(config.GATEWAY_TIMEOUT_MS),
       });
+      if (notFoundIsAnswer && res.status === 404) return { status: 'not_found' };
       if (res.status >= 400 && res.status < 500) throw new GatewayError('rejected');
       if (!res.ok) throw new GatewayError('unknown');
       return await res.json();
@@ -38,6 +40,8 @@ export function createGatewayClient(config) {
         method: 'POST',
         body: JSON.stringify({ gatewayPaymentId, amount, reference }),
       }),
+    getRefundStatus: ({ gateway, reference }) =>
+      call(`/gateways/${gateway}/refunds/${encodeURIComponent(reference)}`, undefined, true),
     getStatus: (gateway, gatewayPaymentId) =>
       call(`/gateways/${gateway}/status/${encodeURIComponent(gatewayPaymentId)}`),
   };

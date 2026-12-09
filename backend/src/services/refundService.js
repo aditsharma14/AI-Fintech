@@ -1,6 +1,6 @@
 // Refund rules: reserve capacity atomically, post the reservation, undo it if the gateway rejects.
 import mongoose from 'mongoose';
-import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { badRequest, conflict, notFound, GatewayError } from '../lib/errors.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
 import * as ledgerRepo from '../repositories/ledgerRepo.js';
@@ -86,8 +86,14 @@ export async function requestRefund(deps, merchantId, paymentId, input) {
       reference: String(refund._id),
     });
   } catch (err) {
-    await cancelReservation(merchantId, String(refund._id));
-    throw err;
+    // Only a definite rejection proves nothing happened. A timeout may hide a processed refund, so keep the
+    // reservation (money may really have left) and let the webhook or the resolver settle it.
+    if (err instanceof GatewayError && err.outcome === 'rejected') {
+      await cancelReservation(merchantId, String(refund._id));
+      throw err;
+    }
+    const unknown = await refundRepo.markUnknown(String(refund._id));
+    return refundView(unknown ?? refund);
   }
   return refundView(refund);
 }

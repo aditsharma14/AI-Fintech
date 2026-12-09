@@ -1,5 +1,5 @@
 // Refund API: partial/full flows, over-refund, idempotency, roles, gateway failure, and 50-way concurrency.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
@@ -10,6 +10,8 @@ import { Refund } from '../src/models/refund.js';
 import { User } from '../src/models/user.js';
 import { createApp } from '../src/app.js';
 import * as ledger from '../src/services/ledgerService.js';
+import * as refundService from '../src/services/refundService.js';
+import { resolveRefunds } from '../src/workers/refundResolver.js';
 
 /** @type {import('express').Express} */
 let app;
@@ -210,4 +212,111 @@ describe('concurrency', () => {
     // Nothing more can be refunded.
     expect((await refund(token, payment.id, { amount: 1 })).status).toBe(409);
   }, 120000);
+});
+
+describe('ambiguous gateway outcomes and crash windows', () => {
+  // The resolver scans every merchant's unsettled refunds, so earlier tests' leftovers must not leak in.
+  beforeEach(async () => {
+    await Refund.updateMany(
+      { status: { $in: ['pending', 'unknown'] } },
+      { $set: { status: 'failed' } },
+    );
+  });
+
+  /** A refund request whose gateway call times out; returns handles for follow-up assertions. */
+  async function timedOutRefund(
+    /** @type {'timeout_after_processing' | 'timeout_before_processing'} */ mode,
+  ) {
+    const m = await captured(20000);
+    const gw = fakeGateway();
+    gw.setRefundMode(mode);
+    const res = await refund(
+      m.token,
+      m.payment.id,
+      { amount: 5000 },
+      key(),
+      createApp(config, { gatewayClient: gw }),
+    );
+    return { ...m, gw, res };
+  }
+
+  it('timeout after the gateway processed: reservation is kept, status unknown, 202', async () => {
+    const { res, payment, merchantId } = await timedOutRefund('timeout_after_processing');
+    expect(res.status).toBe(202);
+    expect(res.body.data.status).toBe('unknown');
+    expect((await Payment.findById(payment.id))?.refundPending).toBe(5000);
+    expect((await balances(merchantId)).refunds_payable).toBe(5000);
+  });
+
+  it('a refund.processed webhook settles an unknown refund: books end correct', async () => {
+    const { res, payment, merchantId } = await timedOutRefund('timeout_after_processing');
+    expect((await confirm(payment, res.body.data.id, 5000)).status).toBe(200);
+    const p = await Payment.findById(payment.id);
+    expect([p?.status, p?.refundedAmount, p?.refundPending]).toEqual([
+      'partially_refunded',
+      5000,
+      0,
+    ]);
+    expect((await Refund.findById(res.body.data.id))?.status).toBe('processed');
+    const b = await balances(merchantId);
+    expect(b.refunds_payable).toBe(0);
+    expect((await ledger.getBalances(merchantId)).balanced).toBe(true);
+  });
+
+  it('the resolver settles an unknown refund the gateway did process (no webhook arrived)', async () => {
+    const { res, payment, merchantId, gw } = await timedOutRefund('timeout_after_processing');
+    const summary = await resolveRefunds({ gatewayClient: gw, staleAfterMs: 0 });
+    expect(summary.settled).toBe(1);
+    const p = await Payment.findById(payment.id);
+    expect([p?.status, p?.refundedAmount, p?.refundPending]).toEqual([
+      'partially_refunded',
+      5000,
+      0,
+    ]);
+    expect((await Refund.findById(res.body.data.id))?.status).toBe('processed');
+    expect((await balances(merchantId)).refunds_payable).toBe(0);
+    expect((await ledger.getBalances(merchantId)).balanced).toBe(true);
+    // A late webhook for the same refund changes nothing.
+    await confirm(payment, res.body.data.id, 5000);
+    expect((await Payment.findById(payment.id))?.refundedAmount).toBe(5000);
+  });
+
+  it('timeout before the gateway acted: resolver finds nothing, re-sends once with the same reference, then settles', async () => {
+    const { res, payment, gw } = await timedOutRefund('timeout_before_processing');
+    expect(gw.refunds.size).toBe(0);
+    gw.setRefundMode('ok');
+    await resolveRefunds({ gatewayClient: gw, staleAfterMs: 0 });
+    expect(gw.refunds.size).toBe(1);
+    expect(gw.refunds.has(res.body.data.id)).toBe(true);
+    await resolveRefunds({ gatewayClient: gw, staleAfterMs: 0 });
+    expect(gw.refunds.size).toBe(1);
+    expect((await Refund.findById(res.body.data.id))?.status).toBe('processed');
+    expect((await Payment.findById(payment.id))?.refundedAmount).toBe(5000);
+  });
+
+  it('a definite rejection on re-send releases the reservation and keeps the ledger balanced', async () => {
+    const { res, payment, merchantId, gw } = await timedOutRefund('timeout_before_processing');
+    gw.setRefundMode('reject');
+    const summary = await resolveRefunds({ gatewayClient: gw, staleAfterMs: 0 });
+    expect(summary.cancelled).toBe(1);
+    expect((await Refund.findById(res.body.data.id))?.status).toBe('failed');
+    expect((await Payment.findById(payment.id))?.refundPending).toBe(0);
+    expect((await balances(merchantId)).refunds_payable).toBe(0);
+    expect((await ledger.getBalances(merchantId)).balanced).toBe(true);
+  });
+
+  it('crash between reserve and gateway call: the worker re-sends the refund exactly once', async () => {
+    const m = await captured(20000);
+    const reserved = await refundService.reserveRefund(m.merchantId, m.payment.id, 7000); // process "dies" here
+    const gw = fakeGateway();
+    // Fresh reservations are left alone: the original request may still be in flight.
+    expect((await resolveRefunds({ gatewayClient: gw, staleAfterMs: 60000 })).checked).toBe(0);
+    await resolveRefunds({ gatewayClient: gw, staleAfterMs: 0 });
+    await resolveRefunds({ gatewayClient: gw, staleAfterMs: 0 });
+    expect(gw.refunds.size).toBe(1);
+    expect((await Refund.findById(reserved._id))?.status).toBe('processed');
+    const p = await Payment.findById(m.payment.id);
+    expect([p?.refundedAmount, p?.refundPending]).toEqual([7000, 0]);
+    expect((await ledger.getBalances(m.merchantId)).balanced).toBe(true);
+  });
 });

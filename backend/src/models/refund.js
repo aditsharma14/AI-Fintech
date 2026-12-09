@@ -1,4 +1,4 @@
-// Refund request against a captured payment; `pending` reserves the amount until the gateway confirms.
+// Refund request against a captured payment; `pending` reserves the amount until the gateway confirms, `unknown` means the gateway call's outcome is not known yet.
 import mongoose from 'mongoose';
 
 const schema = new mongoose.Schema(
@@ -11,7 +11,11 @@ const schema = new mongoose.Schema(
       min: 1,
       validate: { validator: Number.isSafeInteger, message: 'must be integer paise' },
     },
-    status: { type: String, enum: ['pending', 'processed', 'failed'], default: 'pending' },
+    status: {
+      type: String,
+      enum: ['pending', 'unknown', 'processed', 'failed'],
+      default: 'pending',
+    },
     reason: { type: String },
     gatewayRefundId: { type: String },
   },

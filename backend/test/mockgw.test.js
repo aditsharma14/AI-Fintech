@@ -169,6 +169,35 @@ describe('refunds', () => {
   });
 });
 
+describe('refund idempotency and lookup by reference', () => {
+  it('a retried refund request does not refund twice, and the refund can be looked up by reference', async () => {
+    const s = setup();
+    const created = await create(s);
+    await request(s.gw.app)
+      .post(`${new URL(created.body.checkoutUrl).pathname}/action`)
+      .type('form')
+      .send({ action: 'pay' });
+    const body = {
+      gatewayPaymentId: created.body.gatewayPaymentId,
+      amount: 10000,
+      reference: 'rf_1',
+    };
+    expect((await request(s.gw.app).get('/gateways/swiftpay/refunds/rf_1')).status).toBe(404);
+    const first = await request(s.gw.app).post('/gateways/swiftpay/refunds').send(body);
+    const retry = await request(s.gw.app).post('/gateways/swiftpay/refunds').send(body);
+    expect(retry.status).toBe(201);
+    expect(retry.body.refundId).toBe(first.body.refundId);
+    const found = await request(s.gw.app).get('/gateways/swiftpay/refunds/rf_1');
+    expect(found.body).toMatchObject({
+      status: 'processed',
+      refundId: first.body.refundId,
+      amount: 10000,
+    });
+    await s.gw.drain();
+    expect(s.calls.filter((c) => JSON.parse(c.body).type === 'refund.processed')).toHaveLength(1);
+  });
+});
+
 describe('CHAOS mode', () => {
   it('duplicates webhooks with identical bytes and event id, and can reorder them', async () => {
     const s = setup({ chaos: true, chaosMaxDelayMs: 40, chaosRandom: seq([0.9, 0.9, 0.9, 0.9]) });

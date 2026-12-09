@@ -40,6 +40,8 @@ export function createMockGateways(options = {}) {
 
   /** @type {Map<string, GwPayment>} */
   const payments = new Map();
+  /** @type {Map<string, { refundId: string, amount: number }>} */
+  const refundsByReference = new Map();
   /** @type {Set<Promise<void>>} */
   const timers = new Set();
 
@@ -153,11 +155,26 @@ export function createMockGateways(options = {}) {
     res.redirect(303, `/checkout/${p.id}`);
   });
 
+  app.get('/gateways/:gw/refunds/:reference', (req, res) => {
+    const r = refundsByReference.get(String(req.params.reference));
+    if (!r) {
+      res.status(404).json({ error: 'not found' });
+      return;
+    }
+    res.json({ status: 'processed', refundId: r.refundId, amount: r.amount });
+  });
+
   app.post('/gateways/:gw/refunds', (req, res) => {
     const { gatewayPaymentId, amount, reference } = req.body ?? {};
     const p = payments.get(String(gatewayPaymentId));
     if (!p || p.gateway !== req.params.gw || !Number.isSafeInteger(amount) || amount <= 0) {
       res.status(400).json({ error: 'bad refund request' });
+      return;
+    }
+    // Idempotent by our reference: a retried request returns the original refund instead of refunding twice.
+    const existing = refundsByReference.get(String(reference));
+    if (existing) {
+      res.status(201).json({ refundId: existing.refundId, status: 'processed' });
       return;
     }
     if (p.status !== 'captured' || p.refunded + amount > p.amount) {
@@ -166,6 +183,7 @@ export function createMockGateways(options = {}) {
     }
     p.refunded += amount;
     const refundId = `rf_${randomUUID()}`;
+    refundsByReference.set(String(reference), { refundId, amount });
     sender.send(p.gateway, 'refund.processed', {
       gatewayPaymentId: p.id,
       refundId,
