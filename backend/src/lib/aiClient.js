@@ -2,7 +2,8 @@
 
 /**
  * @typedef {{ riskScore: number | null, decision: 'allow' | 'review' | 'block', topReasons: string[] }} RiskResult
- * @typedef {{ score(input: { amount: number, currency: string, gateway: string, hourOfDay: number, attemptsLastHour: number }): Promise<RiskResult> }} AiClient
+ * @typedef {{ amount: number, currency: string, gateway: string, hourOfDay: number, attemptsLastHour: number, merchantVelocity1h?: number, tokenVelocity1h?: number, ipVelocity1h?: number, amountToMedianRatio?: number, newDevice?: boolean }} ScoreInput
+ * @typedef {{ score(input: ScoreInput): Promise<RiskResult> }} AiClient
  */
 
 import { traceHeaders } from './trace.js';

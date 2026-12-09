@@ -37,6 +37,12 @@ const schema = new mongoose.Schema(
     traceId: { type: String },
     settledAt: { type: Date },
     riskPending: { type: Boolean, default: true },
+    // Salted hashes (per merchant) of caller-supplied risk identifiers: enough to count repeats, useless if leaked.
+    riskContext: {
+      type: { ipHash: String, deviceHash: String, tokenHash: String },
+      default: undefined,
+      _id: false,
+    },
     riskScore: { type: Number },
     riskDecision: { type: String, enum: ['allow', 'review', 'block'] },
     riskReasons: { type: [String], default: undefined },

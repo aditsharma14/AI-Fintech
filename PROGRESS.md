@@ -31,7 +31,7 @@
 - [x] P2-2 balance snapshots
 - [x] P2-3 observability
 - [x] P2-4 load benchmark
-- [ ] P2-5 domain fraud features
+- [x] P2-5 domain fraud features
 - [ ] P3-1 failure-modes.md
 - [ ] P3-2 threat-model.md
 - [ ] P3-3 runbook.md

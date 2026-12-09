@@ -1,4 +1,5 @@
 // Payment rules: create a payment on a gateway, read payments with their timeline and ledger entries.
+import { createHash } from 'node:crypto';
 import { GatewayError, conflict, notFound } from '../lib/errors.js';
 import { buildPage } from '../lib/pagination.js';
 import * as orderRepo from '../repositories/orderRepo.js';
@@ -30,8 +31,19 @@ export const paymentView = (p) => ({
 });
 
 /**
+ * Hashes risk identifiers with the merchant id as salt, so raw IPs/card tokens are never stored.
+ * @param {string} merchantId @param {{ customerIp?: string, deviceId?: string, cardToken?: string }} [ctx]
+ */
+function hashRiskContext(merchantId, ctx) {
+  if (!ctx) return undefined;
+  const h = (/** @type {string | undefined} */ v) =>
+    v === undefined ? undefined : createHash('sha256').update(`${merchantId}:${v}`).digest('hex');
+  return { ipHash: h(ctx.customerIp), deviceHash: h(ctx.deviceId), tokenHash: h(ctx.cardToken) };
+}
+
+/**
  * @param {{ gatewayClient: GatewayClient, aiClient: AiClient }} deps
- * @param {string} merchantId @param {string} orderId @param {{ gateway: string }} input
+ * @param {string} merchantId @param {string} orderId @param {{ gateway: string, riskContext?: { customerIp?: string, deviceId?: string, cardToken?: string } }} input
  */
 export async function createPayment(deps, merchantId, orderId, input) {
   const order = await orderRepo.findById(merchantId, orderId);
@@ -42,6 +54,7 @@ export async function createPayment(deps, merchantId, orderId, input) {
     merchantId,
     orderId: order._id,
     gateway: input.gateway,
+    riskContext: hashRiskContext(merchantId, input.riskContext),
     amount: order.amount,
     currency: order.currency,
   });

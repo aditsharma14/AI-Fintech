@@ -15,7 +15,17 @@ import * as paymentService from '../services/paymentService.js';
 const createSchema = z
   .object({ amount: paiseSchema, receipt: z.string().max(100).optional() })
   .strict();
-const paymentSchema = z.object({ gateway: z.enum(GATEWAYS) }).strict();
+const riskContextSchema = z
+  .object({
+    customerIp: z.string().min(1).max(64),
+    deviceId: z.string().min(1).max(128),
+    cardToken: z.string().min(1).max(128),
+  })
+  .partial()
+  .strict();
+const paymentSchema = z
+  .object({ gateway: z.enum(GATEWAYS), riskContext: riskContextSchema.optional() })
+  .strict();
 const listSchema = z.object(paginationShape).strict();
 
 /** @param {import('../config.js').Config} config @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient, aiClient: import('../lib/aiClient.js').AiClient }} deps */

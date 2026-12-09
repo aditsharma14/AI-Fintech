@@ -24,7 +24,8 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 /** @param {string} gateway @param {number} [timeout] */
-const attempt = async (gateway, timeout = 300) => {
+// Generous default so a loaded CI/dev machine cannot turn a real 4xx into a client timeout; hang cases pass a short one.
+const attempt = async (gateway, timeout = 3000) => {
   const client = createGatewayClient({
     MOCKGW_URL: `http://127.0.0.1:${port}`,
     GATEWAY_TIMEOUT_MS: timeout,
@@ -44,7 +45,7 @@ describe('gateway outcomes', () => {
     ['503', 'unknown'],
     ['hang', 'unknown'],
   ])('%s -> %s', async (gw, outcome) => {
-    const err = await attempt(gw);
+    const err = await attempt(gw, gw === 'hang' ? 300 : undefined);
     expect(err.status).toBe(502);
     expect(err.code).toBe('GATEWAY_ERROR');
     expect(err.outcome).toBe(outcome);

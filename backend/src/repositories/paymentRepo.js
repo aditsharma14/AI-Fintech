@@ -143,3 +143,32 @@ export const countHourEnding = (merchantId, at) =>
     merchantId,
     createdAt: { $gt: new Date(at.getTime() - 3600_000), $lte: at },
   });
+
+/** Payments by this merchant in the hour up to and including `at` that share a risk hash (field = 'ipHash' | 'tokenHash'). */
+/** @param {string} merchantId @param {'ipHash' | 'tokenHash'} field @param {string} hash @param {Date} at */
+export const countHourByHash = (merchantId, field, hash, at) =>
+  Payment.countDocuments({
+    merchantId,
+    [`riskContext.${field}`]: hash,
+    createdAt: { $gt: new Date(at.getTime() - 3600_000), $lte: at },
+  });
+
+/** True when this merchant has no earlier payment from the device (by hash). */
+/** @param {string} merchantId @param {string} deviceHash @param {Date} at @param {unknown} excludeId */
+export const isNewDevice = async (merchantId, deviceHash, at, excludeId) =>
+  !(await Payment.exists({
+    merchantId,
+    'riskContext.deviceHash': deviceHash,
+    _id: { $lt: excludeId },
+  }));
+
+/** Amounts of the merchant's most recent payments created before the given payment id (newest first, capped). */
+/** @param {string} merchantId @param {unknown} beforeId @param {number} limit */
+export const recentAmounts = async (merchantId, beforeId, limit) =>
+  (
+    await Payment.find({ merchantId, _id: { $lt: beforeId } })
+      .sort({ _id: -1 })
+      .limit(limit)
+      .select({ amount: 1 })
+      .lean()
+  ).map((p) => p.amount);

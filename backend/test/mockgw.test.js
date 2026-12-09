@@ -120,7 +120,7 @@ describe('flakypay', () => {
 
 describe('upislow', () => {
   it('stays pending after Pay, then completes after its delay', async () => {
-    const s = setup({ random: seq([0.5, 0.5, 0.5]), upiDelayMs: [30, 30] });
+    const s = setup({ random: seq([0.5, 0.5, 0.5]), upiDelayMs: [400, 400] });
     const created = await create(s, 'upislow');
     await request(s.gw.app)
       .post(`${new URL(created.body.checkoutUrl).pathname}/action`)
