@@ -41,7 +41,7 @@
 
 - [x] S1 webhook ingest bottleneck (measure, explain, fix, re-measure; snapshot read vs scan)
 - [x] S2 honest AI evaluation (shifted generator, calibration, version in /score)
-- [ ] S3 failure proofs (failover and multi-worker tests done; chaos CI job pending first green run)
+- [x] S3 failure proofs (failover and multi-worker tests, chaos job in CI: run 48286895793 green)
 - [x] S4 reconciliation of refunds, chargebacks, partial settlement
 - [ ] S5 frontend product quality, Playwright e2e, axe
 - [ ] S6 untested failure-mode rows
