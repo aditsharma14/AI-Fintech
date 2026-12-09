@@ -58,3 +58,29 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  chaos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Generate throwaway secrets and turn the chaos on
+        run: |
+          for name in MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD JWT_SECRET AI_INTERNAL_TOKEN; do
+            echo "$name=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
+          for gw in SWIFTPAY FLAKYPAY UPISLOW; do
+            echo "WEBHOOK_SECRET_$gw=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
+          echo "CHAOS=true" >> "$GITHUB_ENV"
+          echo "RL_LOGIN_IP_LIMIT=100000" >> "$GITHUB_ENV"
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - run: node scripts/chaos.mjs
+      - name: Compose logs
+        if: failure()
+        run: docker compose logs --no-color | tail -400
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

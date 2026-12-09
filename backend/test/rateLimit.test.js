@@ -1,5 +1,5 @@
 // Mongo-backed rate limiting: login per (email, IP) and per IP, register per IP, webhooks per gateway; 429 + Retry-After.
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import { startTestApp, stopTestApp } from './helpers/testApp.js';
 import { fakeGateway } from './helpers/fakeGateway.js';
@@ -13,6 +13,12 @@ beforeAll(async () => {
 });
 afterAll(stopTestApp);
 afterEach(() => vi.restoreAllMocks());
+// Fixed windows are aligned to the clock, so a run that straddled a window boundary would reset its counters
+// mid-test. Pin time to the middle of an hour (inside every window used here) so the tests do not depend on when they run.
+beforeEach(() => {
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now - (now % 3_600_000) + 1_800_000 + 1_000);
+});
 
 /** @param {Record<string, string>} limits */
 const appWith = (limits) =>
