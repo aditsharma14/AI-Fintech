@@ -102,4 +102,22 @@ describe('RefundForm', () => {
     expect(screen.getByText('Nothing left to refund.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Refund' })).not.toBeInTheDocument();
   });
+  it('keeps the confirmation visible after the accepted refund reserves everything that was left', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <RefundForm payment={payment} />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Refund' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Refund accepted');
+    // The refetched payment now carries the whole remaining amount as pending.
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <RefundForm payment={payment} refundPendingPaise={80000} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Refund accepted');
+    expect(screen.getByText('Nothing left to refund.')).toBeInTheDocument();
+  });
 });

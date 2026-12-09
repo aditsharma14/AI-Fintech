@@ -157,12 +157,21 @@ export async function getAccountBalance(merchantId, account) {
   return accounts.find((a) => a.account === account)?.balance ?? 0;
 }
 
+/** Public shape of a journal entry: no internal ids, keys or versions. @param {{ _id: unknown, reference?: string, reversalOf?: unknown, lines: { account: string, side: string, amount: number }[], createdAt?: Date }} e */
+export const entryView = (e) => ({
+  id: String(e._id),
+  reference: String(e.reference ?? ''),
+  reversalOf: e.reversalOf ? String(e.reversalOf) : null,
+  lines: e.lines.map((l) => ({ account: l.account, side: l.side, amount: l.amount })),
+  createdAt: e.createdAt,
+});
+
 /** @param {string} merchantId @param {{ limit: number, before?: string }} q */
 export async function listEntries(merchantId, q) {
   const rows = await repo.listEntries(merchantId, q.limit + 1, q.before);
   const page = rows.slice(0, q.limit);
   return {
-    entries: page,
+    entries: page.map(entryView),
     nextCursor: rows.length > q.limit ? String(page[page.length - 1]._id) : null,
   };
 }

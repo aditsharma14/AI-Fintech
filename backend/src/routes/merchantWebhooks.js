@@ -8,10 +8,10 @@ import { authenticate, requirePermission } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import * as service from '../services/merchantWebhookService.js';
 
-const endpointSchema = z
+export const endpointSchema = z
   .object({ url: z.string().url().max(500), rotateSecret: z.boolean().optional() })
   .strict();
-const listSchema = z
+export const listSchema = z
   .object({
     ...paginationShape,
     status: z.enum(['pending', 'delivered', 'dead', 'skipped']).optional(),

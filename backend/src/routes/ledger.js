@@ -8,7 +8,7 @@ import { validate } from '../middleware/validate.js';
 import { paginationShape } from '../lib/pagination.js';
 import * as ledgerService from '../services/ledgerService.js';
 
-const listSchema = z.object(paginationShape).strict();
+export const listSchema = z.object(paginationShape).strict();
 
 /** @param {import('../config.js').Config} config */
 export function createLedgerRouter(config) {

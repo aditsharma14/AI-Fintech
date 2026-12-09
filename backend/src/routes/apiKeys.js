@@ -7,7 +7,7 @@ import { authenticate, requirePermission } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import * as apiKeyService from '../services/apiKeyService.js';
 
-const createSchema = z.object({ name: z.string().trim().min(1).max(80) });
+export const createSchema = z.object({ name: z.string().trim().min(1).max(80) });
 
 /** @param {import('../config.js').Config} config */
 export function createApiKeysRouter(config) {

@@ -70,7 +70,7 @@ export function LedgerPage() {
         {entries.data?.pages
           .flatMap((p) => p.items)
           .map((e) => (
-            <li key={e._id} className="rounded bg-white p-2 shadow">
+            <li key={e.id} className="rounded bg-white p-2 shadow">
               <span className="text-slate-500">
                 {formatDateTime(e.createdAt)} · payment {String(e.reference).slice(-8)}
                 {e.reversalOf ? ' · reversal' : ''}

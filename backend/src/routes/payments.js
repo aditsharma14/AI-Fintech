@@ -10,7 +10,7 @@ import { validate } from '../middleware/validate.js';
 import { PAYMENT_STATUSES } from '../models/payment.js';
 import * as paymentService from '../services/paymentService.js';
 
-const listSchema = z
+export const listSchema = z
   .object({
     ...paginationShape,
     status: z.enum(/** @type {[string, ...string[]]} */ (PAYMENT_STATUSES)).optional(),

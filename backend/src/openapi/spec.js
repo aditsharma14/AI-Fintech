@@ -1,0 +1,412 @@
+// Builds the OpenAPI 3.1 document from the route request schemas and the response schemas in schemas.js (B3).
+import { z } from 'zod';
+import * as s from './schemas.js';
+import * as apiKeys from '../routes/apiKeys.js';
+import * as auth from '../routes/auth.js';
+import * as ledger from '../routes/ledger.js';
+import * as hooks from '../routes/merchantWebhooks.js';
+import * as orders from '../routes/orders.js';
+import * as payments from '../routes/payments.js';
+import * as recon from '../routes/reconciliation.js';
+import * as refunds from '../routes/refunds.js';
+
+const idParam = (/** @type {string} */ name) => ({
+  name,
+  in: 'path',
+  required: true,
+  schema: { type: 'string', pattern: '^[0-9a-f]{24}$' },
+});
+/** Dates arrive as ISO strings in JSON, so `z.coerce.date()` is documented as a date-time string. */
+const input = (/** @type {z.ZodType} */ schema) =>
+  z.toJSONSchema(schema, {
+    io: 'input',
+    unrepresentable: 'any',
+    override: (ctx) => {
+      if (ctx.zodSchema._zod.def.type === 'date') {
+        ctx.jsonSchema.type = 'string';
+        ctx.jsonSchema.format = 'date-time';
+      }
+    },
+  });
+const msg = (/** @type {z.ZodType} */ schema) => z.toJSONSchema(schema, { io: 'output' });
+
+/** @param {z.ZodType} schema query object schema @returns {object[]} */
+function queryParams(schema) {
+  const json = /** @type {{ properties?: Record<string, object>, required?: string[] }} */ (
+    input(schema)
+  );
+  return Object.entries(json.properties ?? {}).map(([name, sch]) => ({
+    name,
+    in: 'query',
+    required: (json.required ?? []).includes(name),
+    schema: sch,
+  }));
+}
+
+/**
+ * @typedef {{
+ *   method: 'get' | 'post' | 'put' | 'delete', path: string, id: string, tag: string, summary: string,
+ *   permission?: string, public?: boolean, idempotency?: 'optional' | 'required',
+ *   pathParams?: string[], query?: z.ZodType, body?: z.ZodType,
+ *   status?: number, data: z.ZodType, list?: boolean, notes?: string,
+ * }} Operation
+ */
+
+/** @type {Operation[]} */
+export const OPERATIONS = [
+  {
+    method: 'get',
+    path: '/health',
+    id: 'getHealth',
+    tag: 'System',
+    summary: 'Liveness check',
+    public: true,
+    data: s.health,
+  },
+  {
+    method: 'post',
+    path: '/auth/register',
+    id: 'register',
+    tag: 'Auth',
+    summary: 'Create a merchant and its owner user',
+    public: true,
+    body: auth.registerSchema,
+    status: 201,
+    data: s.session,
+    notes: 'Sets the httpOnly refresh cookie.',
+  },
+  {
+    method: 'post',
+    path: '/auth/login',
+    id: 'login',
+    tag: 'Auth',
+    summary: 'Sign in',
+    public: true,
+    body: auth.loginSchema,
+    data: s.session,
+    notes: 'Sets the httpOnly refresh cookie. Rate limited.',
+  },
+  {
+    method: 'post',
+    path: '/auth/refresh',
+    id: 'refresh',
+    tag: 'Auth',
+    summary: 'Rotate the refresh cookie and get a new access token',
+    public: true,
+    data: s.session,
+    notes: 'Reusing an old refresh token revokes the whole family.',
+  },
+  {
+    method: 'post',
+    path: '/auth/logout',
+    id: 'logout',
+    tag: 'Auth',
+    summary: 'Revoke the refresh token',
+    public: true,
+    data: z.object({ loggedOut: z.literal(true) }),
+  },
+  {
+    method: 'post',
+    path: '/api-keys',
+    id: 'createApiKey',
+    tag: 'API keys',
+    summary: 'Create an API key (secret shown once)',
+    permission: 'apikeys:manage',
+    body: apiKeys.createSchema,
+    status: 201,
+    data: s.apiKeyCreated,
+  },
+  {
+    method: 'get',
+    path: '/api-keys',
+    id: 'listApiKeys',
+    tag: 'API keys',
+    summary: 'List API keys',
+    permission: 'apikeys:read',
+    data: z.array(s.apiKey),
+  },
+  {
+    method: 'delete',
+    path: '/api-keys/{id}',
+    id: 'revokeApiKey',
+    tag: 'API keys',
+    summary: 'Revoke an API key',
+    permission: 'apikeys:manage',
+    pathParams: ['id'],
+    data: z.object({ revoked: z.literal(true) }),
+  },
+  {
+    method: 'post',
+    path: '/orders',
+    id: 'createOrder',
+    tag: 'Orders',
+    summary: 'Create an order',
+    permission: 'payments:create',
+    idempotency: 'optional',
+    body: orders.createSchema,
+    status: 201,
+    data: s.order,
+  },
+  {
+    method: 'get',
+    path: '/orders',
+    id: 'listOrders',
+    tag: 'Orders',
+    summary: 'List orders',
+    permission: 'payments:read',
+    query: orders.listSchema,
+    list: true,
+    data: s.order,
+  },
+  {
+    method: 'get',
+    path: '/orders/{id}',
+    id: 'getOrder',
+    tag: 'Orders',
+    summary: 'Get an order',
+    permission: 'payments:read',
+    pathParams: ['id'],
+    data: s.order,
+  },
+  {
+    method: 'post',
+    path: '/orders/{id}/payments',
+    id: 'createPayment',
+    tag: 'Payments',
+    summary: 'Start a payment on a gateway',
+    permission: 'payments:create',
+    idempotency: 'optional',
+    pathParams: ['id'],
+    body: orders.paymentSchema,
+    status: 201,
+    data: s.payment,
+  },
+  {
+    method: 'get',
+    path: '/payments',
+    id: 'listPayments',
+    tag: 'Payments',
+    summary: 'List payments',
+    permission: 'payments:read',
+    query: payments.listSchema,
+    list: true,
+    data: s.payment,
+  },
+  {
+    method: 'get',
+    path: '/payments/{id}',
+    id: 'getPayment',
+    tag: 'Payments',
+    summary: 'Get a payment with its timeline, refunds and ledger entries',
+    permission: 'payments:read',
+    pathParams: ['id'],
+    data: s.paymentDetail,
+  },
+  {
+    method: 'post',
+    path: '/payments/{id}/refunds',
+    id: 'createRefund',
+    tag: 'Refunds',
+    summary: 'Refund a captured payment (fully or partly)',
+    permission: 'refunds:create',
+    idempotency: 'required',
+    pathParams: ['id'],
+    body: refunds.bodySchema,
+    status: 202,
+    data: s.refund,
+    notes: 'Accepted: the payment status changes only when the gateway confirms by webhook.',
+  },
+  {
+    method: 'get',
+    path: '/ledger/balances',
+    id: 'getBalances',
+    tag: 'Ledger',
+    summary: 'Account balances and trial balance',
+    permission: 'ledger:read',
+    data: s.balances,
+  },
+  {
+    method: 'get',
+    path: '/ledger/entries',
+    id: 'listLedgerEntries',
+    tag: 'Ledger',
+    summary: 'List journal entries',
+    permission: 'ledger:read',
+    query: ledger.listSchema,
+    list: true,
+    data: s.ledgerEntry,
+  },
+  {
+    method: 'put',
+    path: '/webhook-endpoint',
+    id: 'setWebhookEndpoint',
+    tag: 'Webhooks',
+    summary: 'Set the merchant webhook URL (optionally rotate the secret)',
+    permission: 'webhooks:manage',
+    body: hooks.endpointSchema,
+    data: s.webhookEndpointWithSecret,
+    notes: 'The secret is returned in full only when it is created or rotated.',
+  },
+  {
+    method: 'get',
+    path: '/webhook-endpoint',
+    id: 'getWebhookEndpoint',
+    tag: 'Webhooks',
+    summary: 'Get the merchant webhook URL',
+    permission: 'webhooks:read',
+    data: s.webhookEndpoint,
+  },
+  {
+    method: 'get',
+    path: '/webhook-deliveries',
+    id: 'listDeliveries',
+    tag: 'Webhooks',
+    summary: 'List outgoing webhook deliveries',
+    permission: 'webhooks:read',
+    query: hooks.listSchema,
+    list: true,
+    data: s.delivery,
+  },
+  {
+    method: 'get',
+    path: '/webhook-deliveries/{id}',
+    id: 'getDelivery',
+    tag: 'Webhooks',
+    summary: 'Get a delivery with its attempt log',
+    permission: 'webhooks:read',
+    pathParams: ['id'],
+    data: s.deliveryDetail,
+  },
+  {
+    method: 'post',
+    path: '/webhook-deliveries/{id}/redeliver',
+    id: 'redeliver',
+    tag: 'Webhooks',
+    summary: 'Queue a dead delivery again',
+    permission: 'webhooks:manage',
+    pathParams: ['id'],
+    data: s.deliveryDetail,
+  },
+  {
+    method: 'get',
+    path: '/reconciliation/exceptions',
+    id: 'listReconExceptions',
+    tag: 'Reconciliation',
+    summary: 'List reconciliation exceptions',
+    permission: 'ledger:read',
+    query: recon.listSchema,
+    data: z.array(s.reconException),
+  },
+  {
+    method: 'post',
+    path: '/reconciliation/exceptions/{id}/resolve',
+    id: 'resolveReconException',
+    tag: 'Reconciliation',
+    summary: 'Resolve an exception with a note',
+    permission: 'refunds:create',
+    pathParams: ['id'],
+    body: recon.resolveSchema,
+    data: s.reconException,
+  },
+  {
+    method: 'post',
+    path: '/webhooks/{gateway}',
+    id: 'receiveGatewayWebhook',
+    tag: 'Gateway webhooks',
+    summary: 'Receive a signed gateway event (raw body)',
+    public: true,
+    data: s.webhookReceipt,
+    notes:
+      'Authenticated by the HMAC signature header, not a bearer token. Duplicates answer 200 so the gateway stops retrying.',
+  },
+];
+
+/** @param {Operation} op */
+function buildOperation(op) {
+  const envelope = s.okEnvelope(
+    op.list ? z.array(op.data) : op.data,
+    op.list ? s.pageMeta : undefined,
+  );
+  /** @type {object[]} */
+  const parameters = (op.pathParams ?? []).map((n) => idParam(n));
+  if (op.path.includes('{gateway}'))
+    parameters.push({ name: 'gateway', in: 'path', required: true, schema: { type: 'string' } });
+  if (op.query) parameters.push(...queryParams(op.query));
+  if (op.idempotency) {
+    parameters.push({
+      name: 'Idempotency-Key',
+      in: 'header',
+      required: op.idempotency === 'required',
+      schema: { type: 'string' },
+    });
+  }
+  const error = {
+    description: 'Error',
+    content: { 'application/json': { schema: msg(s.errorEnvelope) } },
+  };
+  return {
+    operationId: op.id,
+    tags: [op.tag],
+    summary: op.summary,
+    ...(op.notes || op.permission
+      ? {
+          description: [op.notes, op.permission ? `Requires permission \`${op.permission}\`.` : '']
+            .filter(Boolean)
+            .join(' '),
+        }
+      : {}),
+    ...(op.public ? { security: [] } : {}),
+    parameters: parameters.filter(
+      (p, i, a) =>
+        a.findIndex(
+          (q) =>
+            /** @type {{name: string, in: string}} */ (q).name ===
+              /** @type {{name: string, in: string}} */ (p).name &&
+            /** @type {{in: string}} */ (q).in === /** @type {{in: string}} */ (p).in,
+        ) === i,
+    ),
+    ...(op.body
+      ? {
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: input(op.body) } },
+          },
+        }
+      : {}),
+    responses: {
+      [String(op.status ?? 200)]: {
+        description: 'Success',
+        content: { 'application/json': { schema: msg(envelope) } },
+      },
+      default: error,
+    },
+  };
+}
+
+/** The complete OpenAPI 3.1 document. */
+export function buildSpec() {
+  /** @type {Record<string, Record<string, object>>} */
+  const paths = {};
+  for (const op of OPERATIONS) (paths[op.path] ??= {})[op.method] = buildOperation(op);
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'AEGIS Lite API',
+      version: '1.0.0',
+      description:
+        'Payment orchestration API. All money is integer paise. Every response uses one envelope: success, data, error, meta.',
+    },
+    servers: [{ url: '/api/v1' }],
+    security: [{ bearerAuth: [] }],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'A merchant access token or an API key.',
+        },
+      },
+    },
+    paths,
+  };
+}

@@ -8,8 +8,10 @@ import { authenticate, requirePermission } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import * as service from '../services/reconciliationService.js';
 
-const listSchema = z.object({ status: z.enum(['open', 'resolved']).default('open') }).strict();
-const resolveSchema = z.object({ note: z.string().max(500).optional() }).strict();
+export const listSchema = z
+  .object({ status: z.enum(['open', 'resolved']).default('open') })
+  .strict();
+export const resolveSchema = z.object({ note: z.string().max(500).optional() }).strict();
 
 /** @param {{ _id: unknown, gateway: string, date: string, reason: string, reference: string, expected?: number | null, actual?: number | null, status: string, note?: string | null, createdAt?: Date }} e */
 const view = (e) => ({

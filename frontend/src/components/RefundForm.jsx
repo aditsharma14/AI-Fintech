@@ -52,7 +52,18 @@ export function RefundForm({ payment, refundPendingPaise = 0, onDone }) {
     },
   });
 
-  if (refundable <= 0) return <p className="text-sm text-slate-600">Nothing left to refund.</p>;
+  // After an accepted refund the reservation can use up everything that was left; the confirmation must not vanish with the form.
+  if (refundable <= 0)
+    return (
+      <div className="space-y-2">
+        {refund.isSuccess && (
+          <p role="status" className="text-sm text-green-800">
+            Refund accepted, waiting for the gateway.
+          </p>
+        )}
+        <p className="text-sm text-slate-600">Nothing left to refund.</p>
+      </div>
+    );
   return (
     <form
       onSubmit={handleSubmit((v) => refund.mutate(v))}

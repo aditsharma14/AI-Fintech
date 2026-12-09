@@ -13,6 +13,7 @@ import { createMerchantWebhooksRouter } from './routes/merchantWebhooks.js';
 import { createReconciliationRouter } from './routes/reconciliation.js';
 import { createLedgerRouter } from './routes/ledger.js';
 import { createAiClient } from './lib/aiClient.js';
+import { createDocsRouter } from './routes/docs.js';
 import { createGatewayClient } from './lib/gatewayClient.js';
 import { webhookLimit } from './middleware/webhookLimit.js';
 import { createMetricsRouter } from './routes/metrics.js';
@@ -69,6 +70,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   app.use(cookieParser());
   app.use(createMetricsRouter(config));
   app.use('/api/v1', healthRouter);
+  app.use('/api/v1', createDocsRouter());
   app.use('/api/v1/auth', createAuthRouter(config));
   app.use('/api/v1/api-keys', createApiKeysRouter(config));
   app.use('/api/v1/orders', createOrdersRouter(config, deps));

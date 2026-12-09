@@ -12,7 +12,7 @@ import { validate } from '../middleware/validate.js';
 import * as orderService from '../services/orderService.js';
 import * as paymentService from '../services/paymentService.js';
 
-const createSchema = z
+export const createSchema = z
   .object({ amount: paiseSchema, receipt: z.string().max(100).optional() })
   .strict();
 const riskContextSchema = z
@@ -23,10 +23,10 @@ const riskContextSchema = z
   })
   .partial()
   .strict();
-const paymentSchema = z
+export const paymentSchema = z
   .object({ gateway: z.enum(GATEWAYS), riskContext: riskContextSchema.optional() })
   .strict();
-const listSchema = z.object(paginationShape).strict();
+export const listSchema = z.object(paginationShape).strict();
 
 /** @param {import('../config.js').Config} config @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient, aiClient: import('../lib/aiClient.js').AiClient }} deps */
 export function createOrdersRouter(config, deps) {

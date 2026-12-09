@@ -1,0 +1,139 @@
+// Zod schemas for every response body: the single source of the OpenAPI document and of the contract test (B3).
+import { z } from 'zod';
+import { PAYMENT_STATUSES } from '../models/payment.js';
+import { GATEWAYS } from '../lib/gateways.js';
+
+const id = z.string().regex(/^[0-9a-f]{24}$/);
+const date = z.iso.datetime();
+const paise = z.number().int();
+const nullableDate = date.nullable();
+
+/** Successful envelope around `data`; `meta` is an object (empty, or the page info for lists). */
+export const okEnvelope = (/** @type {z.ZodType} */ data, meta = z.object({})) =>
+  z.object({ success: z.literal(true), data, error: z.null(), meta });
+
+/** The page info every list response carries. */
+export const pageMeta = z.object({ nextCursor: id.nullable(), limit: z.number().int() });
+
+/** Every error response, whatever the status. */
+export const errorEnvelope = z.object({
+  success: z.literal(false),
+  data: z.null(),
+  error: z.object({ code: z.string(), message: z.string() }),
+  meta: z.object({}).loose(),
+});
+
+const lines = z.array(
+  z.object({ account: z.string(), side: z.enum(['debit', 'credit']), amount: paise }),
+);
+
+export const session = z.object({
+  accessToken: z.string(),
+  user: z.object({ id, email: z.string(), role: z.string(), merchantId: id }),
+});
+export const apiKey = z.object({
+  id,
+  name: z.string(),
+  prefix: z.string(),
+  createdAt: date,
+  revoked: z.boolean(),
+});
+export const apiKeyCreated = apiKey.extend({ secret: z.string() });
+export const order = z.object({
+  id,
+  amount: paise,
+  currency: z.string(),
+  receipt: z.string().nullable(),
+  status: z.enum(['created', 'paid']),
+  createdAt: date,
+});
+export const payment = z.object({
+  id,
+  orderId: id,
+  gateway: z.enum(GATEWAYS),
+  amount: paise,
+  refundedAmount: paise,
+  currency: z.string(),
+  status: z.enum(/** @type {[string, ...string[]]} */ (PAYMENT_STATUSES)),
+  gatewayPaymentId: z.string().nullable(),
+  checkoutUrl: z.string().nullable(),
+  riskScore: z.number().nullable(),
+  riskDecision: z.string().nullable(),
+  riskReasons: z.array(z.string()),
+  riskModelVersion: z.string().nullable(),
+  createdAt: date,
+  updatedAt: date,
+});
+export const refund = z.object({
+  id,
+  paymentId: id,
+  amount: paise,
+  status: z.enum(['pending', 'unknown', 'processed', 'failed']),
+  reason: z.string().nullable(),
+  createdAt: date,
+});
+export const ledgerEntry = z.object({
+  id,
+  reference: z.string(),
+  reversalOf: id.nullable(),
+  lines,
+  createdAt: date,
+});
+export const paymentDetail = payment.extend({
+  timeline: z.array(
+    z.object({
+      from: z.string().nullable(),
+      to: z.string(),
+      reason: z.string().optional(),
+      at: date,
+    }),
+  ),
+  refunds: z.array(refund.omit({ paymentId: true })),
+  ledgerEntries: z.array(ledgerEntry.omit({ reference: true })),
+});
+export const balances = z.object({
+  currency: z.string(),
+  accounts: z.array(
+    z.object({
+      account: z.string(),
+      type: z.string(),
+      normalSide: z.enum(['debit', 'credit']),
+      debit: paise,
+      credit: paise,
+      balance: paise,
+    }),
+  ),
+  totalDebit: paise,
+  totalCredit: paise,
+  balanced: z.boolean(),
+});
+export const webhookEndpoint = z.object({ url: z.string(), secretPrefix: z.string() });
+export const webhookEndpointWithSecret = webhookEndpoint.extend({ secret: z.string().nullable() });
+export const delivery = z.object({
+  id,
+  type: z.string(),
+  paymentId: z.string(),
+  status: z.enum(['pending', 'delivered', 'dead', 'skipped']),
+  attempts: z.number().int(),
+  nextAttemptAt: nullableDate,
+  lastError: z.string().nullable(),
+  createdAt: date,
+});
+export const deliveryDetail = delivery.extend({
+  payload: z.unknown(),
+  attemptLog: z.array(z.object({}).loose()),
+});
+export const reconException = z.object({
+  id,
+  gateway: z.string(),
+  date: z.string(),
+  reason: z.string(),
+  reference: z.string(),
+  expected: z.number().nullable(),
+  actual: z.number().nullable(),
+  status: z.enum(['open', 'resolved']),
+  note: z.string().nullable(),
+  createdAt: date,
+});
+export const health = z.object({ status: z.string() });
+export const webhookReceipt = z.object({ duplicate: z.boolean(), status: z.string() });

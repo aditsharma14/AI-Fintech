@@ -13,11 +13,11 @@ const credentials = {
   email: z.string().email().max(254),
   password: z.string().min(8).max(72), // bcrypt ignores bytes past 72
 };
-const registerSchema = z.object({
+export const registerSchema = z.object({
   merchantName: z.string().trim().min(1).max(100),
   ...credentials,
 });
-const loginSchema = z.object(credentials);
+export const loginSchema = z.object(credentials);
 
 /** @param {import('../config.js').Config} config @param {import('express').Response} res @param {string} token */
 function setRefreshCookie(config, res, token) {

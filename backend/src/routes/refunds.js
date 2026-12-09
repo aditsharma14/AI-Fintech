@@ -9,7 +9,7 @@ import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
 import * as refundService from '../services/refundService.js';
 
-const bodySchema = z
+export const bodySchema = z
   .object({ amount: paiseSchema.optional(), reason: z.string().max(200).optional() })
   .strict();
 
