@@ -14,6 +14,10 @@ from schemas import ScoreRequest, ScoreResponse
 logging.basicConfig(level=logging.INFO)
 
 
+def _has_merchant_signals(req):
+    return any([req.merchantVelocity1h is not None, req.tokenVelocity1h, req.ipVelocity1h, req.amountToMedianRatio != 1.0, req.newDevice])
+
+
 def create_app(token=None, model_path=None):
     app = Flask(__name__)
     token = token if token is not None else os.environ.get("AI_INTERNAL_TOKEN")
@@ -52,14 +56,25 @@ def create_app(token=None, model_path=None):
         except ValidationError as e:
             msg = "; ".join(f"{'.'.join(map(str, i['loc']))}: {i['msg']}" for i in e.errors())
             return jsonify({"error": {"code": "VALIDATION_ERROR", "message": msg}}), 400
-        value, reasons = scorer.score(
-            amount_rupees=req.amount / 100,
-            hour=req.hourOfDay,
-            txn_type=req.txnType,
-            attempts_last_hour=req.attemptsLastHour,
-            old_balance=None if req.oldBalance is None else req.oldBalance / 100,
-            new_balance=None if req.newBalance is None else req.newBalance / 100,
-        )
+        if scorer.schema == "merchant_v1" or (scorer.schema == "heuristic" and _has_merchant_signals(req)):
+            value, reasons = scorer.score_merchant(
+                amount_rupees=req.amount / 100,
+                hour=req.hourOfDay,
+                amount_to_median=req.amountToMedianRatio,
+                merchant_velocity=req.merchantVelocity1h if req.merchantVelocity1h is not None else req.attemptsLastHour,
+                token_velocity=req.tokenVelocity1h,
+                ip_velocity=req.ipVelocity1h,
+                new_device=req.newDevice,
+            )
+        else:
+            value, reasons = scorer.score(
+                amount_rupees=req.amount / 100,
+                hour=req.hourOfDay,
+                txn_type=req.txnType,
+                attempts_last_hour=req.attemptsLastHour,
+                old_balance=None if req.oldBalance is None else req.oldBalance / 100,
+                new_balance=None if req.newBalance is None else req.newBalance / 100,
+            )
         value = round(min(max(value, 0.0), 1.0), 4)
         return jsonify(ScoreResponse(riskScore=value, decision=decide(value, scorer.thresholds), topReasons=reasons).model_dump())
 

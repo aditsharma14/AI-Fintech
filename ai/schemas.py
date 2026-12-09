@@ -15,6 +15,12 @@ class ScoreRequest(BaseModel):
     txnType: Literal["CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"] = "PAYMENT"
     oldBalance: Optional[int] = Field(default=None, ge=0)
     newBalance: Optional[int] = Field(default=None, ge=0)
+    # Merchant-payment signals (the backend computes them from its own data). Velocities count payments in the last hour including this one.
+    merchantVelocity1h: Optional[int] = Field(default=None, ge=0)
+    tokenVelocity1h: int = Field(default=0, ge=0)
+    ipVelocity1h: int = Field(default=0, ge=0)
+    amountToMedianRatio: float = Field(default=1.0, gt=0)
+    newDevice: bool = False
 
 
 class ScoreResponse(BaseModel):

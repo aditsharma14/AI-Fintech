@@ -1,0 +1,111 @@
+"""Merchant-payment fraud features and the synthetic data generator. ONE module used by training, the notebook and Flask,
+so a feature can never be computed differently at training and serving time.
+
+All data produced here is SYNTHETIC: it encodes plausible fraud patterns chosen by the author, it is not measured from real payments.
+"""
+import math
+
+import numpy as np
+import pandas as pd
+
+SCHEMA = "merchant_v1"
+FEATURES = [
+    "log_amount",
+    "hour_sin",
+    "hour_cos",
+    "is_night",
+    "log_amount_to_median",
+    "merchant_velocity_1h",
+    "token_velocity_1h",
+    "ip_velocity_1h",
+    "new_device",
+]
+
+REASON_TEXT = {
+    "log_amount": "large amount",
+    "hour_sin": "time of day",
+    "hour_cos": "time of day",
+    "is_night": "payment at night",
+    "log_amount_to_median": "amount far from this merchant's usual",
+    "merchant_velocity_1h": "burst of payments for this merchant",
+    "token_velocity_1h": "same card token used repeatedly",
+    "ip_velocity_1h": "many payments from one IP",
+    "new_device": "device not seen before",
+}
+
+
+def row_features(amount_rupees, hour, amount_to_median=1.0, merchant_velocity=0, token_velocity=0, ip_velocity=0, new_device=False):
+    """Features for one payment. Velocities are payments in the last hour INCLUDING this one (0 when the signal is unavailable);
+    amount_to_median is amount / the merchant's median payment amount (1.0 when unknown)."""
+    ratio = max(float(amount_to_median), 1e-6)
+    return {
+        "log_amount": math.log1p(amount_rupees),
+        "hour_sin": math.sin(2 * math.pi * hour / 24),
+        "hour_cos": math.cos(2 * math.pi * hour / 24),
+        "is_night": 1.0 if hour < 6 else 0.0,
+        "log_amount_to_median": math.log(ratio),
+        "merchant_velocity_1h": float(merchant_velocity),
+        "token_velocity_1h": float(token_velocity),
+        "ip_velocity_1h": float(ip_velocity),
+        "new_device": 1.0 if new_device else 0.0,
+    }
+
+
+def build_frame(raw):
+    """Training frame from a raw table with columns amount_rupees, hour, amount_to_median, merchant_velocity, token_velocity, ip_velocity, new_device."""
+    rows = [
+        row_features(r.amount_rupees, r.hour, r.amount_to_median, r.merchant_velocity, r.token_velocity, r.ip_velocity, bool(r.new_device))
+        for r in raw.itertuples(index=False)
+    ]
+    return pd.DataFrame(rows)[FEATURES]
+
+
+def generate(n, seed=7, fraud_rate=0.02):
+    """Labelled synthetic merchant payments (`is_fraud`), reproducible from `seed`.
+
+    Legitimate payments: amount ~ lognormal around the merchant median, daytime-heavy hours, low velocities, 25% new devices.
+    Fraud mixes three patterns: card testing (small amounts, one token and IP hammering), high-value takeover (big amounts, night, new device)
+    and velocity bursts (many merchant payments). 15% of fraud rows are drawn from the legitimate distribution (hard cases), so the
+    classes overlap and no model can reach a perfect score.
+    """
+    rng = np.random.default_rng(seed)
+    is_fraud = rng.random(n) < fraud_rate
+    kind = rng.choice(["testing", "takeover", "burst"], size=n, p=[0.3, 0.4, 0.3])
+    disguised = is_fraud & (rng.random(n) < 0.15)
+
+    def legit_hours(m):
+        return np.clip(np.round(rng.normal(15, 4.5, m)), 0, 23).astype(int)
+
+    ratio = rng.lognormal(0.0, 0.6, n)
+    hour = legit_hours(n)
+    merchant_velocity = 1 + rng.poisson(3, n)
+    token_velocity = 1 + rng.poisson(0.1, n)
+    ip_velocity = 1 + rng.poisson(0.2, n)
+    new_device = rng.random(n) < 0.25
+
+    f = is_fraud & ~disguised
+    t, k, b = f & (kind == "testing"), f & (kind == "takeover"), f & (kind == "burst")
+    ratio[t] = rng.lognormal(-1.5, 0.4, t.sum())
+    token_velocity[t] = 4 + rng.poisson(4, t.sum())
+    ip_velocity[t] = 5 + rng.poisson(5, t.sum())
+    new_device[t] = rng.random(t.sum()) < 0.9
+    hour[t] = rng.integers(0, 24, t.sum())
+    ratio[k] = rng.lognormal(1.8, 0.5, k.sum())
+    hour[k] = np.where(rng.random(k.sum()) < 0.7, rng.integers(0, 6, k.sum()), rng.integers(0, 24, k.sum()))
+    new_device[k] = rng.random(k.sum()) < 0.85
+    merchant_velocity[b] = 15 + rng.poisson(10, b.sum())
+    token_velocity[b] = 2 + rng.poisson(2, b.sum())
+
+    median_rupees = 800.0
+    return pd.DataFrame(
+        {
+            "amount_rupees": np.round(ratio * median_rupees, 2),
+            "hour": hour,
+            "amount_to_median": ratio,
+            "merchant_velocity": merchant_velocity,
+            "token_velocity": token_velocity,
+            "ip_velocity": ip_velocity,
+            "new_device": new_device.astype(int),
+            "is_fraud": is_fraud.astype(int),
+        }
+    )

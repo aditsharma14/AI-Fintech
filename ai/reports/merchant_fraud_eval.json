@@ -1,0 +1,28 @@
+{
+  "data": "synthetic (fraud/merchant.py generate)",
+  "selected": "xgboost",
+  "metrics": {
+    "logreg": {
+      "pr_auc": 0.8046475877417513,
+      "baseline_pr_auc": 0.01895,
+      "review_threshold": 0.3814,
+      "block_threshold": 0.895256540767487,
+      "precision_at_threshold": 0.16205334675390035,
+      "recall_at_threshold": 0.8496042216358839,
+      "flagged_share": 0.09935,
+      "test_rows": 20000,
+      "test_fraud": 379
+    },
+    "xgboost": {
+      "pr_auc": 0.8269718274281194,
+      "baseline_pr_auc": 0.01895,
+      "review_threshold": 0.043800000101327896,
+      "block_threshold": 0.2371445745229721,
+      "precision_at_threshold": 0.6673866090712743,
+      "recall_at_threshold": 0.8153034300791556,
+      "flagged_share": 0.02315,
+      "test_rows": 20000,
+      "test_fraud": 379
+    }
+  }
+}
