@@ -38,6 +38,9 @@ services:
       WEBHOOK_SECRET_FLAKYPAY: ${WEBHOOK_SECRET_FLAKYPAY:-whsec_dev_flakypay}
       WEBHOOK_SECRET_UPISLOW: ${WEBHOOK_SECRET_UPISLOW:-whsec_dev_upislow}
       MOCKGW_URL: http://mockgw:4000
+      RL_WEBHOOK_GATEWAY_LIMIT: ${RL_WEBHOOK_GATEWAY_LIMIT:-6000}
+      RL_LOGIN_IP_LIMIT: ${RL_LOGIN_IP_LIMIT:-50}
+      RL_REGISTER_IP_LIMIT: ${RL_REGISTER_IP_LIMIT:-20}
       METRICS_TOKEN: ${METRICS_TOKEN:-dev-metrics-token} # must match docker/prometheus.yml
       TRUST_PROXY: '1' # nginx (web) overwrites X-Forwarded-For; publishing :3000 directly would let a client spoof it
     depends_on:

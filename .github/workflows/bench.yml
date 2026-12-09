@@ -1,0 +1,38 @@
+# Manual load benchmark against the compose stack on a GitHub-hosted runner; uploads the result JSON as an artifact.
+name: bench
+on:
+  workflow_dispatch:
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Generate throwaway secrets and lift the abuse limits the benchmark would otherwise trip
+        run: |
+          for name in MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD JWT_SECRET AI_INTERNAL_TOKEN; do
+            echo "$name=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
+          echo "WEBHOOK_SECRET_SWIFTPAY=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "WEBHOOK_SECRET_FLAKYPAY=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "WEBHOOK_SECRET_UPISLOW=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "RL_WEBHOOK_GATEWAY_LIMIT=100000000" >> "$GITHUB_ENV"
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - run: npm --prefix bench ci
+      - run: npm --prefix bench run bench
+        env:
+          BENCH_LABEL: github-actions
+          BENCH_NOTE: GitHub-hosted ubuntu-latest runner; docker compose stack (mongo, api, worker, mockgw, ai, nginx) and the load generator share the same VM
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-results
+          path: bench/results/*.json
+      - name: Compose logs
+        if: failure()
+        run: docker compose logs --no-color | tail -300
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
