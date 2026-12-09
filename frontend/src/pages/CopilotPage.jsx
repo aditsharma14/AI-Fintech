@@ -10,7 +10,7 @@ export function CopilotPage() {
   const answer = ask.data;
   return (
     <Page title="Ops Copilot">
-      <p className="mb-3 text-sm text-slate-600">
+      <p className="mb-3 text-sm text-muted">
         Answers come only from the runbook, failure modes, decisions, ledger postings, state machine
         and threat model, and cite them. It cannot see your payments and cannot change anything.
       </p>
@@ -44,16 +44,16 @@ export function CopilotPage() {
       <div className="mt-4 sm:max-w-2xl" aria-live="polite">
         {ask.error ? <ErrorText error={ask.error} /> : null}
         {answer && !answer.answerable ? (
-          <p className="rounded border border-slate-300 bg-slate-50 p-3 text-sm">{answer.answer}</p>
+          <p className="rounded border border-line bg-subtle p-3 text-sm">{answer.answer}</p>
         ) : null}
         {answer?.answerable ? (
           <ul className="flex flex-col gap-3">
             {answer.sentences.map((s, i) => (
-              <li key={i} className="rounded border border-slate-200 bg-white p-3 text-sm">
+              <li key={i} className="rounded border border-line bg-surface p-3 text-sm">
                 <p>{s.text}</p>
-                <p className="mt-1 flex flex-wrap gap-1 text-xs text-slate-600">
+                <p className="mt-1 flex flex-wrap gap-1 text-xs text-muted">
                   {s.cites.map((c) => (
-                    <code key={c} className="rounded bg-slate-100 px-1.5 py-0.5">
+                    <code key={c} className="rounded bg-subtle px-1.5 py-0.5">
                       {c}
                     </code>
                   ))}

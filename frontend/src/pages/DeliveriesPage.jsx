@@ -28,7 +28,7 @@ function EndpointForm() {
     onSuccess: (d) => setSecret(d.secret),
   });
   return (
-    <div className="mb-6 rounded bg-white p-4 shadow">
+    <div className="mb-6 rounded bg-surface p-4 shadow">
       <p className="mb-2 text-sm">Endpoint: {current.data?.url ?? 'not configured'}</p>
       {canWrite && (
         <form
@@ -71,7 +71,7 @@ function Attempts({ id }) {
   });
   if (!data) return null;
   return (
-    <ul className="mt-1 text-xs text-slate-600">
+    <ul className="mt-1 text-xs text-muted">
       {data.attemptLog.map((a) => (
         <li key={a.attempt}>
           #{a.attempt} {a.ok ? 'ok' : 'failed'} {a.statusCode ?? a.error}
@@ -134,11 +134,11 @@ export function DeliveriesPage() {
         {list.data?.pages
           .flatMap((p) => p.items)
           .map((d) => (
-            <li key={d.id} className="rounded bg-white p-3 shadow">
+            <li key={d.id} className="rounded bg-surface p-3 shadow">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-medium">{d.type}</span>
                 <Badge value={d.status} />
-                <span className="text-slate-500">attempts {d.attempts}</span>
+                <span className="text-muted">attempts {d.attempts}</span>
                 <button
                   className="underline"
                   aria-expanded={open === d.id}
@@ -152,7 +152,7 @@ export function DeliveriesPage() {
                   </button>
                 )}
               </div>
-              {d.lastError && <p className="text-xs text-red-700">{d.lastError}</p>}
+              {d.lastError && <p className="text-xs text-danger">{d.lastError}</p>}
               {open === d.id && <Attempts id={d.id} />}
             </li>
           ))}

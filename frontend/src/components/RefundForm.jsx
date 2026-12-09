@@ -57,11 +57,11 @@ export function RefundForm({ payment, refundPendingPaise = 0, onDone }) {
     return (
       <div className="space-y-2">
         {refund.isSuccess && (
-          <p role="status" className="text-sm text-green-800">
+          <p role="status" className="text-sm text-ok">
             Refund accepted, waiting for the gateway.
           </p>
         )}
-        <p className="text-sm text-slate-600">Nothing left to refund.</p>
+        <p className="text-sm text-muted">Nothing left to refund.</p>
       </div>
     );
   return (
@@ -84,7 +84,7 @@ export function RefundForm({ payment, refundPendingPaise = 0, onDone }) {
       </button>
       <ErrorText error={refund.error} />
       {refund.isSuccess && (
-        <p role="status" className="text-sm text-green-800">
+        <p role="status" className="text-sm text-ok">
           Refund accepted, waiting for the gateway.
         </p>
       )}

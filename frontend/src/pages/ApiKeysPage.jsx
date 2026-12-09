@@ -64,7 +64,7 @@ export function ApiKeysPage() {
       )}
       <Dialog open={secret !== null} title="Copy your API key" onClose={() => setSecret(null)}>
         <p className="mb-2 text-sm">This is the only time the full key is shown.</p>
-        <p className="mb-4 break-all rounded bg-amber-50 p-3 text-sm">
+        <p className="mb-4 break-all rounded bg-warn-bg p-3 text-sm">
           <code>{secret}</code>
         </p>
         <button className={buttonClass} onClick={() => setSecret(null)}>
@@ -83,7 +83,7 @@ export function ApiKeysPage() {
           {keys.data.map((k) => (
             <li
               key={k.id}
-              className="flex flex-wrap items-center gap-3 rounded bg-white p-3 shadow"
+              className="flex flex-wrap items-center gap-3 rounded bg-surface p-3 shadow"
             >
               <span className="font-medium">{k.name}</span>
               <code>{k.prefix}…</code>

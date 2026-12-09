@@ -76,7 +76,7 @@ export function ReconciliationPage() {
               header: 'Action',
               render: (e) => (
                 <button
-                  className="text-blue-800 underline"
+                  className="text-info underline"
                   aria-describedby={`ref-${e.id}`}
                   onClick={() => resolve.mutate(e.id)}
                 >

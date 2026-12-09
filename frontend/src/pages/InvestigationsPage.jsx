@@ -36,14 +36,14 @@ const ACTIONS = {
 
 function Card({ item, onDecide, deciding }) {
   return (
-    <li className="rounded border border-slate-200 bg-white p-3 text-sm">
+    <li className="rounded border border-line bg-surface p-3 text-sm">
       <p className="font-medium">{CAUSES[item.rootCause] ?? item.rootCause}</p>
       <p className="mt-1">{item.summary}</p>
-      <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-slate-600">
+      <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted">
         Evidence:
         {item.evidence.length === 0 ? ' none' : null}
         {item.evidence.map((e) => (
-          <code key={e} className="rounded bg-slate-100 px-1.5 py-0.5">
+          <code key={e} className="rounded bg-subtle px-1.5 py-0.5">
             {e}
           </code>
         ))}
@@ -58,12 +58,12 @@ function Card({ item, onDecide, deciding }) {
         ) : null}
         . {item.proposal.reason}
       </p>
-      <p className="mt-1 text-xs text-slate-600">
+      <p className="mt-1 text-xs text-muted">
         {item.subjectType} {item.subjectId} · {item.steps} steps · {formatDateTime(item.createdAt)}
       </p>
       {item.status === 'proposed' ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-600">
+          <span className="text-xs text-muted">
             Awaiting your approval. Approving records your decision; it does not run anything.
           </span>
           <button
@@ -107,7 +107,7 @@ export function InvestigationsPage() {
   const shown = run.data && !items.some((i) => i.id === run.data.id) ? [run.data, ...items] : items;
   return (
     <Page title="Investigations">
-      <p className="mb-3 text-sm text-slate-600">
+      <p className="mb-3 text-sm text-muted">
         The investigator reads this payment&apos;s own records and reports a likely cause with the
         ids it relied on. It cannot change anything; it can only propose an action for you to
         approve.

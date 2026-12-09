@@ -26,24 +26,24 @@ export function PaymentDetailPage() {
 
   return (
     <Page title={`Payment ${p.id.slice(-8)}`} actions={<Badge value={p.status} />}>
-      <dl className="mb-6 grid grid-cols-2 gap-2 rounded bg-white p-4 text-sm shadow sm:grid-cols-4">
+      <dl className="mb-6 grid grid-cols-2 gap-2 rounded bg-surface p-4 text-sm shadow sm:grid-cols-4">
         <div>
-          <dt className="text-slate-500">Amount</dt>
+          <dt className="text-muted">Amount</dt>
           <dd>{formatPaise(p.amount)}</dd>
         </div>
         <div>
-          <dt className="text-slate-500">Refunded</dt>
+          <dt className="text-muted">Refunded</dt>
           <dd>{formatPaise(p.refundedAmount)}</dd>
         </div>
         <div>
-          <dt className="text-slate-500">Gateway</dt>
+          <dt className="text-muted">Gateway</dt>
           <dd>{p.gateway}</dd>
         </div>
         <div>
-          <dt className="text-slate-500">Risk</dt>
+          <dt className="text-muted">Risk</dt>
           <dd>{p.riskDecision ? `${p.riskDecision} (${p.riskScore ?? '-'})` : 'not scored'}</dd>
           {p.riskReasons?.length > 0 && (
-            <dd className="text-xs text-slate-500">{p.riskReasons.join(', ')}</dd>
+            <dd className="text-xs text-muted">{p.riskReasons.join(', ')}</dd>
           )}
         </div>
       </dl>
@@ -53,7 +53,7 @@ export function PaymentDetailPage() {
         {p.timeline.map((h, i) => (
           <li key={i}>
             <Badge value={h.to} />{' '}
-            <span className="text-slate-500">
+            <span className="text-muted">
               {h.reason} · {formatDateTime(h.at)}
             </span>
           </li>
@@ -62,12 +62,12 @@ export function PaymentDetailPage() {
 
       <h2 className="mb-2 font-medium">Ledger entries</h2>
       {p.ledgerEntries.length === 0 ? (
-        <p className="mb-6 text-sm text-slate-600">No postings yet.</p>
+        <p className="mb-6 text-sm text-muted">No postings yet.</p>
       ) : (
         <div className="mb-6 space-y-2">
           {p.ledgerEntries.map((e) => (
-            <table key={e.id} className="w-full rounded bg-white text-sm shadow">
-              <caption className="p-2 text-left text-xs text-slate-500">
+            <table key={e.id} className="w-full rounded bg-surface text-sm shadow">
+              <caption className="p-2 text-left text-xs text-muted">
                 Entry {e.id.slice(-8)}
                 {e.reversalOf ? ' (reversal)' : ''}
               </caption>

@@ -22,7 +22,7 @@ function AuthForm({ title, schema, fields, onSubmit, footer }) {
   const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(schema) });
   const m = useMutation({ mutationFn: onSubmit, onSuccess: () => navigate('/payments') });
   return (
-    <main className="mx-auto mt-8 max-w-sm rounded bg-white p-6 shadow sm:mt-24">
+    <main className="mx-auto mt-8 max-w-sm rounded bg-surface p-6 shadow sm:mt-24">
       <h1 className="mb-4 text-xl font-semibold">{title}</h1>
       <form onSubmit={handleSubmit((v) => m.mutate(v))} className="space-y-3">
         {fields.map(([name, label, type]) => (

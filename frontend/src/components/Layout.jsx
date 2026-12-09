@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { ThemeToggle } from './kit/index.js';
 
 const links = [
   ['/payments', 'Payments'],
@@ -21,11 +22,11 @@ export function Layout() {
     <div>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-20 focus:rounded focus:bg-white focus:p-2"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-20 focus:rounded focus:bg-surface focus:p-2"
       >
         Skip to content
       </a>
-      <header className="border-b bg-white">
+      <header className="border-b border-line bg-surface">
         <nav
           aria-label="Main"
           className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 p-3 text-sm"
@@ -34,7 +35,7 @@ export function Layout() {
           <strong>AEGIS Lite</strong>
           <button
             type="button"
-            className="ml-auto rounded border px-3 py-1.5 md:hidden"
+            className="ml-auto rounded border border-line px-3 py-1.5 md:hidden"
             aria-expanded={open}
             aria-controls="primary-links"
             onClick={() => setOpen((o) => !o)}
@@ -51,16 +52,17 @@ export function Layout() {
                 to={to}
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
-                  `py-1 ${isActive ? 'font-semibold underline' : 'text-slate-700'}`
+                  `py-1 ${isActive ? 'font-semibold underline' : 'text-muted'}`
                 }
               >
                 {label}
               </NavLink>
             ))}
           </div>
-          <span className="w-full break-all text-slate-600 md:ml-auto md:w-auto">
+          <span className="w-full break-all text-muted md:ml-auto md:w-auto">
             {user?.email} ({user?.role})
           </span>
+          <ThemeToggle />
           <button className="underline" onClick={logout}>
             Log out
           </button>

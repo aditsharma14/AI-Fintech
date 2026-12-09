@@ -55,7 +55,7 @@ export function TestCheckoutPage() {
         </button>
         <ErrorText error={pay.error} />
         {pay.isSuccess && (
-          <p role="status" className="text-sm text-green-800">
+          <p role="status" className="text-sm text-ok">
             Payment created: {pay.data.status}. Checkout opened in a new tab.
           </p>
         )}
