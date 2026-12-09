@@ -23,7 +23,7 @@
 - [x] P1-1 Mongo-backed rate limiting
 - [x] P1-2 SSRF resolve-then-check
 - [x] P1-3 security headers, CORS, body limit
-- [ ] P1-4 idempotency lease
+- [x] P1-4 idempotency lease
 - [ ] P1-5 journal $jsonSchema validator
 - [ ] P1-6 AI scoring off the hot path
 - [ ] P1-7 npm audit + pip-audit in CI

@@ -28,8 +28,29 @@ export function idempotent(opts = {}) {
       .update(`${req.method} ${req.baseUrl}${req.path}\n${canonicalJson(req.body)}`)
       .digest('hex');
 
+    const idemKey = key; // narrowed to string here; closures lose that narrowing
+    /** Wraps the response so the outcome is stored (under our lease token) before the client sees it. @param {string} owner */
+    function runAsOwner(owner) {
+      // Persist the outcome BEFORE the client sees it, so a retry can never observe "in progress" after success.
+      const send = res.json.bind(res);
+      res.json = (body) => {
+        const settle =
+          res.statusCode >= 500
+            ? repo.release(merchantId, idemKey, owner) // server errors are not cached: the client may retry safely
+            : repo.complete(merchantId, idemKey, owner, res.statusCode, body);
+        settle.then(
+          () => send(body),
+          (err) => next(err),
+        );
+        return res;
+      };
+      next();
+    }
+
+    /** @type {string} */
+    let token;
     try {
-      await repo.begin(merchantId, key, requestHash);
+      token = await repo.begin(merchantId, key, requestHash);
     } catch (err) {
       if (!isDuplicateKey(err)) throw err;
       const existing = await repo.find(merchantId, key);
@@ -42,6 +63,9 @@ export function idempotent(opts = {}) {
         );
       }
       if (existing.state === 'in_progress') {
+        // A crashed request leaves the key in_progress; once its lease expires one retry may take it over.
+        const taken = await repo.takeOver(merchantId, key, requestHash);
+        if (taken) return runAsOwner(taken);
         throw conflict(
           'A request with this Idempotency-Key is still in progress',
           'IDEMPOTENCY_IN_PROGRESS',
@@ -52,19 +76,6 @@ export function idempotent(opts = {}) {
       return;
     }
 
-    // Persist the outcome BEFORE the client sees it, so a retry can never observe "in progress" after success.
-    const send = res.json.bind(res);
-    res.json = (body) => {
-      const settle =
-        res.statusCode >= 500
-          ? repo.release(merchantId, key) // server errors are not cached: the client may retry safely
-          : repo.complete(merchantId, key, res.statusCode, body);
-      settle.then(
-        () => send(body),
-        (err) => next(err),
-      );
-      return res;
-    };
-    next();
+    runAsOwner(token);
   };
 }

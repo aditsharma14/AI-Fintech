@@ -1,11 +1,13 @@
 // Idempotency middleware (rule 4): replay, reuse with a different body, in-flight, and cross-merchant isolation.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
 import { createApp } from '../src/app.js';
 import { fakeGateway } from './helpers/fakeGateway.js';
 import { Order } from '../src/models/order.js';
 import { Payment } from '../src/models/payment.js';
+import { IdempotencyKey } from '../src/models/idempotencyKey.js';
+import { User } from '../src/models/user.js';
 
 /** @type {import('express').Express} */
 let app;
@@ -142,5 +144,82 @@ describe('Idempotency-Key', () => {
       .send({ gateway: 'swiftpay' });
     expect(good.status).toBe(201);
     expect(good.headers['idempotent-replayed']).toBeUndefined();
+  });
+});
+
+describe('in_progress lease (crashed request)', () => {
+  /** Simulates a process that died after claiming the key: a completed record rewound to in_progress. */
+  async function crashedKey() {
+    const { token, merchantId } = await registerMerchant(app);
+    const k = `crash-${Date.now()}-${Math.random()}`;
+    const post = () =>
+      request(app)
+        .post('/api/v1/orders')
+        .set(auth(token))
+        .set('Idempotency-Key', k)
+        .send({ amount: 700 });
+    expect((await post()).status).toBe(201);
+    await IdempotencyKey.updateOne(
+      { merchantId, key: k },
+      {
+        $set: { state: 'in_progress', lockedUntil: new Date(Date.now() + 60_000) },
+        $unset: { responseStatus: 1, responseBody: 1 },
+      },
+    );
+    return { post, merchantId, key: k };
+  }
+
+  it('is 409 while the lease is held and retryable once it expires, then replayable', async () => {
+    const { post, merchantId } = await crashedKey();
+    expect((await post()).status).toBe(409);
+    const real = Date.now();
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(real + 61_000);
+    try {
+      const retry = await post();
+      expect(retry.status).toBe(201);
+      expect(retry.headers['idempotent-replayed']).toBeUndefined();
+      const replay = await post();
+      expect(replay.headers['idempotent-replayed']).toBe('true');
+      expect(replay.body.data.id).toBe(retry.body.data.id);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await Order.countDocuments({ merchantId })).toBe(2); // the crashed attempt's effect plus the retry: documented at-least-once
+  });
+
+  it('a different body on an expired lease is still 422, never a takeover', async () => {
+    const { merchantId, key } = await crashedKey();
+    const user = await User.findOne({ merchantId });
+    expect(user).toBeTruthy();
+    const login = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: user?.email, password: 'correct-horse-1' });
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+    try {
+      const res = await request(app)
+        .post('/api/v1/orders')
+        .set(auth(login.body.data.accessToken))
+        .set('Idempotency-Key', key)
+        .send({ amount: 999 });
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('of 10 concurrent retries after expiry exactly one takes over', async () => {
+    const { post, merchantId } = await crashedKey();
+    const before = await Order.countDocuments({ merchantId });
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+    try {
+      const results = await Promise.all(Array.from({ length: 10 }, () => post()));
+      expect(
+        results.filter((r) => r.status === 201 && !r.headers['idempotent-replayed']),
+      ).toHaveLength(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(await Order.countDocuments({ merchantId })).toBe(before + 1);
   });
 });

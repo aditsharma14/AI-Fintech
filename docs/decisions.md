@@ -176,3 +176,9 @@ Trade-off: `safeFetch` is a small hand-written client (no HTTP keep-alive, no pr
 Context: P1-3 needs headers, an explicit CORS policy and body limits. Decision: ~50 lines in `middleware/securityHeaders.js` (nosniff, frame deny, no-referrer, CSP `default-src 'none'`, no-store, HSTS in production);
 CORS is an exact-match allow-list from `CORS_ORIGINS` (default: none), credentials allowed only for listed origins, preflight from unlisted origins is 403; JSON bodies are limited to `JSON_BODY_LIMIT` (100 kb), webhooks to 256 kb, oversize is 413 and malformed JSON is 400 in the envelope.
 Why no dependency: the policy is small and fixed, and a hand-written version is fully covered by `security.test.js`. Not covered: headers on the nginx-served SPA (a follow-up for the frontend image).
+
+## D25. Idempotency lease
+
+Context: a request that crashed after claiming its Idempotency-Key left the key `in_progress` until the 24h TTL, blocking the client's retries. Decision: each claim stores `lockedUntil` (60s) and an owner `lockToken`;
+a retry with the same body after the lease expired takes over with one conditional update (exactly one concurrent retry wins), and only the current owner may complete or release the record, so a slow original cannot overwrite the new outcome.
+A different body is still 422. Trade-off: delivery after a crash is at-least-once: if the crashed attempt had already created its effect, the retry runs the handler again (the effect-level guards, e.g. one live payment per order, still apply); a handler that runs longer than 60s could be duplicated.
