@@ -9,6 +9,7 @@ const links = [
   ['/reconciliation', 'Reconciliation'],
   ['/deliveries', 'Webhooks'],
   ['/api-keys', 'API keys'],
+  ['/investigations', 'Investigations'],
   ['/copilot', 'Ops Copilot'],
   ['/checkout', 'Test checkout'],
 ];

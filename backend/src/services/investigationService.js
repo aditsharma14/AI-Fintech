@@ -1,0 +1,156 @@
+// Agent investigations (A5): build a merchant-scoped read-only bundle, ask the AI service, re-validate, store as a proposal for a human.
+import mongoose from 'mongoose';
+import { Investigation } from '../models/investigation.js';
+import { GatewayCommand } from '../models/gatewayCommand.js';
+import { ReconException } from '../models/reconException.js';
+import { WebhookEvent } from '../models/webhookEvent.js';
+import * as paymentRepo from '../repositories/paymentRepo.js';
+import * as refundRepo from '../repositories/refundRepo.js';
+import * as outboxRepo from '../repositories/outboxRepo.js';
+import * as ledgerRepo from '../repositories/ledgerRepo.js';
+import { AppError, notFound } from '../lib/errors.js';
+
+const age = (/** @type {Date | undefined} */ d) =>
+  d ? Math.max(0, Math.round((Date.now() - d.getTime()) / 1000)) : 0;
+
+/**
+ * Everything the agent may see about one payment, all loaded with the caller's merchantId. Identifiers are our own ids; no raw
+ * IPs, cards or emails, and webhook bodies are never included (only type, status and the handling note).
+ * @param {string} merchantId @param {'payment'|'refund'} subjectType @param {string} subjectId
+ */
+export async function buildBundle(merchantId, subjectType, subjectId) {
+  let paymentId = subjectId;
+  if (subjectType === 'refund') {
+    const refund = await refundRepo.findById(subjectId);
+    if (!refund || String(refund.merchantId) !== merchantId) throw notFound('Refund not found');
+    paymentId = String(refund.paymentId);
+  }
+  const payment = await paymentRepo.findById(merchantId, paymentId);
+  if (!payment) throw notFound('Payment not found');
+  const refunds = await refundRepo.listForPayment(merchantId, paymentId);
+  const [entries, hooks, deliveries, recon, commands] = await Promise.all([
+    ledgerRepo.listByReference(merchantId, paymentId),
+    payment.gatewayPaymentId
+      ? WebhookEvent.find({ merchantId, gatewayPaymentId: payment.gatewayPaymentId })
+          .sort({ _id: 1 })
+          .limit(50)
+          .lean()
+      : [],
+    outboxRepo.listForAggregate(merchantId, paymentId),
+    ReconException.find({
+      merchantId,
+      reference: { $in: [paymentId, payment.gatewayPaymentId ?? ''] },
+    })
+      .limit(50)
+      .lean(),
+    GatewayCommand.find({
+      merchantId,
+      aggregateId: { $in: [payment._id, ...refunds.map((r) => r._id)] },
+    }).lean(),
+  ]);
+  return {
+    subject: { type: subjectType, id: subjectId },
+    payment: {
+      id: paymentId,
+      status: payment.status,
+      amount: payment.amount,
+      refundedAmount: payment.refundedAmount,
+      refundPending: payment.refundPending,
+      gateway: payment.gateway,
+      gatewayPaymentId: payment.gatewayPaymentId ?? null,
+      ageSeconds: age(/** @type {any} */ (payment).createdAt),
+      history: (payment.history ?? []).map((h) => ({ from: h.from, to: h.to, reason: h.reason })),
+    },
+    refunds: refunds.map((r) => ({
+      id: String(r._id),
+      status: r.status,
+      amount: r.amount,
+      ageSeconds: age(/** @type {any} */ (r).createdAt),
+    })),
+    ledgerEntries: entries.map((e) => ({ id: String(e._id), key: e.idempotencyKey })),
+    webhookEvents: hooks.map((h) => ({
+      id: String(h._id),
+      type: h.type,
+      status: h.status,
+      note: h.note ?? null,
+      attempts: h.attempts,
+      ageSeconds: age(/** @type {any} */ (h).createdAt),
+    })),
+    deliveries: deliveries.map((d) => ({
+      id: String(d._id),
+      type: d.type,
+      status: d.status,
+      attempts: d.attempts,
+      lastError: d.lastError ?? null,
+      ageSeconds: age(/** @type {any} */ (d).createdAt),
+    })),
+    reconExceptions: recon.map((x) => ({
+      id: String(x._id),
+      reason: x.reason,
+      status: x.status,
+      expected: x.expected ?? null,
+      actual: x.actual ?? null,
+    })),
+    gatewayCommands: commands.map((c) => ({
+      id: String(c._id),
+      type: c.type,
+      status: c.status,
+      ageSeconds: age(/** @type {any} */ (c).updatedAt),
+    })),
+  };
+}
+
+/** Every id the agent could legitimately cite or target for this bundle. @param {Awaited<ReturnType<typeof buildBundle>>} b */
+export function bundleIds(b) {
+  const ids = new Set([b.payment.id]);
+  for (const list of [
+    b.refunds,
+    b.ledgerEntries,
+    b.webhookEvents,
+    b.deliveries,
+    b.reconExceptions,
+    b.gatewayCommands,
+  ])
+    for (const x of list) ids.add(x.id);
+  return ids;
+}
+
+/** @param {import('../lib/aiClient.js').AiClient} aiClient @param {string} merchantId @param {'payment'|'refund'} subjectType @param {string} subjectId */
+export async function investigate(aiClient, merchantId, subjectType, subjectId) {
+  const bundle = await buildBundle(merchantId, subjectType, subjectId);
+  const out = await aiClient.investigate?.(bundle, bundleIds(bundle));
+  if (!out)
+    throw new AppError(
+      503,
+      'INVESTIGATOR_UNAVAILABLE',
+      'The investigator is unavailable right now',
+    );
+  const doc = await Investigation.create({
+    merchantId,
+    subjectType,
+    subjectId,
+    paymentId: bundle.payment.id,
+    rootCause: out.report.rootCause,
+    summary: out.report.summary,
+    evidence: out.report.evidence,
+    proposal: out.report.proposal,
+    steps: out.steps,
+    trace: out.trace,
+    status: out.report.proposal.action === 'none' ? 'none' : 'proposed',
+  });
+  return doc;
+}
+
+/** @param {string} merchantId */
+export const list = (merchantId) =>
+  Investigation.find({ merchantId }).sort({ _id: -1 }).limit(50).lean();
+
+/** Records a human's decision on a proposal. It never executes anything. @param {string} merchantId @param {string} id @param {'approved'|'rejected'} decision @param {string} userId @param {string} [note] */
+export async function decide(merchantId, id, decision, userId, note) {
+  if (!mongoose.isValidObjectId(id)) return null;
+  return Investigation.findOneAndUpdate(
+    { _id: id, merchantId, status: 'proposed' },
+    { $set: { status: decision, decidedBy: userId, decidedAt: new Date(), note } },
+    { returnDocument: 'after' },
+  );
+}

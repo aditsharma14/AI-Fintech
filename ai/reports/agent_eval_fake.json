@@ -1,0 +1,170 @@
+{
+  "scenarios": 20,
+  "root_cause_accuracy": 1.0,
+  "tool_call_validity": 1.0,
+  "avg_steps": 4.55,
+  "rows": [
+    {
+      "scenario": "created-intent",
+      "expected": "gateway_create_unresolved",
+      "got": "gateway_create_unresolved",
+      "ok": true,
+      "steps": 3,
+      "proposal": "wait_and_recheck"
+    },
+    {
+      "scenario": "created-unknown",
+      "expected": "gateway_create_unresolved",
+      "got": "gateway_create_unresolved",
+      "ok": true,
+      "steps": 3,
+      "proposal": "wait_and_recheck"
+    },
+    {
+      "scenario": "created-fresh-sent",
+      "expected": "no_fault_found",
+      "got": "no_fault_found",
+      "ok": true,
+      "steps": 6,
+      "proposal": "none"
+    },
+    {
+      "scenario": "pending-silent",
+      "expected": "awaiting_gateway_confirmation",
+      "got": "awaiting_gateway_confirmation",
+      "ok": true,
+      "steps": 4,
+      "proposal": "escalate_to_gateway"
+    },
+    {
+      "scenario": "pending-fresh",
+      "expected": "no_fault_found",
+      "got": "no_fault_found",
+      "ok": true,
+      "steps": 6,
+      "proposal": "none"
+    },
+    {
+      "scenario": "pending-deferred-hook",
+      "expected": "webhook_deferred",
+      "got": "webhook_deferred",
+      "ok": true,
+      "steps": 4,
+      "proposal": "wait_and_recheck"
+    },
+    {
+      "scenario": "captured-deferred-refund-hook",
+      "expected": "webhook_deferred",
+      "got": "webhook_deferred",
+      "ok": true,
+      "steps": 4,
+      "proposal": "wait_and_recheck"
+    },
+    {
+      "scenario": "failed-rejected",
+      "expected": "gateway_rejected",
+      "got": "gateway_rejected",
+      "ok": true,
+      "steps": 3,
+      "proposal": "none"
+    },
+    {
+      "scenario": "refund-unknown",
+      "expected": "refund_outcome_unknown",
+      "got": "refund_outcome_unknown",
+      "ok": true,
+      "steps": 3,
+      "proposal": "escalate_to_gateway"
+    },
+    {
+      "scenario": "refund-pending-old",
+      "expected": "refund_call_incomplete",
+      "got": "refund_call_incomplete",
+      "ok": true,
+      "steps": 3,
+      "proposal": "wait_and_recheck"
+    },
+    {
+      "scenario": "refund-pending-fresh",
+      "expected": "no_fault_found",
+      "got": "no_fault_found",
+      "ok": true,
+      "steps": 5,
+      "proposal": "none"
+    },
+    {
+      "scenario": "refund-processed-ok",
+      "expected": "no_fault_found",
+      "got": "no_fault_found",
+      "ok": true,
+      "steps": 5,
+      "proposal": "none"
+    },
+    {
+      "scenario": "outbox-dead",
+      "expected": "merchant_endpoint_failing",
+      "got": "merchant_endpoint_failing",
+      "ok": true,
+      "steps": 5,
+      "proposal": "retry_outbox_delivery"
+    },
+    {
+      "scenario": "outbox-delivered",
+      "expected": "no_fault_found",
+      "got": "no_fault_found",
+      "ok": true,
+      "steps": 6,
+      "proposal": "none"
+    },
+    {
+      "scenario": "recon-amount",
+      "expected": "settlement_mismatch",
+      "got": "settlement_mismatch",
+      "ok": true,
+      "steps": 6,
+      "proposal": "review_recon_exception"
+    },
+    {
+      "scenario": "recon-resolved",
+      "expected": "no_fault_found",
+      "got": "no_fault_found",
+      "ok": true,
+      "steps": 6,
+      "proposal": "none"
+    },
+    {
+      "scenario": "recon-missing-ledger",
+      "expected": "settlement_mismatch",
+      "got": "settlement_mismatch",
+      "ok": true,
+      "steps": 6,
+      "proposal": "review_recon_exception"
+    },
+    {
+      "scenario": "deferred-and-dead",
+      "expected": "webhook_deferred",
+      "got": "webhook_deferred",
+      "ok": true,
+      "steps": 4,
+      "proposal": "wait_and_recheck"
+    },
+    {
+      "scenario": "refund-unknown-and-recon",
+      "expected": "refund_outcome_unknown",
+      "got": "refund_outcome_unknown",
+      "ok": true,
+      "steps": 3,
+      "proposal": "escalate_to_gateway"
+    },
+    {
+      "scenario": "healthy-captured",
+      "expected": "no_fault_found",
+      "got": "no_fault_found",
+      "ok": true,
+      "steps": 6,
+      "proposal": "none"
+    }
+  ],
+  "provider": "fake",
+  "model": "fake-1"
+}

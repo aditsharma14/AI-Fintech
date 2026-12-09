@@ -81,3 +81,19 @@ dense 0.976 / 0.949, hybrid 0.952 / 0.908. With real embeddings dense beats BM25
 the two (one question behind dense); it is more robust than BM25 but did not beat dense on this set. Generation was not run
 locally: the configured `qwen2.5:7b-instruct` is not installed here and a CPU pass over 50 questions with another model was
 too slow, so answer-quality metrics (groundedness, "I don't know" accuracy) exist for the fake provider only.
+
+## Investigation agent (A5)
+
+`POST /investigate` (internal token) takes an incident bundle that Express built for one merchant and runs a bounded loop
+(`agent/loop.py`): the model plans, calls allow-listed read-only tools over the bundle (`agent/tools.py`: payment, refunds,
+ledger entries, webhook events, outbox deliveries, recon exceptions, gateway commands, runbook search), then writes a report
+with a root cause from a fixed list, the ids it relied on, and at most one proposed action. Unknown tools, extra or
+out-of-scope arguments are refused and fed back as errors; evidence the agent never observed is dropped; a diagnosis with no
+valid evidence becomes `inconclusive`; the step budget is 8. There is no write tool. Express repeats the evidence and target
+checks against the bundle it sent, stores the result as a proposal, and a human approves or rejects it on the Investigations
+page (the decision is recorded, nothing is executed). See D48.
+
+Scenario eval: 20 seeded incidents (`agent/scenarios.py`), `python scripts/eval_agent.py` or `pytest -m eval`. **Fake provider (CI)**,
+from `reports/agent_eval_fake.json`: root-cause accuracy 1.0, tool-call validity 1.0, 4.55 steps on average. The fake is a
+rule-based planner written from the runbook, so these numbers prove the harness (validation, budget, grounding), not that a
+language model can diagnose; they would not catch a wrong runbook. Local Ollama accuracy is reported separately when run.

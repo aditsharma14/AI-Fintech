@@ -16,6 +16,7 @@ import './reconException.js';
 import './balanceSnapshot.js';
 import './balanceDelta.js';
 import './gatewayCommand.js';
+import './investigation.js';
 import './webhookEvent.js';
 import './webhookEndpoint.js';
 import './webhookDelivery.js';

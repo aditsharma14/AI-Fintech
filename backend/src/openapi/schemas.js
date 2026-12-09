@@ -142,5 +142,20 @@ export const copilotAnswer = z.object({
   retrieved: z.array(z.string()),
   dropped: z.number().int(),
 });
+export const investigation = z.object({
+  id,
+  subjectType: z.enum(['payment', 'refund']),
+  subjectId: z.string(),
+  paymentId: z.string(),
+  rootCause: z.string(),
+  summary: z.string(),
+  evidence: z.array(z.string()),
+  proposal: z.object({ action: z.string(), targetId: z.string().nullable(), reason: z.string() }),
+  steps: z.number().int(),
+  status: z.enum(['proposed', 'none', 'approved', 'rejected']),
+  decidedAt: date.nullable(),
+  note: z.string().nullable(),
+  createdAt: date,
+});
 export const health = z.object({ status: z.string() });
 export const webhookReceipt = z.object({ duplicate: z.boolean(), status: z.string() });

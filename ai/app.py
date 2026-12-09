@@ -43,7 +43,7 @@ def _run(scorer, req):
     )
 
 
-def create_app(token=None, model_path=None, shadow_model_path=None, metrics_token=None, copilot=None):
+def create_app(token=None, model_path=None, shadow_model_path=None, metrics_token=None, copilot=None, investigator=None):
     app = Flask(__name__)
     token = token if token is not None else os.environ.get("AI_INTERNAL_TOKEN")
     if not token:
@@ -70,6 +70,10 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
         copilot = make_copilot(docs_dir)
 
     log = logging.getLogger("aegis.ai")
+    if investigator is None and copilot is not None:
+        from agent.service import make_investigator
+
+        investigator = make_investigator(copilot)
     traceparent = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
 
     @app.before_request
@@ -103,6 +107,22 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
         except Exception as e:  # LLM timeout or invalid output: the copilot is advisory, so say so rather than guess
             log.warning("copilot failed: %s", e)
             return jsonify({"error": {"code": "COPILOT_FAILED", "message": "the assistant could not answer"}}), 502
+
+    @app.post("/investigate")
+    def investigate_route():
+        if not hmac.compare_digest(request.headers.get("X-Internal-Token", "").encode(), token.encode()):
+            return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid token"}}), 401
+        body = request.get_json(silent=True) or {}
+        bundle = body.get("bundle")
+        if not isinstance(bundle, dict) or not isinstance(bundle.get("payment"), dict) or not isinstance(bundle.get("subject"), dict):
+            return jsonify({"error": {"code": "VALIDATION_ERROR", "message": "bundle.subject and bundle.payment are required"}}), 400
+        if investigator is None:
+            return jsonify({"error": {"code": "INVESTIGATOR_UNAVAILABLE", "message": "no investigator configured"}}), 503
+        try:
+            return jsonify(investigator(bundle))
+        except Exception as e:  # advisory: a failed investigation is reported, never guessed
+            log.warning("investigation failed: %s", e)
+            return jsonify({"error": {"code": "INVESTIGATION_FAILED", "message": "the investigation could not complete"}}), 502
 
     @app.post("/score")
     def score():

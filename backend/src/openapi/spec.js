@@ -7,6 +7,7 @@ import * as ledger from '../routes/ledger.js';
 import * as hooks from '../routes/merchantWebhooks.js';
 import * as orders from '../routes/orders.js';
 import * as payments from '../routes/payments.js';
+import * as inv from '../routes/investigations.js';
 import * as copilot from '../routes/copilot.js';
 import * as recon from '../routes/reconciliation.js';
 import * as refunds from '../routes/refunds.js';
@@ -308,6 +309,37 @@ export const OPERATIONS = [
     pathParams: ['id'],
     body: recon.resolveSchema,
     data: s.reconException,
+  },
+  {
+    method: 'get',
+    path: '/investigations',
+    id: 'listInvestigations',
+    tag: 'Investigations',
+    summary: 'List agent investigations and their proposed actions',
+    permission: 'ledger:read',
+    data: z.array(s.investigation),
+  },
+  {
+    method: 'post',
+    path: '/investigations',
+    id: 'createInvestigation',
+    tag: 'Investigations',
+    summary: 'Investigate a stuck payment or refund (read-only; the result is a proposal)',
+    permission: 'ledger:read',
+    body: inv.createSchema,
+    status: 201,
+    data: s.investigation,
+  },
+  {
+    method: 'post',
+    path: '/investigations/{id}/decision',
+    id: 'decideInvestigation',
+    tag: 'Investigations',
+    summary: 'Approve or reject the proposed action (records the decision; executes nothing)',
+    permission: 'refunds:create',
+    pathParams: ['id'],
+    body: inv.decisionSchema,
+    data: s.investigation,
   },
   {
     method: 'post',

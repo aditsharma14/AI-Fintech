@@ -1,0 +1,83 @@
+// Agent investigations: run one on a stuck payment or refund, list them, and record a human's decision on the proposed action (A5).
+import { Router } from 'express';
+import { z } from 'zod';
+import { ok } from '../lib/envelope.js';
+import { notFound } from '../lib/errors.js';
+import { getPrincipal, getValidated } from '../lib/requestContext.js';
+import { authenticate, requirePermission } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import * as service from '../services/investigationService.js';
+
+export const createSchema = z
+  .object({ subjectType: z.enum(['payment', 'refund']), subjectId: z.string().min(1).max(64) })
+  .strict();
+export const decisionSchema = z
+  .object({ decision: z.enum(['approved', 'rejected']), note: z.string().max(500).optional() })
+  .strict();
+
+/** @param {any} d */
+export const view = (d) => ({
+  id: String(d._id),
+  subjectType: d.subjectType,
+  subjectId: d.subjectId,
+  paymentId: d.paymentId,
+  rootCause: d.rootCause,
+  summary: d.summary,
+  evidence: d.evidence ?? [],
+  proposal: {
+    action: d.proposal.action,
+    targetId: d.proposal.targetId ?? null,
+    reason: d.proposal.reason ?? '',
+  },
+  steps: d.steps,
+  status: d.status,
+  decidedAt: d.decidedAt ?? null,
+  note: d.note ?? null,
+  createdAt: d.createdAt,
+});
+
+/** @param {import('../config.js').Config} config @param {import('../lib/aiClient.js').AiClient} aiClient */
+export function createInvestigationsRouter(config, aiClient) {
+  const router = Router();
+  router.use(authenticate(config));
+
+  router.get('/', requirePermission('ledger:read'), async (req, res) => {
+    res.json(ok((await service.list(getPrincipal(req).merchantId)).map(view)));
+  });
+
+  router.post(
+    '/',
+    requirePermission('ledger:read'),
+    validate('body', createSchema),
+    async (req, res) => {
+      const b = /** @type {z.infer<typeof createSchema>} */ (getValidated(req, 'body'));
+      const doc = await service.investigate(
+        aiClient,
+        getPrincipal(req).merchantId,
+        b.subjectType,
+        b.subjectId,
+      );
+      res.status(201).json(ok(view(doc)));
+    },
+  );
+
+  router.post(
+    '/:id/decision',
+    requirePermission('refunds:create'),
+    validate('body', decisionSchema),
+    async (req, res) => {
+      const b = /** @type {z.infer<typeof decisionSchema>} */ (getValidated(req, 'body'));
+      const p = getPrincipal(req);
+      const doc = await service.decide(
+        p.merchantId,
+        String(req.params.id),
+        b.decision,
+        String(p.userId ?? ''),
+        b.note,
+      );
+      if (!doc) throw notFound('No open proposal with that id');
+      res.json(ok(view(doc)));
+    },
+  );
+  return router;
+}

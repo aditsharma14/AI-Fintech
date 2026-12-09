@@ -4,10 +4,45 @@
  * @typedef {{ riskScore: number | null, decision: 'allow' | 'review' | 'block', topReasons: string[], modelVersion?: string }} RiskResult
  * @typedef {{ amount: number, currency: string, gateway: string, hourOfDay: number, attemptsLastHour: number, merchantVelocity1h?: number, tokenVelocity1h?: number, ipVelocity1h?: number, amountToMedianRatio?: number, newDevice?: boolean }} ScoreInput
  * @typedef {{ answerable: boolean, answer: string, sentences: { text: string, cites: string[] }[], retrieved: string[], dropped: number }} CopilotAnswer
- * @typedef {{ score(input: ScoreInput): Promise<RiskResult>, copilotAsk?(question: string): Promise<CopilotAnswer | null> }} AiClient
+ * @typedef {{ report: { rootCause: string, summary: string, evidence: string[], proposal: { action: string, targetId?: string | null, reason?: string } }, trace: Record<string, unknown>[], steps: number }} InvestigationResult
+ * @typedef {{ score(input: ScoreInput): Promise<RiskResult>, copilotAsk?(question: string): Promise<CopilotAnswer | null>, investigate?(bundle: unknown, knownIds: Set<string>): Promise<InvestigationResult | null> }} AiClient
  */
 
 import { z } from 'zod';
+
+const ROOT_CAUSES = [
+  'gateway_create_unresolved',
+  'awaiting_gateway_confirmation',
+  'webhook_deferred',
+  'refund_outcome_unknown',
+  'refund_call_incomplete',
+  'merchant_endpoint_failing',
+  'settlement_mismatch',
+  'gateway_rejected',
+  'no_fault_found',
+  'inconclusive',
+];
+const PROPOSALS = [
+  'none',
+  'wait_and_recheck',
+  'escalate_to_gateway',
+  'retry_outbox_delivery',
+  'review_recon_exception',
+];
+const investigationBody = z.object({
+  report: z.object({
+    rootCause: z.enum(ROOT_CAUSES),
+    summary: z.string().max(800),
+    evidence: z.array(z.string()),
+    proposal: z.object({
+      action: z.enum(PROPOSALS),
+      targetId: z.string().nullable().optional(),
+      reason: z.string().max(400).optional(),
+    }),
+  }),
+  trace: z.array(z.record(z.string(), z.unknown())).max(20),
+  steps: z.number().int().min(0).max(20),
+});
 import { traceHeaders } from './trace.js';
 
 const copilotBody = z.object({
@@ -29,6 +64,64 @@ export const FALLBACK = /** @type {RiskResult} */ ({
 /** @param {{ AI_URL?: string, AI_INTERNAL_TOKEN: string, AI_TIMEOUT_MS: number, COPILOT_TIMEOUT_MS?: number }} config @param {typeof fetch} [fetchImpl] @returns {AiClient} */
 export function createAiClient(config, fetchImpl = fetch) {
   return {
+    async investigate(bundle, knownIds) {
+      if (!config.AI_URL) return null;
+      try {
+        const res = await fetchImpl(`${config.AI_URL}/investigate`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-internal-token': config.AI_INTERNAL_TOKEN,
+            ...traceHeaders(),
+          },
+          body: JSON.stringify({ bundle }),
+          signal: AbortSignal.timeout(
+            Math.max(config.AI_TIMEOUT_MS, config.COPILOT_TIMEOUT_MS ?? 0),
+          ),
+        });
+        if (!res.ok) return null;
+        const body = investigationBody.parse(await res.json());
+        // The agent may only cite and target things that were in the bundle we sent. Anything else is stripped here, whatever the AI said.
+        const evidence = body.report.evidence.filter((e) => knownIds.has(e));
+        let proposal = {
+          action: body.report.proposal.action,
+          targetId: body.report.proposal.targetId ?? null,
+          reason: body.report.proposal.reason ?? '',
+        };
+        const needsTarget =
+          proposal.action === 'retry_outbox_delivery' ||
+          proposal.action === 'review_recon_exception';
+        if (
+          (proposal.targetId !== null && !knownIds.has(proposal.targetId)) ||
+          (needsTarget && proposal.targetId === null)
+        )
+          proposal = {
+            action: 'none',
+            targetId: null,
+            reason: 'proposal dropped: it did not target something in the investigated bundle',
+          };
+        let rootCause = body.report.rootCause;
+        if (
+          rootCause !== 'no_fault_found' &&
+          rootCause !== 'inconclusive' &&
+          evidence.length === 0
+        ) {
+          rootCause = 'inconclusive';
+          proposal = {
+            action: 'none',
+            targetId: null,
+            reason: 'no valid evidence supports the diagnosis',
+          };
+        }
+        return {
+          report: { ...body.report, rootCause, evidence, proposal },
+          trace: body.trace,
+          steps: body.steps,
+        };
+      } catch {
+        return null;
+      }
+    },
     async copilotAsk(question) {
       if (!config.AI_URL) return null;
       try {
