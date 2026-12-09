@@ -14,6 +14,11 @@ export async function connectDb(url, dbName, opts = {}) {
     ...(dbName ? { dbName } : {}),
     autoIndex: false,
     autoCreate: false,
+    // Explicit retry/durability policy (D36): do not depend on driver defaults for money.
+    retryWrites: true,
+    retryReads: true,
+    serverSelectionTimeoutMS: 30000,
+    writeConcern: { w: 'majority' },
   });
   if (opts.applyValidator) {
     await applyJournalValidator(

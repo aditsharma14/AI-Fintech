@@ -4,6 +4,18 @@ import { incCounter } from '../lib/metrics.js';
 import { logger } from '../lib/logger.js';
 
 /**
+ * Retry and durability policy for every transaction (D36). Majority write concern means an acknowledged commit survives
+ * a primary step-down (an election cannot roll it back); snapshot reads give each attempt a consistent view.
+ * The driver retries a callback that fails with TransientTransactionError (write conflict, "not primary" during an
+ * election) and a commit with UnknownTransactionCommitResult, together for at most 120 s; after that the error reaches
+ * the caller, and idempotency keys plus the workers' re-drives make a client retry safe.
+ */
+export const TRANSACTION_OPTIONS = /** @type {const} */ ({
+  readConcern: { level: 'snapshot' },
+  writeConcern: { w: 'majority' },
+});
+
+/**
  * Runs `fn` inside withTransaction on an existing session. The driver retries the callback on TransientTransactionError
  * (write conflicts, failover step-down) and the commit on UnknownTransactionCommitResult, for up to 120 s (fixed by the
  * driver); every callback invocation after the first is counted as a retry. `fn` must be safe to run more than once:
@@ -15,12 +27,15 @@ import { logger } from '../lib/logger.js';
  */
 export async function withCountedTransaction(session, name, fn, options) {
   let attempts = 0;
-  await session.withTransaction(async () => {
-    attempts += 1;
-    incCounter('aegis_txn_attempts_total', { name });
-    if (attempts > 1) incCounter('aegis_txn_retries_total', { name });
-    await fn();
-  }, options);
+  await session.withTransaction(
+    async () => {
+      attempts += 1;
+      incCounter('aegis_txn_attempts_total', { name });
+      if (attempts > 1) incCounter('aegis_txn_retries_total', { name });
+      await fn();
+    },
+    { ...TRANSACTION_OPTIONS, ...options },
+  );
   if (attempts > 1) logger.warn({ txn: name, txnAttempts: attempts }, 'transaction retried');
 }
 
