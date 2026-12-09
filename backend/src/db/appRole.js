@@ -2,6 +2,7 @@
 import mongoose from 'mongoose';
 import '../models/index.js';
 import { JournalEntry } from '../models/journalEntry.js';
+import { Payment } from '../models/payment.js';
 
 export const APP_ROLE = 'aegisApp';
 
@@ -9,6 +10,8 @@ export const APP_ROLE = 'aegisApp';
 export function appPrivileges(dbName) {
   const journal = JournalEntry.collection.name;
   // Derived from the registered models, so a new collection is covered automatically.
+  // The live payment stream (F3) opens a change stream on payments, so that one collection also gets `changeStream`.
+  const watched = Payment.collection.name;
   const others = Object.values(mongoose.models)
     .map((m) => m.collection.name)
     .filter((name) => name !== journal);
@@ -29,6 +32,7 @@ export function appPrivileges(dbName) {
         'createIndex',
         'createCollection',
         'listIndexes',
+        ...(collection === watched ? ['changeStream'] : []),
       ],
     })),
   ];

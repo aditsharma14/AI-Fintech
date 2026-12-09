@@ -5,6 +5,7 @@ import { MongoClient } from 'mongodb';
 import { applyJournalValidator } from '../src/db/journalValidator.js';
 import { setupAppUser } from '../src/db/appRole.js';
 import { JournalEntry } from '../src/models/journalEntry.js';
+import { Payment } from '../src/models/payment.js';
 
 const DB = 'aegis_immutability';
 /** @type {MongoMemoryReplSet} */
@@ -70,5 +71,23 @@ describe('journal immutability via Mongo role', () => {
     await expect(
       app.db(DB).collection(JournalEntry.collection.name).insertOne(bad),
     ).rejects.toMatchObject({ code: 121 });
+  });
+});
+
+describe('change streams via Mongo role (F3)', () => {
+  it('lets the app user watch payments, which the live stream needs', async () => {
+    const stream = app.db(DB).collection(Payment.collection.name).watch([]);
+    const first = stream.tryNext(); // opening the cursor is what the privilege check guards
+    await expect(first).resolves.toBeNull();
+    await stream.close();
+  });
+
+  it('does not let it watch the journal or the whole database', async () => {
+    const journal = app.db(DB).collection(JournalEntry.collection.name).watch([]);
+    await expect(journal.tryNext()).rejects.toMatchObject({ code: 13 });
+    await journal.close().catch(() => {});
+    const everything = app.db(DB).watch([]);
+    await expect(everything.tryNext()).rejects.toMatchObject({ code: 13 });
+    await everything.close().catch(() => {});
   });
 });
