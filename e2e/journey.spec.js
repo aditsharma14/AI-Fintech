@@ -42,7 +42,12 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
   await expect(row).toBeVisible();
   await expect(async () => {
     await page.reload();
-    await expect(page.getByText('captured', { exact: true }).first()).toBeVisible({
+    await expect(
+      page
+        .locator('span')
+        .filter({ hasText: /^captured$/ })
+        .first(),
+    ).toBeVisible({
       timeout: 2000,
     });
   }).toPass({ timeout: 60000 });
@@ -61,7 +66,12 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
   await expect(async () => {
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Refunds' })).toBeVisible({ timeout: 2000 });
-    await expect(page.getByText('refunded', { exact: true }).first()).toBeVisible({
+    await expect(
+      page
+        .locator('span')
+        .filter({ hasText: /^refunded$/ })
+        .first(),
+    ).toBeVisible({
       timeout: 2000,
     });
   }).toPass({ timeout: 120000 });
