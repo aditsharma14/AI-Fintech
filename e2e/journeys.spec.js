@@ -50,8 +50,7 @@ test('onboarding: sign up, create an API key, call the API with it, revoke it', 
   await page.getByRole('button', { name: 'I have copied it' }).click();
   await expect(page.getByText('e2e server')).toBeVisible();
 
-  const asKey = () =>
-    request.get('/api/v1/payments', { headers: { Authorization: `Bearer ${secret}` } });
+  const asKey = () => request.get('/api/v1/payments', { headers: { 'x-api-key': secret } });
   expect((await asKey()).status()).toBe(200);
 
   await page.getByRole('button', { name: 'Revoke key e2e server' }).click();
@@ -79,7 +78,7 @@ test('webhooks: configure the endpoint, then redeliver a dead-lettered event unt
   const email = emailFor(info, 'hook');
   await register(page, email, 'Hook Stores');
   seedDeadDelivery(email);
-  await page.getByRole('link', { name: 'Deliveries', exact: true }).click();
+  await page.getByRole('link', { name: 'Webhooks', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Webhook deliveries' })).toBeVisible();
   await expect(page.getByText('not configured')).toBeVisible();
 
@@ -124,7 +123,7 @@ test('roles: a viewer can read but cannot create keys, payments, refunds or endp
   await expect(page.getByRole('button', { name: 'Refund', exact: true })).toBeVisible();
 
   // ...the viewer sees the same payment, with no way to refund it.
-  const v = await browser.newPage();
+  const v = await (await browser.newContext({ baseURL: new URL(page.url()).origin })).newPage();
   await login(v, viewerEmail);
   await expect(v.getByText(/\(viewer\)/)).toBeVisible();
   await v.goto(`/payments/${paymentId}`);
@@ -170,7 +169,7 @@ test('every page is free of serious axe violations', async ({ page }, info) => {
   ]) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await page.waitForLoadState('networkidle');
+    await expect(page.getByText(/^Loading/)).toHaveCount(0); // the live stream never idles the network
     await expectAccessible(page, path);
   }
 });

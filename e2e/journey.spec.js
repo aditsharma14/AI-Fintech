@@ -28,7 +28,11 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
   const checkout = await popupPromise;
   await checkout.waitForLoadState();
   await checkout.getByRole('button', { name: 'Pay', exact: true }).click();
-  await expect(checkout.getByText('captured', { exact: true })).toBeVisible();
+  // The gateway captures asynchronously after the redirect, so reload the hosted page until it says so.
+  await expect(async () => {
+    await checkout.reload();
+    await expect(checkout.getByText('captured', { exact: true })).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 30000 });
   await checkout.close();
 
   // The webhook captures the payment: the watching tab shows it without a reload, then the list shows it with the amount in en-IN format.
