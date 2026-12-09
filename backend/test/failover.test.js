@@ -64,19 +64,32 @@ async function untilAnswered(send) {
 
 const primary = async () => String((await adminCmd({ hello: 1 })).primary);
 
+/** A promise plus the function that opens it. */
+function deferred() {
+  /** @type {() => void} */
+  let open = () => {};
+  const promise = new Promise((resolve) => {
+    open = () => resolve(undefined);
+  });
+  return { promise, open };
+}
+
 /**
  * Triggers the step-down once enough of the load has completed, so it lands in the middle of it.
  * Returns the primary before and the progress at the moment of the step-down.
  * @param {() => number} progress
  * @param {number} threshold
+ * @param {() => void} [onIssued] called as soon as the step-down command is sent
  */
-async function stepDownWhen(progress, threshold) {
+async function stepDownWhen(progress, threshold, onIssued = () => {}) {
   while (progress() < threshold) await sleep(5);
   const before = await primary();
   const at = progress();
-  await adminCmd({ replSetStepDown: 8, secondaryCatchUpPeriodSecs: 5, force: true }).catch(
+  const issued = adminCmd({ replSetStepDown: 8, secondaryCatchUpPeriodSecs: 5, force: true }).catch(
     () => {},
   );
+  onIssued(); // requests held back behind the gate start now, while the election is under way
+  await issued;
   return { before, at };
 }
 
@@ -96,7 +109,7 @@ async function waitForNewPrimary(old) {
  * @param {() => number} progress completed captures so far
  * @param {number} threshold start the step-down once this many have completed
  */
-async function inFlightTransactionAcrossStepDown(progress, threshold) {
+async function inFlightTransactionAcrossStepDown(progress, threshold, onIssued = () => {}) {
   const probe = mongoose.connection.collection('failover_probe');
   const key = `probe-${Date.now()}`;
   const session = await mongoose.startSession();
@@ -113,9 +126,13 @@ async function inFlightTransactionAcrossStepDown(progress, threshold) {
       while (progress() < threshold) await sleep(5);
       before = await primary();
       at = progress();
-      await adminCmd({ replSetStepDown: 8, secondaryCatchUpPeriodSecs: 5, force: true }).catch(
-        () => {},
-      );
+      const issued = adminCmd({
+        replSetStepDown: 8,
+        secondaryCatchUpPeriodSecs: 5,
+        force: true,
+      }).catch(() => {});
+      onIssued();
+      await issued;
       await waitForNewPrimary(before);
       try {
         await probe.insertOne({ key, attempt: 'after-election' }, { session });
@@ -143,10 +160,14 @@ describe('primary step-down during load', () => {
 
     let done = 0;
     const allFailures = /** @type {number[]} */ ([]);
-    const probeRun = inFlightTransactionAcrossStepDown(() => done, 6);
+    // Deterministic: only the first 6 captures may finish before the step-down is issued; the rest wait behind a gate
+    // that opens when it is, so the election always lands while captures are still outstanding (no timing race).
+    const gate1 = deferred();
+    const probeRun = inFlightTransactionAcrossStepDown(() => done, 6, gate1.open);
     // Phase 1: all captures at once; the step-down lands while most are in flight.
     await Promise.all(
-      payments.map(async (p) => {
+      payments.map(async (p, i) => {
+        if (i >= 6) await gate1.promise;
         const r = await untilAnswered(() => postWebhook(app, 'swiftpay', capturedEvent(p)));
         allFailures.push(...r.failures);
         expect(r.status).toBe(200);
@@ -170,9 +191,11 @@ describe('primary step-down during load', () => {
 
     // Phase 2: a second election while refunds are in flight.
     let refunded = 0;
-    const stepdown2 = stepDownWhen(() => refunded, 4);
+    const gate2 = deferred();
+    const stepdown2 = stepDownWhen(() => refunded, 4, gate2.open);
     await Promise.all(
       payments.map(async (p, i) => {
+        if (i >= 4) await gate2.promise;
         const r = await untilAnswered(() =>
           request(app)
             .post(`/api/v1/payments/${p.id}/refunds`)
