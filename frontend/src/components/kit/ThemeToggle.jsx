@@ -20,7 +20,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="rounded border border-line px-2 py-1 text-xs"
+      className="min-h-6 rounded border border-line px-2 py-1 text-xs"
       onClick={() => setMode(next)}
       aria-label={`Theme: ${mode}. Switch to ${next}`}
     >

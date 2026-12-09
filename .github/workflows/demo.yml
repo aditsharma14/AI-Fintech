@@ -26,6 +26,12 @@ jobs:
       - run: npx --prefix e2e playwright install --with-deps chromium
       # The smoke test serves the build under /AI-Fintech/, the same base path Pages uses for this repository.
       - run: npm --prefix e2e run test:demo
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-screenshots
+          path: e2e/screenshots
+          if-no-files-found: ignore
       # Enabling Pages is a repository setting (Settings > Pages > Source: GitHub Actions). Until then the build and smoke test still run, and the deploy is skipped with a notice.
       - id: probe
         env:

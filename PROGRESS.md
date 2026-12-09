@@ -51,7 +51,7 @@
 
 ## Quality round (B1-B5, F1-F6, A1-A8)
 
-Next step: F2 (responsive + screenshots), F3, F4, F5, A4, A6-A8, B5, B4.
+Next step: F3 (SSE), F4, F5, A4, A6-A8, B5, B4.
 
 - [x] B1 flake not reproduced (20-run proofs, D42); root cause NOT found, left open
 - [x] B2 durable gateway-command log, crash injection at each step (D43)
@@ -59,7 +59,7 @@ Next step: F2 (responsive + screenshots), F3, F4, F5, A4, A6-A8, B5, B4.
 - [ ] B4 DEFERRED (Stryker deps installed): slow against the in-memory Mongo suite, so run last, scoped to ledgerService, paymentStateMachine, refundService and the idempotency middleware, incremental, in the background
 - [ ] B5 API key scopes and rotation, webhook secret rotation, audit log, CSP, services coverage >= 95%
 - [x] F1 design system tokens, light/dark, component kit with tests
-- [ ] F2 responsive at 360/768/1280 with Playwright screenshots
+- [x] F2 responsive at 360/768/1280 with Playwright screenshots
 - [ ] F3 SSE real-time payment status
 - [ ] F4 code splitting, bundle budget, Lighthouse CI >= 95
 - [ ] F5 cross-browser e2e journeys, axe on every page

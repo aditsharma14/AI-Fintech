@@ -90,7 +90,7 @@ export function ApiKeysPage() {
               {k.revoked && <Badge value="dead" />}
               {isOwner && !k.revoked && (
                 <button
-                  className="underline"
+                  className="min-h-6 min-w-6 px-1 underline"
                   aria-label={`Revoke key ${k.name}`}
                   onClick={() => revoke.mutate(k.id)}
                 >

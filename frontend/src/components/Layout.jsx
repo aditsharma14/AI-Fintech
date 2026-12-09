@@ -59,13 +59,15 @@ export function Layout() {
               </NavLink>
             ))}
           </div>
-          <span className="w-full break-all text-muted md:ml-auto md:w-auto">
-            {user?.email} ({user?.role})
-          </span>
-          <ThemeToggle />
-          <button className="underline" onClick={logout}>
-            Log out
-          </button>
+          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 md:ml-auto md:w-auto md:flex-nowrap">
+            <span className="break-all text-muted">
+              {user?.email} ({user?.role})
+            </span>
+            <ThemeToggle />
+            <button className="min-h-6 min-w-6 px-1 underline" onClick={logout}>
+              Log out
+            </button>
+          </div>
         </nav>
       </header>
       <main id="main" className="mx-auto max-w-5xl p-4">

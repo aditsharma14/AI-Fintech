@@ -140,14 +140,17 @@ export function DeliveriesPage() {
                 <Badge value={d.status} />
                 <span className="text-muted">attempts {d.attempts}</span>
                 <button
-                  className="underline"
+                  className="min-h-6 min-w-6 px-1 underline"
                   aria-expanded={open === d.id}
                   onClick={() => setOpen(open === d.id ? null : d.id)}
                 >
                   attempts
                 </button>
                 {canWrite && d.status === 'dead' && (
-                  <button className="underline" onClick={() => redeliver.mutate(d.id)}>
+                  <button
+                    className="min-h-6 min-w-6 px-1 underline"
+                    onClick={() => redeliver.mutate(d.id)}
+                  >
                     Redeliver
                   </button>
                 )}
