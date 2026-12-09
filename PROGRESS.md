@@ -48,3 +48,28 @@
 - [x] S7 OpenTelemetry decision (D40, not adopted), Prometheus alert rules checked by promtool and a sync test (D41)
 - [x] S8 docs/engineering-story.md
 - [x] S9 wrap up
+
+## Quality round (B1-B5, F1-F6, A1-A8)
+
+Next step: B1.
+
+- [ ] B1 root-cause the vitest "failed to find the current suite" flake; prove with 20 single-file runs
+- [ ] B2 durable gateway-command outbox, crash-injection tests
+- [ ] B3 OpenAPI 3.1 from Zod, contract test, /api/v1/docs
+- [ ] B4 Stryker on ledger, state machine, refund, idempotency; score >= 85%; CI gate
+- [ ] B5 API key scopes and rotation, webhook secret rotation, audit log, CSP, services coverage >= 95%
+- [ ] F1 design system tokens, light/dark, component kit with tests
+- [ ] F2 responsive at 360/768/1280 with Playwright screenshots
+- [ ] F3 SSE real-time payment status
+- [ ] F4 code splitting, bundle budget, Lighthouse CI >= 95
+- [ ] F5 cross-browser e2e journeys, axe on every page
+- [ ] F6 public demo (MSW, GitHub Pages), excluded from normal builds
+- [ ] A1 serving default per shifted eval, model registry, PSI drift metric and alert, shadow mode
+- [ ] A2 LLM layer (fake, ollama), pydantic outputs, retries, cache, accounting
+- [ ] A3 RAG Ops Copilot, hybrid retrieval, 40-question eval, notebook, endpoint, panel
+- [ ] A4 grounded chargeback evidence pack
+- [ ] A5 read-only investigation agent, proposals, 15-scenario eval
+- [ ] A6 red-team suite
+- [ ] A7 AI observability
+- [ ] A8 evals as gates, eval-ollama script, ai/README report
+- [ ] Wrap up (README, decisions, WORKLOG, final report)
