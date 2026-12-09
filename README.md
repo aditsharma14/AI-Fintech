@@ -23,6 +23,14 @@ Without Docker (what the unit tests use): `npm run install:all`, then `npm test`
 `npm --prefix backend run smoke` runs an in-process real-HTTP flow (API + mock gateway + signed webhook + refund + outbox).
 The `CHAOS=true` mode of the mock gateway is not exercised by CI.
 
+## Live demo
+
+A static build of the UI runs on GitHub Pages with an in-browser mock API (MSW) and seeded data: <https://aditsharma14.github.io/AI-Fintech/>.
+It is deployed by `.github/workflows/demo.yml` only after a Playwright smoke test of the same build passes; the link works once that workflow has run
+on `main` and Pages is set to "GitHub Actions" in the repository settings. Nothing leaves the browser. The Copilot answers there are canned from five
+real doc chunks (a browser cannot run the model); the live Copilot, investigator and everything else described below need the compose stack.
+Build it locally with `npm --prefix frontend run build:demo`. See D49.
+
 ## Architecture
 
 ```

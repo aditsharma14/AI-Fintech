@@ -19,6 +19,9 @@ jobs:
       - run: npm run format:check
       - run: npm --prefix backend test
       - run: npm --prefix frontend test
+      # F6: the public demo (MSW + seed data) must never ship in the normal build.
+      - run: npm --prefix frontend run build
+      - run: node scripts/check-no-demo.mjs frontend/dist
       - run: npm --prefix backend run smoke
       # Fail the build on high/critical advisories in any of the three npm trees (dev tooling included).
       - run: npm audit --audit-level=high

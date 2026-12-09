@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:demo": "playwright test -c playwright.demo.config.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.0",

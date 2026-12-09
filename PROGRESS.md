@@ -51,7 +51,7 @@
 
 ## Quality round (B1-B5, F1-F6, A1-A8)
 
-Next step: F6 (public demo).
+Next step: F1 (design system), then F2-F5, A4, A6-A8, B5, B4.
 
 - [x] B1 flake not reproduced (20-run proofs, D42); root cause NOT found, left open
 - [x] B2 durable gateway-command log, crash injection at each step (D43)
@@ -63,7 +63,7 @@ Next step: F6 (public demo).
 - [ ] F3 SSE real-time payment status
 - [ ] F4 code splitting, bundle budget, Lighthouse CI >= 95
 - [ ] F5 cross-browser e2e journeys, axe on every page
-- [ ] F6 public demo (MSW, GitHub Pages), excluded from normal builds
+- [x] F6 public demo (MSW, GitHub Pages), excluded from normal builds
 - [x] A1 serving default by shifted eval, registry, PSI metric and alert, shadow mode (D45)
 - [x] A2 LLM layer: fake and ollama providers, pydantic output, retries, timeout, cache, accounting (D46)
 - [x] A3 RAG Ops Copilot, hybrid retrieval, 40-question eval, notebook, endpoint, panel

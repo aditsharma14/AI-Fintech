@@ -16,3 +16,6 @@ ai/data/
 .stryker-tmp/
 backend/reports/
 ai/rag/index/
+dist-demo/
+e2e/test-results/
+e2e/playwright-report/

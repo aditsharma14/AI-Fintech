@@ -1,0 +1,38 @@
+# Public demo (F6): builds the VITE_DEMO bundle, smoke-tests it in a real browser, and deploys it to GitHub Pages on every push to main.
+name: demo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm --prefix frontend install
+      - run: npm --prefix frontend run build:demo -- "/${{ github.event.repository.name }}/"
+      - run: npm --prefix e2e ci
+      - run: npx --prefix e2e playwright install --with-deps chromium
+      # The smoke test serves the build under /AI-Fintech/, the same base path Pages uses for this repository.
+      - run: npm --prefix e2e run test:demo
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: frontend/dist-demo }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
