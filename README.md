@@ -26,8 +26,8 @@ The `CHAOS=true` mode of the mock gateway is not exercised by CI.
 ## Live demo
 
 A static build of the UI runs on GitHub Pages with an in-browser mock API (MSW) and seeded data: <https://aditsharma14.github.io/AI-Fintech/>.
-It is deployed by `.github/workflows/demo.yml` only after a Playwright smoke test of the same build passes; the link works once that workflow has run
-on `main` and Pages is set to "GitHub Actions" in the repository settings. Nothing leaves the browser. The Copilot answers there are canned from five
+It is deployed by `.github/workflows/demo.yml` only after a Playwright smoke test of the same build passes; the workflow builds and tests it on every push but
+deploys only once Pages is enabled in the repository settings (Source: GitHub Actions), which has not been done, so **the link is not live yet**. Nothing leaves the browser. The Copilot answers there are canned from five
 real doc chunks (a browser cannot run the model); the live Copilot, investigator and everything else described below need the compose stack.
 Build it locally with `npm --prefix frontend run build:demo`. See D49.
 

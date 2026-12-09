@@ -14,6 +14,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.probe.outputs.enabled }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -24,11 +26,21 @@ jobs:
       - run: npx --prefix e2e playwright install --with-deps chromium
       # The smoke test serves the build under /AI-Fintech/, the same base path Pages uses for this repository.
       - run: npm --prefix e2e run test:demo
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      # Enabling Pages is a repository setting (Settings > Pages > Source: GitHub Actions). Until then the build and smoke test still run, and the deploy is skipped with a notice.
+      - id: probe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else echo "enabled=false" >> "$GITHUB_OUTPUT"; echo "::notice::GitHub Pages is not enabled for this repository; demo built and tested but not deployed."; fi
+      - if: steps.probe.outputs.enabled == 'true'
+        uses: actions/configure-pages@v5
+      - if: steps.probe.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v4
         with: { path: frontend/dist-demo }
   deploy:
     needs: build
+    if: needs.build.outputs.pages == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
