@@ -188,3 +188,8 @@ A different body is still 422. Trade-off: delivery after a crash is at-least-onc
 Context: the payment request waited up to 2s for the AI (D17) before calling the gateway. Decision: `createPayment` no longer calls the AI; new payments carry `riskPending: true` and the worker job `riskScorer` (every 2s, partial index on pending ones)
 scores them, stores the advisory result once (conditional on `riskPending`) and clears the flag. Velocity is the merchant's payments in the hour up to the scored payment's creation. AI failures still end as decision `review`.
 Trade-off: a payment's risk fields are empty for a couple of seconds after creation, so nothing can use the score synchronously (nothing does: it is advisory, D17). The API no longer needs `AI_URL`; only the worker does.
+
+## D27. Dependency audits in CI
+
+Decision: `npm audit --audit-level=high` for the root, backend and frontend trees and `pip-audit -r ai/requirements.txt` run in CI. Result at the time of adding: 0 npm vulnerabilities and no known Python vulnerabilities in the unpinned `requirements.txt` (versions resolved at install time).
+Trade-off: a new advisory can turn the build red without a code change; that is intended. `requirements.txt` is not pinned, so the audited versions are whatever pip resolves in CI.

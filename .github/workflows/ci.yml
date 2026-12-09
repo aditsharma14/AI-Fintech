@@ -20,6 +20,10 @@ jobs:
       - run: npm --prefix backend test
       - run: npm --prefix frontend test
       - run: npm --prefix backend run smoke
+      # Fail the build on high/critical advisories in any of the three npm trees (dev tooling included).
+      - run: npm audit --audit-level=high
+      - run: npm --prefix backend audit --audit-level=high
+      - run: npm --prefix frontend audit --audit-level=high
   ai:
     runs-on: ubuntu-latest
     steps:
@@ -28,6 +32,7 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install -r ai/requirements-dev.txt
       - run: node scripts/test-ai.mjs
+      - run: pip install pip-audit && pip-audit -r ai/requirements.txt
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 25
