@@ -40,6 +40,10 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
+      - name: Prometheus config and alert rules parse (promtool)
+        run: |
+          docker run --rm -v "$PWD/docker:/c:ro" --entrypoint promtool prom/prometheus:v2.55.1 check rules /c/alerts.yml
+          docker run --rm -v "$PWD/docker:/c:ro" --entrypoint sh prom/prometheus:v2.55.1 -c 'cp /c/prometheus.yml /c/alerts.yml /tmp/ && sed -i "s#/etc/prometheus/alerts.yml#/tmp/alerts.yml#" /tmp/prometheus.yml && promtool check config /tmp/prometheus.yml'
       - name: Generate throwaway secrets for this run
         run: |
           for name in MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD JWT_SECRET AI_INTERNAL_TOKEN; do

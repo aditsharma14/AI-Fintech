@@ -1,17 +1,20 @@
 # Runbook
 
-Alerts are written against the Prometheus series exposed at `/metrics` (`backend/src/services/metricsService.js`; the series are exercised by `observability > exposes Prometheus text…`). Thresholds below are **suggested starting points, not tuned or load-tested**; there is no alertmanager in the compose stack, so these are rules to copy into one. Find a request's logs by its trace id: every response carries `traceparent` and every log line has `traceId`.
+Alerts are written against the Prometheus series exposed at `/metrics` (`backend/src/services/metricsService.js`; the series are exercised by `observability > exposes Prometheus text…`). Thresholds for balance fold lag, transaction retry ratio and API latency are derived from the S1 and S3 measurements (see their sections); the others are **suggested starting points, not tuned or load-tested**; there is no alertmanager in the compose stack, so these are rules to copy into one. Find a request's logs by its trace id: every response carries `traceparent` and every log line has `traceId`.
 
-| Alert                       | Expression                                                                                                 | For |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------- | --- |
-| Stuck refunds               | `aegis_refund_oldest_unsettled_age_seconds > 300`                                                          | 5m  |
-| Refunds unknown             | `aegis_refunds_by_status{status="unknown"} > 0`                                                            | 15m |
-| Recon exceptions            | `sum(aegis_recon_open_exceptions) > 0`                                                                     | 1h  |
-| Outbox dead letters         | `aegis_outbox_events_by_status{status="dead"} > 0`                                                         | 0m  |
-| Outbox backlog              | `aegis_outbox_oldest_pending_age_seconds > 600`                                                            | 5m  |
-| Webhook backlog             | `aegis_webhook_oldest_deferred_age_seconds > 300`                                                          | 5m  |
-| Payments stuck in `created` | `aegis_payments_by_status{status="created"}` not draining                                                  | 10m |
-| Worker down                 | `aegis_outbox_oldest_pending_age_seconds` and the other age gauges rising together; see "Worker heartbeat" | 5m  |
+| Alert                       | Expression                                                                                                                | For |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --- |
+| Stuck refunds               | `aegis_refund_oldest_unsettled_age_seconds > 300`                                                                         | 5m  |
+| Refunds unknown             | `aegis_refunds_by_status{status="unknown"} > 0`                                                                           | 15m |
+| Recon exceptions            | `sum(aegis_recon_open_exceptions) > 0`                                                                                    | 1h  |
+| Outbox dead letters         | `aegis_outbox_events_by_status{status="dead"} > 0`                                                                        | 0m  |
+| Outbox backlog              | `aegis_outbox_oldest_pending_age_seconds > 600`                                                                           | 5m  |
+| Webhook backlog             | `aegis_webhook_oldest_deferred_age_seconds > 300`                                                                         | 5m  |
+| Payments stuck in `created` | `aegis_payments_by_status{status="created"}` not draining                                                                 | 10m |
+| Worker down                 | `aegis_outbox_oldest_pending_age_seconds > 60 and aegis_balance_oldest_unfolded_age_seconds > 30`, see "Worker heartbeat" | 5m  |
+| Balance fold lag            | `aegis_balance_oldest_unfolded_age_seconds > 30`                                                                          | 2m  |
+| Transaction retry ratio     | `sum(rate(aegis_txn_retries_total[5m])) / sum(rate(aegis_txn_attempts_total[5m])) > 0.05`                                 | 10m |
+| API latency p99             | `histogram_quantile(0.99, …aegis_http_request_duration_seconds_bucket…) > 2` (seconds)                                    | 10m |
 
 ## Stuck refunds (`aegis_refund_oldest_unsettled_age_seconds`, `aegis_refunds_by_status{status="unknown"}`)
 
@@ -36,6 +39,16 @@ Fix: ask the merchant to restore the endpoint, then redeliver with `POST /api/v1
 Meaning: gateway events arrived before we could apply them (payment unknown, or still `created`) and wait for the retry worker (every 10 s). Normal for a few seconds; sustained means the payment never appears or the worker is down. After max attempts events go `dead` (tested: `webhooks > gives up (dead)…`).
 Diagnose: find the event's payment reference; if the payment is `created`, the sweeper (60 s) should resolve it; if it does not exist, the gateway sent an event for another environment or a lost create.
 Fix: restore the worker; for dead events, confirm the payment state at the gateway and let the poller or recon repair it. Events are never applied twice (tested).
+
+## Balance fold lag (`aegis_balance_oldest_unfolded_age_seconds`, `aegis_balance_unfolded_deltas`)
+
+Meaning: postings append balance deltas and the `balance-checkpoint` worker job folds them into snapshots every second (D34). Reads stay correct while deltas wait (snapshot plus unfolded deltas), so lag costs read time, not correctness: the S1 measurement is 7.7 ms for a snapshot plus deltas against 332.7 ms for a full scan at 100k lines. Threshold 30 s is 30 fold intervals; a healthy worker sits near 1 s.
+Diagnose: is the worker up (heartbeat, `docker compose ps`)? Is `aegis_balance_unfolded_deltas` growing? Fix: restore the worker; any number of workers may fold at once, each delta is applied exactly once (tested in `balanceSnapshots` and `multiWorker`).
+
+## Transaction retries and latency (`aegis_txn_retries_total`, `aegis_http_request_duration_seconds`)
+
+Meaning: `aegis_txn_retries_total / aegis_txn_attempts_total` is the share of transaction callbacks that were re-run after a write conflict or an election. The S1 bench measured 2.96 retries per posting (about 300 %) when every posting hit one hot balance document and 0 after the delta fix, so a sustained 5 % means a new hot document or a failing-over primary. The p99 threshold of 2 s is about four times the worst webhook p99 measured under the S1 overload bench after the fix (465 ms; 6281 ms before it).
+Diagnose: break `aegis_txn_retries_total` down by `name` to find the transaction; check `rs.status()` for an election (the failover proof in D38 shows the driver absorbing a step-down by retrying). Fix: remove the contended document or wait out the election; retries are safe (idempotent bodies, tested).
 
 ## Worker heartbeat
 
