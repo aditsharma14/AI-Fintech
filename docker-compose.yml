@@ -39,8 +39,6 @@ services:
       WEBHOOK_SECRET_UPISLOW: ${WEBHOOK_SECRET_UPISLOW:-whsec_dev_upislow}
       MOCKGW_URL: http://mockgw:4000
       TRUST_PROXY: '1' # nginx (web) overwrites X-Forwarded-For; publishing :3000 directly would let a client spoof it
-      AI_URL: http://ai:5000
-      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
     depends_on:
       dbsetup: { condition: service_completed_successfully }
     ports: ['3000:3000']
@@ -63,6 +61,8 @@ services:
     environment:
       MONGO_URL: mongodb://aegisapp:${MONGO_APP_PASSWORD:-dev-app-password}@mongo:27017/aegis?replicaSet=rs0&authSource=admin
       MOCKGW_URL: http://mockgw:4000
+      AI_URL: http://ai:5000
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
     depends_on:
       dbsetup: { condition: service_completed_successfully }
     # The worker has no port; it touches a heartbeat file on every job tick, so a stuck event loop turns it unhealthy.

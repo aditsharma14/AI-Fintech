@@ -103,9 +103,11 @@ export const countSince = (merchantId, since) =>
 /** @param {string} merchantId @param {string} id @param {{ riskScore: number | null, decision: string, topReasons: string[] }} risk */
 export const setRisk = (merchantId, id, risk) =>
   Payment.updateOne(
-    { _id: id, merchantId },
+    // riskPending in the filter makes scoring apply once even if two workers pick the same payment.
+    { _id: id, merchantId, riskPending: true },
     {
       $set: {
+        riskPending: false,
         riskScore: risk.riskScore ?? undefined,
         riskDecision: risk.decision,
         riskReasons: risk.topReasons,
@@ -119,3 +121,18 @@ export const listCreatedOlderThan = (olderThan, limit) =>
   Payment.find({ status: 'created', updatedAt: { $lte: olderThan } })
     .sort({ updatedAt: 1 })
     .limit(limit);
+
+/** Payments still waiting for a score, oldest first; optionally scoped to one merchant (tests, backfills). */
+/** @param {number} limit @param {string} [merchantId] */
+export const listUnscored = (limit, merchantId) =>
+  Payment.find({ riskPending: true, ...(merchantId ? { merchantId } : {}) })
+    .sort({ createdAt: 1 })
+    .limit(limit);
+
+/** Velocity input: the merchant's payments in the hour up to and including `at`. */
+/** @param {string} merchantId @param {Date} at */
+export const countHourEnding = (merchantId, at) =>
+  Payment.countDocuments({
+    merchantId,
+    createdAt: { $gt: new Date(at.getTime() - 3600_000), $lte: at },
+  });

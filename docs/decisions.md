@@ -182,3 +182,9 @@ Why no dependency: the policy is small and fixed, and a hand-written version is 
 Context: a request that crashed after claiming its Idempotency-Key left the key `in_progress` until the 24h TTL, blocking the client's retries. Decision: each claim stores `lockedUntil` (60s) and an owner `lockToken`;
 a retry with the same body after the lease expired takes over with one conditional update (exactly one concurrent retry wins), and only the current owner may complete or release the record, so a slow original cannot overwrite the new outcome.
 A different body is still 422. Trade-off: delivery after a crash is at-least-once: if the crashed attempt had already created its effect, the retry runs the handler again (the effect-level guards, e.g. one live payment per order, still apply); a handler that runs longer than 60s could be duplicated.
+
+## D26. AI scoring runs in the worker, not in the request
+
+Context: the payment request waited up to 2s for the AI (D17) before calling the gateway. Decision: `createPayment` no longer calls the AI; new payments carry `riskPending: true` and the worker job `riskScorer` (every 2s, partial index on pending ones)
+scores them, stores the advisory result once (conditional on `riskPending`) and clears the flag. Velocity is the merchant's payments in the hour up to the scored payment's creation. AI failures still end as decision `review`.
+Trade-off: a payment's risk fields are empty for a couple of seconds after creation, so nothing can use the score synchronously (nothing does: it is advisory, D17). The API no longer needs `AI_URL`; only the worker does.

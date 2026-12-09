@@ -32,6 +32,7 @@ const schema = new mongoose.Schema(
     version: { type: Number, default: 0 },
     gatewayPaymentId: { type: String },
     checkoutUrl: { type: String },
+    riskPending: { type: Boolean, default: true },
     riskScore: { type: Number },
     riskDecision: { type: String, enum: ['allow', 'review', 'block'] },
     riskReasons: { type: [String], default: undefined },
@@ -49,6 +50,8 @@ schema.index(
   { unique: true, partialFilterExpression: { gatewayPaymentId: { $type: 'string' } } },
 );
 schema.index({ status: 1, updatedAt: 1 });
+// Payments waiting for an AI score (the risk scorer worker drains this set; see D26).
+schema.index({ createdAt: 1 }, { partialFilterExpression: { riskPending: true } });
 // At most one payment per order may hold (or be about to hold) the customer's money: double-charge guard (D21).
 schema.index(
   { orderId: 1 },

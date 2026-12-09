@@ -6,6 +6,8 @@ import { createGatewayClient } from '../lib/gatewayClient.js';
 import { safeFetch } from '../lib/ssrf.js';
 import { logger } from '../lib/logger.js';
 import { pollPendingPayments } from './paymentPoller.js';
+import { scorePayments } from './riskScorer.js';
+import { createAiClient } from '../lib/aiClient.js';
 import { resolveCreatedPayments } from './paymentSweeper.js';
 import { resolveRefunds } from './refundResolver.js';
 import { dispatchOutbox } from './outboxDispatcher.js';
@@ -50,6 +52,8 @@ every(
     }),
   2_000,
 );
+const aiClient = createAiClient(config);
+every('risk-scoring', () => scorePayments({ aiClient }), 2_000);
 every('payment-sweeper', () => resolveCreatedPayments({ gatewayClient }), 15_000);
 every('refund-resolver', () => resolveRefunds({ gatewayClient }), 15_000);
 every('webhook-retry', () => retryDueEvents(), 10_000);

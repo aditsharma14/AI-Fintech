@@ -25,7 +25,7 @@
 - [x] P1-3 security headers, CORS, body limit
 - [x] P1-4 idempotency lease
 - [ ] P1-5 journal $jsonSchema validator
-- [ ] P1-6 AI scoring off the hot path
+- [x] P1-6 AI scoring off the hot path
 - [ ] P1-7 npm audit + pip-audit in CI
 - [ ] P2-1 reconciliation
 - [ ] P2-2 balance snapshots

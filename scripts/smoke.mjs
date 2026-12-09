@@ -203,8 +203,14 @@ try {
   });
 
   await step('AI score stored on the payment (or "review" fallback if AI is down)', async () => {
-    const r = await api(`/payments/${payment.id}`, { token });
-    const { riskScore, riskDecision, riskReasons } = r.data;
+    // Scoring is asynchronous (worker), so wait until the payment has been scored.
+    /** @type {any} */
+    let latest;
+    await waitFor(async () => {
+      latest = (await api(`/payments/${payment.id}`, { token })).data;
+      return latest.riskDecision !== null;
+    }, 'the worker to score the payment');
+    const { riskScore, riskDecision, riskReasons } = latest;
     assert.ok(['allow', 'review', 'block'].includes(riskDecision), `bad decision ${riskDecision}`);
     if (typeof riskScore === 'number') {
       assert.ok(riskScore >= 0 && riskScore <= 1, `score out of range: ${riskScore}`);

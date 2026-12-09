@@ -45,15 +45,7 @@ export async function createPayment(deps, merchantId, orderId, input) {
     amount: order.amount,
     currency: order.currency,
   });
-  // The AI only scores. Its answer is stored for humans; it never changes what happens to this payment.
-  const risk = await deps.aiClient.score({
-    amount: order.amount,
-    currency: order.currency,
-    gateway: input.gateway,
-    hourOfDay: new Date().getUTCHours(),
-    attemptsLastHour: await paymentRepo.countSince(merchantId, new Date(Date.now() - 3600_000)),
-  });
-  await paymentRepo.setRisk(merchantId, String(payment._id), risk);
+  // AI scoring is NOT done here: it runs later in the worker (riskScorer), so a slow or dead AI never delays a payment (D26).
   // Definite rejection: nothing exists at the gateway, so the payment fails now. Unknown outcome (timeout): the
   // gateway may have created it, so it stays `created` for the sweeper to resolve by reference (never an orphan).
   /** @type {{ gatewayPaymentId: string, checkoutUrl: string }} */

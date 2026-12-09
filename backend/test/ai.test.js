@@ -5,6 +5,7 @@ import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.j
 import { fakeGateway } from './helpers/fakeGateway.js';
 import { createApp } from '../src/app.js';
 import { createAiClient, FALLBACK } from '../src/lib/aiClient.js';
+import { scorePayments } from '../src/workers/riskScorer.js';
 import { Payment } from '../src/models/payment.js';
 
 const cfg = { AI_URL: 'http://ai.test', AI_INTERNAL_TOKEN: 'tok', AI_TIMEOUT_MS: 50 };
@@ -81,7 +82,9 @@ describe('createAiClient', () => {
   });
 });
 
-describe('payment creation with the AI', () => {
+const FALLBACK_CLIENT = { score: async () => FALLBACK };
+
+describe('AI scoring runs after payment creation (off the hot path)', () => {
   /** @type {import('../src/config.js').Config} */
   let config;
   beforeAll(async () => {
@@ -99,8 +102,40 @@ describe('payment creation with the AI', () => {
       .post(`/api/v1/orders/${order.body.data.id}/payments`)
       .set(auth(m.token))
       .send({ gateway: 'swiftpay' });
-    return { res, token: m.token, app: a };
+    // Scoring is a worker job, not part of the request: run one pass for this merchant.
+    await scorePayments({ aiClient, merchantId: m.merchantId });
+    return { res, token: m.token, app: a, merchantId: m.merchantId };
   }
+
+  it('payment creation does not wait for the AI: a slow scorer adds no latency', async () => {
+    const a = createApp(config, {
+      gatewayClient: fakeGateway(),
+      aiClient: { score: () => new Promise((r) => setTimeout(() => r(FALLBACK), 2500)) },
+    });
+    const m = await registerMerchant(a);
+    const order = await request(a).post('/api/v1/orders').set(auth(m.token)).send({ amount: 7000 });
+    const started = Date.now();
+    const res = await request(a)
+      .post(`/api/v1/orders/${order.body.data.id}/payments`)
+      .set(auth(m.token))
+      .send({ gateway: 'swiftpay' });
+    expect(res.status).toBe(201);
+    expect(Date.now() - started).toBeLessThan(1500);
+    expect(res.body.data.riskDecision).toBeNull(); // not scored yet
+  });
+
+  it('scoring is applied once: a second pass does not re-score', async () => {
+    let calls = 0;
+    const aiClient = {
+      score: async () => (
+        calls++,
+        { riskScore: 0.2, decision: /** @type {const} */ ('allow'), topReasons: [] }
+      ),
+    };
+    const { merchantId } = await pay(aiClient);
+    await scorePayments({ aiClient, merchantId });
+    expect(calls).toBe(1);
+  });
 
   it('stores the score and shows it on the payment detail', async () => {
     const {
@@ -153,7 +188,7 @@ describe('payment creation with the AI', () => {
         { riskScore: 0.1, decision: /** @type {const} */ ('allow'), topReasons: [] }
       ),
     };
-    const a = createApp(config, { gatewayClient: fakeGateway(), aiClient });
+    const a = createApp(config, { gatewayClient: fakeGateway(), aiClient: FALLBACK_CLIENT });
     const m = await registerMerchant(a);
     for (let i = 0; i < 3; i++) {
       const order = await request(a)
@@ -165,6 +200,7 @@ describe('payment creation with the AI', () => {
         .set(auth(m.token))
         .send({ gateway: 'swiftpay' });
     }
-    expect(seen).toEqual([1, 2, 3]); // includes the payment being created
+    await scorePayments({ aiClient, merchantId: m.merchantId });
+    expect(seen).toEqual([1, 2, 3]); // payments in the hour up to and including the one being scored
   });
 });
