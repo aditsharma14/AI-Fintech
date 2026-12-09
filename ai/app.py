@@ -4,10 +4,13 @@ import logging
 import os
 import re
 import secrets
+import threading
 
 from flask import Flask, jsonify, request
 from pydantic import ValidationError
 
+from fraud import merchant
+from fraud.drift import DriftMonitor
 from fraud.scoring import decide, load_scorer
 from schemas import ScoreRequest, ScoreResponse
 
@@ -18,12 +21,46 @@ def _has_merchant_signals(req):
     return any([req.merchantVelocity1h is not None, req.tokenVelocity1h, req.ipVelocity1h, req.amountToMedianRatio != 1.0, req.newDevice])
 
 
-def create_app(token=None, model_path=None):
+def _run(scorer, req):
+    """Scores one request with one scorer; returns (probability, reasons)."""
+    if scorer.schema == "merchant_v1" or (scorer.schema == "heuristic" and _has_merchant_signals(req)):
+        return scorer.score_merchant(
+            amount_rupees=req.amount / 100,
+            hour=req.hourOfDay,
+            amount_to_median=req.amountToMedianRatio,
+            merchant_velocity=req.merchantVelocity1h if req.merchantVelocity1h is not None else req.attemptsLastHour,
+            token_velocity=req.tokenVelocity1h,
+            ip_velocity=req.ipVelocity1h,
+            new_device=req.newDevice,
+        )
+    return scorer.score(
+        amount_rupees=req.amount / 100,
+        hour=req.hourOfDay,
+        txn_type=req.txnType,
+        attempts_last_hour=req.attemptsLastHour,
+        old_balance=None if req.oldBalance is None else req.oldBalance / 100,
+        new_balance=None if req.newBalance is None else req.newBalance / 100,
+    )
+
+
+def create_app(token=None, model_path=None, shadow_model_path=None, metrics_token=None):
     app = Flask(__name__)
     token = token if token is not None else os.environ.get("AI_INTERNAL_TOKEN")
     if not token:
         raise RuntimeError("AI_INTERNAL_TOKEN must be set")
     scorer = load_scorer(model_path if model_path is not None else os.environ.get("MODEL_PATH", "model/model.joblib"))
+
+    # Shadow mode: a candidate model scores the same traffic; both answers are logged and only the live one is returned.
+    shadow_path = shadow_model_path if shadow_model_path is not None else os.environ.get("SHADOW_MODEL_PATH")
+    shadow = None
+    if shadow_path:
+        if not os.path.exists(shadow_path):
+            raise FileNotFoundError(f"SHADOW_MODEL_PATH {shadow_path} does not exist")
+        shadow = load_scorer(shadow_path)  # a corrupt candidate stops the service at start, never at request time
+    reference = getattr(scorer, "reference", None)
+    monitor = DriftMonitor(reference) if reference else None
+    counters = {"scored": 0, "shadow_scored": 0, "shadow_disagreements": 0, "shadow_errors": 0}
+    counters_lock = threading.Lock()
 
     log = logging.getLogger("aegis.ai")
     traceparent = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
@@ -56,27 +93,70 @@ def create_app(token=None, model_path=None):
         except ValidationError as e:
             msg = "; ".join(f"{'.'.join(map(str, i['loc']))}: {i['msg']}" for i in e.errors())
             return jsonify({"error": {"code": "VALIDATION_ERROR", "message": msg}}), 400
-        if scorer.schema == "merchant_v1" or (scorer.schema == "heuristic" and _has_merchant_signals(req)):
-            value, reasons = scorer.score_merchant(
-                amount_rupees=req.amount / 100,
-                hour=req.hourOfDay,
-                amount_to_median=req.amountToMedianRatio,
-                merchant_velocity=req.merchantVelocity1h if req.merchantVelocity1h is not None else req.attemptsLastHour,
-                token_velocity=req.tokenVelocity1h,
-                ip_velocity=req.ipVelocity1h,
-                new_device=req.newDevice,
-            )
-        else:
-            value, reasons = scorer.score(
-                amount_rupees=req.amount / 100,
-                hour=req.hourOfDay,
-                txn_type=req.txnType,
-                attempts_last_hour=req.attemptsLastHour,
-                old_balance=None if req.oldBalance is None else req.oldBalance / 100,
-                new_balance=None if req.newBalance is None else req.newBalance / 100,
+        value, reasons = _run(scorer, req)
+        if monitor is not None and scorer.schema == "merchant_v1":
+            monitor.observe(
+                merchant.row_features(req.amount / 100, req.hourOfDay, req.amountToMedianRatio, req.merchantVelocity1h if req.merchantVelocity1h is not None else req.attemptsLastHour, req.tokenVelocity1h, req.ipVelocity1h, req.newDevice)
             )
         value = round(min(max(value, 0.0), 1.0), 4)
+        with counters_lock:
+            counters["scored"] += 1
+        if shadow is not None:
+            _score_shadow(req, value)
         return jsonify(ScoreResponse(riskScore=value, decision=decide(value, scorer.thresholds), topReasons=reasons, modelVersion=scorer.version).model_dump())
+
+    def _score_shadow(req, live_value):
+        """Never raises: a candidate that fails is counted and logged, the live answer is unaffected."""
+        try:
+            cand_value, _ = _run(shadow, req)
+            cand_value = round(min(max(cand_value, 0.0), 1.0), 4)
+            live_decision, cand_decision = decide(live_value, scorer.thresholds), decide(cand_value, shadow.thresholds)
+            with counters_lock:
+                counters["shadow_scored"] += 1
+                counters["shadow_disagreements"] += live_decision != cand_decision
+            log.info(
+                "shadow trace_id=%s live=%s candidate=%s live_decision=%s candidate_decision=%s live_version=%s candidate_version=%s",
+                request.trace_id, live_value, cand_value, live_decision, cand_decision, scorer.version, shadow.version,
+            )
+        except Exception:  # noqa: BLE001 - the shadow path must never affect scoring
+            with counters_lock:
+                counters["shadow_errors"] += 1
+            log.exception("shadow scoring failed")
+
+    scrape_token = metrics_token if metrics_token is not None else os.environ.get("AI_METRICS_TOKEN")
+
+    @app.get("/metrics")
+    def metrics():
+        # Prometheus can only send a bearer token, so /metrics also accepts AI_METRICS_TOKEN (scrape-only, cannot score).
+        supplied = request.headers.get("X-Internal-Token", "")
+        bearer = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        ok = hmac.compare_digest(supplied.encode(), token.encode()) or bool(scrape_token and hmac.compare_digest(bearer.encode(), scrape_token.encode()))
+        if not ok:
+            return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid token"}}), 401
+        with counters_lock:
+            c = dict(counters)
+        lines = [
+            "# HELP aegis_ai_scored_total Score requests answered.",
+            "# TYPE aegis_ai_scored_total counter",
+            f"aegis_ai_scored_total {c['scored']}",
+            "# HELP aegis_ai_model_info The model being served (value is always 1).",
+            "# TYPE aegis_ai_model_info gauge",
+            f'aegis_ai_model_info{{version="{scorer.version}"}} 1',
+            "# HELP aegis_ai_shadow_scored_total Requests also scored by the shadow candidate.",
+            "# TYPE aegis_ai_shadow_scored_total counter",
+            f"aegis_ai_shadow_scored_total {c['shadow_scored']}",
+            "# HELP aegis_ai_shadow_disagreements_total Shadow decisions that differ from the live decision.",
+            "# TYPE aegis_ai_shadow_disagreements_total counter",
+            f"aegis_ai_shadow_disagreements_total {c['shadow_disagreements']}",
+            "# HELP aegis_ai_shadow_errors_total Shadow scorings that failed.",
+            "# TYPE aegis_ai_shadow_errors_total counter",
+            f"aegis_ai_shadow_errors_total {c['shadow_errors']}",
+            "# HELP aegis_ai_feature_psi PSI of the last 500 model inputs against training, per feature (> 0.25 is a major shift).",
+            "# TYPE aegis_ai_feature_psi gauge",
+        ]
+        for name, value in (monitor.psi_by_feature() if monitor else {}).items():
+            lines.append(f'aegis_ai_feature_psi{{feature="{name}"}} {value:.4f}')
+        return "\n".join(lines) + "\n", 200, {"Content-Type": "text/plain; version=0.0.4"}
 
     return app
 

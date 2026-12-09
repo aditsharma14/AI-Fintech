@@ -13,6 +13,7 @@ Alerts are written against the Prometheus series exposed at `/metrics` (`backend
 | Payments stuck in `created` | `aegis_payments_by_status{status="created"}` not draining                                                                 | 10m |
 | Worker down                 | `aegis_outbox_oldest_pending_age_seconds > 60 and aegis_balance_oldest_unfolded_age_seconds > 30`, see "Worker heartbeat" | 5m  |
 | Balance fold lag            | `aegis_balance_oldest_unfolded_age_seconds > 30`                                                                          | 2m  |
+| AI feature drift            | `max(aegis_ai_feature_psi) > 0.25`                                                                                        | 15m |
 | Transaction retry ratio     | `sum(rate(aegis_txn_retries_total[5m])) / sum(rate(aegis_txn_attempts_total[5m])) > 0.05`                                 | 10m |
 | API latency p99             | `histogram_quantile(0.99, …aegis_http_request_duration_seconds_bucket…) > 2` (seconds)                                    | 10m |
 
@@ -49,6 +50,12 @@ Diagnose: is the worker up (heartbeat, `docker compose ps`)? Is `aegis_balance_u
 
 Meaning: `aegis_txn_retries_total / aegis_txn_attempts_total` is the share of transaction callbacks that were re-run after a write conflict or an election. The S1 bench measured 2.96 retries per posting (about 300 %) when every posting hit one hot balance document and 0 after the delta fix, so a sustained 5 % means a new hot document or a failing-over primary. The p99 threshold of 2 s is about four times the worst webhook p99 measured under the S1 overload bench after the fix (465 ms; 6281 ms before it).
 Diagnose: break `aegis_txn_retries_total` down by `name` to find the transaction; check `rs.status()` for an election (the failover proof in D38 shows the driver absorbing a step-down by retrying). Fix: remove the contended document or wait out the election; retries are safe (idempotent bodies, tested).
+
+## AI feature drift (`aegis_ai_feature_psi{feature}`)
+
+Meaning: the AI service compares its last 500 model inputs with the training distribution (population stability index per feature). Below 0.1 is stable, 0.1 to 0.25 a moderate shift, above 0.25 a major one: the model is scoring traffic it was not trained on, so its scores mean less. Scoring still works and stays advisory. The 15 minute wait and the 0.25 limit are the usual PSI convention, not tuned on this system (the data is synthetic).
+Diagnose: which feature (`log_amount_to_median`, a velocity, `new_device`)? A single merchant's burst or a new customer type is a different story from a broken integration sending wrong units (amounts in rupees instead of paise would shift `log_amount` at once). Compare with `aegis_ai_shadow_disagreements_total`: a candidate that disagrees often on drifted traffic is a reason to retrain.
+Fix: correct the input if it is a bug; otherwise retrain on recent data (`python ai/scripts/train_merchant.py`) and read the registry (`ai/model/registry.json`) before switching the serving model. The service only ever scores; a drifted model cannot move money.
 
 ## Worker heartbeat
 

@@ -76,6 +76,7 @@ class ModelScorer:
         self.kind = bundle["kind"]
         self.model = bundle["model"]
         self.thresholds = bundle.get("thresholds", DEFAULT_THRESHOLDS)
+        self.reference = bundle.get("reference")  # training-time feature distribution, for drift monitoring
         self.schema = bundle.get("schema", "paysim_v1")
         self.version = bundle.get("version", f"{self.schema}.{self.kind}.unversioned")
         self.features = merchant.FEATURES if self.schema == merchant.SCHEMA else FEATURES

@@ -57,3 +57,8 @@ groups:
         for: 10m
         labels: { severity: page }
         annotations: { runbook: 'docs/runbook.md#transaction-retries-and-latency' }
+      - alert: AiFeatureDrift
+        expr: max(aegis_ai_feature_psi) > 0.25
+        for: 15m
+        labels: { severity: ticket }
+        annotations: { runbook: 'docs/runbook.md#ai-feature-drift' }

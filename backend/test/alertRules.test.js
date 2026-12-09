@@ -7,7 +7,9 @@ const read = (/** @type {string} */ p) => readFileSync(new URL(p, root), 'utf8')
 const rules = read('docker/alerts.yml');
 const runbook = read('docs/runbook.md');
 const metricsSource =
-  read('backend/src/lib/metrics.js') + read('backend/src/services/metricsService.js');
+  read('backend/src/lib/metrics.js') +
+  read('backend/src/services/metricsService.js') +
+  read('ai/app.py'); // the AI service exposes its own metrics
 
 const exprs = [...rules.matchAll(/^\s+expr: (.+)$/gm)].map((m) => m[1]);
 const alerts = [...rules.matchAll(/^\s+- alert: (\w+)$/gm)].map((m) => m[1]);
@@ -20,7 +22,7 @@ describe('docker/alerts.yml', () => {
     expect([...rules.matchAll(/^\s+for: \S+$/gm)]).toHaveLength(alerts.length);
   });
 
-  it('uses only metrics the API exposes', () => {
+  it('uses only metrics the API or the AI service exposes', () => {
     const used = new Set(exprs.flatMap((e) => e.match(/aegis_[a-z_]+/g) ?? []));
     for (const name of used) {
       const base = name.replace(/_(bucket|sum|count)$/, '');

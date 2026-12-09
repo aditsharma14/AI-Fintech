@@ -51,7 +51,7 @@
 
 ## Quality round (B1-B5, F1-F6, A1-A8)
 
-Next step: A1, then A2, A3, A5, F6, then F1-F5, A4, A6-A8, B5, B4 last.
+Next step: A2, A3, A5, F6, then F1-F5, A4, A6-A8, B5, B4 last.
 
 - [x] B1 flake not reproduced (20-run proofs, D42); root cause NOT found, left open
 - [x] B2 durable gateway-command log, crash injection at each step (D43)
@@ -64,7 +64,7 @@ Next step: A1, then A2, A3, A5, F6, then F1-F5, A4, A6-A8, B5, B4 last.
 - [ ] F4 code splitting, bundle budget, Lighthouse CI >= 95
 - [ ] F5 cross-browser e2e journeys, axe on every page
 - [ ] F6 public demo (MSW, GitHub Pages), excluded from normal builds
-- [ ] A1 serving default per shifted eval, model registry, PSI drift metric and alert, shadow mode
+- [x] A1 serving default by shifted eval, registry, PSI metric and alert, shadow mode (D45)
 - [ ] A2 LLM layer (fake, ollama), pydantic outputs, retries, cache, accounting
 - [ ] A3 RAG Ops Copilot, hybrid retrieval, 40-question eval, notebook, endpoint, panel
 - [ ] A4 grounded chargeback evidence pack

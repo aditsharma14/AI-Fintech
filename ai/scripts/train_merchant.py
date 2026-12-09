@@ -8,32 +8,52 @@ import joblib
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from fraud import merchant  # noqa: E402
+from fraud.drift import reference_distribution  # noqa: E402
 from fraud.evaluate import calibration_report, evaluate, model_version, shift_report, split  # noqa: E402
+from fraud.mlops import data_hash, registry_entry, select_model  # noqa: E402
 
 
 def main(out_dir="."):
     train, test = split()
     metrics, fitted = evaluate(train, test)
-    best = max(metrics, key=lambda k: metrics[k]["pr_auc"])
-    bundle = {
-        "kind": best,
-        "model": fitted[best],
-        "features": merchant.FEATURES,
-        "schema": merchant.SCHEMA,
-        "version": model_version(best, fitted[best]),
-        "thresholds": {"review": metrics[best]["review_threshold"], "block": metrics[best]["block_threshold"]},
-    }
+    shifted = merchant.generate_shifted(20000, seed=11)
+    shift = shift_report(fitted, metrics, shifted)
+    best = select_model(metrics, shift)  # D45: the shifted holdout decides what is served
+    other = next(k for k in metrics if k != best)
+    reference = reference_distribution({c: merchant.build_frame(train)[c].to_numpy() for c in merchant.FEATURES})
+
+    def bundle_for(kind):
+        return {
+            "kind": kind,
+            "model": fitted[kind],
+            "features": merchant.FEATURES,
+            "schema": merchant.SCHEMA,
+            "version": model_version(kind, fitted[kind]),
+            "thresholds": {"review": metrics[kind]["review_threshold"], "block": metrics[kind]["block_threshold"]},
+            "reference": reference,
+        }
+
+    bundle, candidate = bundle_for(best), bundle_for(other)
     os.makedirs(os.path.join(out_dir, "model"), exist_ok=True)
     os.makedirs(os.path.join(out_dir, "reports"), exist_ok=True)
     joblib.dump(bundle, os.path.join(out_dir, "model", "model.joblib"))
-    shifted = merchant.generate_shifted(20000, seed=11)
+    joblib.dump(candidate, os.path.join(out_dir, "model", "candidate.joblib"))
+    digest = data_hash(train)
+    registry = {
+        "schema": merchant.SCHEMA,
+        "selection": "highest PR-AUC on the shifted holdout (D45)",
+        "serving": registry_entry(best, bundle["version"], digest, metrics[best], shift[best], bundle["thresholds"]),
+        "candidate": registry_entry(other, candidate["version"], digest, metrics[other], shift[other], candidate["thresholds"]),
+    }
+    with open(os.path.join(out_dir, "model", "registry.json"), "w") as f:
+        json.dump(registry, f, indent=2, sort_keys=True)
     y_test = test["is_fraud"].to_numpy()
     report = {
         "data": "synthetic (fraud/merchant.py generate); shifted holdout: generate_shifted",
         "selected": best,
         "version": bundle["version"],
         "metrics": metrics,
-        "shifted": shift_report(fitted, metrics, shifted),
+        "shifted": shift,
         "calibration_in_distribution": {k: calibration_report(y_test, m.predict_proba(merchant.build_frame(test))[:, 1]) for k, m in fitted.items()},
     }
     with open(os.path.join(out_dir, "reports", "merchant_fraud_eval.json"), "w") as f:

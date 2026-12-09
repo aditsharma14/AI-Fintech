@@ -1,7 +1,7 @@
 {
   "data": "synthetic (fraud/merchant.py generate); shifted holdout: generate_shifted",
-  "selected": "xgboost",
-  "version": "merchant_v1.xgboost.1fa328c8",
+  "selected": "logreg",
+  "version": "merchant_v1.logreg.1c58c89f",
   "metrics": {
     "logreg": {
       "pr_auc": 0.8046475877417513,

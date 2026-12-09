@@ -112,6 +112,8 @@ services:
     build: ./ai
     environment:
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
+      AI_METRICS_TOKEN: ${AI_METRICS_TOKEN:-dev-metrics-token} # must match docker/prometheus.yml
+      SHADOW_MODEL_PATH: model/candidate.joblib # the model that lost the shifted evaluation scores alongside the live one (A1)
     healthcheck:
       test:
         [

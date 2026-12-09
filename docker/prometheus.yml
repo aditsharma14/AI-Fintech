@@ -11,3 +11,10 @@ scrape_configs:
       credentials: dev-metrics-token
     static_configs:
       - targets: ['api:3000']
+  - job_name: aegis-ai
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials: dev-metrics-token # AI_METRICS_TOKEN in docker-compose.yml
+    static_configs:
+      - targets: ['ai:5000']

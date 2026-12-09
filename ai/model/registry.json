@@ -1,0 +1,48 @@
+{
+  "candidate": {
+    "data_hash": "68908f13eb20c43570ca2db0385a854a16cbcc3d7bd90e790eefe895d9d3d241",
+    "kind": "xgboost",
+    "metrics": {
+      "baseline_pr_auc": 0.01895,
+      "flagged_share": 0.02315,
+      "pr_auc": 0.8269718274281194,
+      "precision_at_threshold": 0.6673866090712743,
+      "recall_at_threshold": 0.8153034300791556
+    },
+    "shifted": {
+      "pr_auc_drop": 0.2516638723134831,
+      "pr_auc_shifted": 0.5753079551146363,
+      "recall_on_known_attacks": 0.773224043715847,
+      "recall_on_new_attack": 0.07662835249042145
+    },
+    "thresholds": {
+      "block": 0.2371445745229721,
+      "review": 0.043800000101327896
+    },
+    "version": "merchant_v1.xgboost.1fa328c8"
+  },
+  "schema": "merchant_v1",
+  "selection": "highest PR-AUC on the shifted holdout (D45)",
+  "serving": {
+    "data_hash": "68908f13eb20c43570ca2db0385a854a16cbcc3d7bd90e790eefe895d9d3d241",
+    "kind": "logreg",
+    "metrics": {
+      "baseline_pr_auc": 0.01895,
+      "flagged_share": 0.09935,
+      "pr_auc": 0.8046475877417513,
+      "precision_at_threshold": 0.16205334675390035,
+      "recall_at_threshold": 0.8496042216358839
+    },
+    "shifted": {
+      "pr_auc_drop": 0.08055958493451632,
+      "pr_auc_shifted": 0.724088002807235,
+      "recall_on_known_attacks": 0.8524590163934426,
+      "recall_on_new_attack": 1.0
+    },
+    "thresholds": {
+      "block": 0.895256540767487,
+      "review": 0.3814
+    },
+    "version": "merchant_v1.logreg.1c58c89f"
+  }
+}

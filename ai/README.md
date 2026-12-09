@@ -56,3 +56,9 @@ Every metric above is measured on data from **our own generator**, so it shows t
 - **Calibration** (reliability curve, Brier score vs predicting the base rate, ECE): XGBoost is well calibrated in-distribution (Brier 0.0044 vs 0.0186 baseline, ECE 0.001) and degrades on the shifted data (Brier 0.033 vs 0.047). The balanced logistic regression is poorly calibrated (Brier 0.055, worse than the 0.019 baseline): use its scores for ranking only.
 
 Serving uses the same code as training: `fraud/merchant.py` builds features for both, `tests/test_honest_eval.py` checks that Flask goes through `merchant.row_features` and gets the same probability as the batch path. Every `/score` response and `/health` carries `modelVersion` (`schema.kind.hash` of the model, hyperparameters, feature list and generator source, or `heuristic-v1`); the backend stores it on the payment as `riskModelVersion`.
+
+## Model registry, drift and shadow mode (A1, D45)
+
+- **Serving choice.** `scripts/train_merchant.py` serves the model with the best PR-AUC on the *shifted* holdout (logistic regression; XGBoost wins in-distribution only). The other is saved as `model/candidate.joblib`. `model/registry.json` records, for both, the version, a hash of the training data, metrics, shifted metrics and thresholds. Synthetic data; one hand-built shift.
+- **Drift.** `GET /metrics` (internal token, or the scrape-only `AI_METRICS_TOKEN` as a bearer) exposes `aegis_ai_feature_psi{feature}` over the last 500 inputs against training. Above 0.25 is a major shift; the `AiFeatureDrift` alert and the runbook section cover it.
+- **Shadow.** Set `SHADOW_MODEL_PATH` to score every request with a candidate as well: both scores and versions are logged on one `shadow` line and counted; the response is the live answer only.
