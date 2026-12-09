@@ -5,6 +5,7 @@ import { Layout } from './components/Layout.jsx';
 import { LoginPage, RegisterPage } from './pages/AuthPages.jsx';
 import { PaymentsPage } from './pages/PaymentsPage.jsx';
 import { PaymentDetailPage } from './pages/PaymentDetailPage.jsx';
+import { ReconciliationPage } from './pages/ReconciliationPage.jsx';
 import { LedgerPage } from './pages/LedgerPage.jsx';
 import { DeliveriesPage } from './pages/DeliveriesPage.jsx';
 import { ApiKeysPage } from './pages/ApiKeysPage.jsx';
@@ -31,6 +32,7 @@ export function App() {
         <Route path="/payments" element={<PaymentsPage />} />
         <Route path="/payments/:id" element={<PaymentDetailPage />} />
         <Route path="/ledger" element={<LedgerPage />} />
+        <Route path="/reconciliation" element={<ReconciliationPage />} />
         <Route path="/deliveries" element={<DeliveriesPage />} />
         <Route path="/api-keys" element={<ApiKeysPage />} />
         <Route path="/checkout" element={<TestCheckoutPage />} />

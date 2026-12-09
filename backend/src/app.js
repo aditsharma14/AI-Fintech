@@ -10,6 +10,7 @@ import { createPaymentsRouter } from './routes/payments.js';
 import { createRefundsRouter } from './routes/refunds.js';
 import { createWebhooksRouter } from './routes/webhooks.js';
 import { createMerchantWebhooksRouter } from './routes/merchantWebhooks.js';
+import { createReconciliationRouter } from './routes/reconciliation.js';
 import { createLedgerRouter } from './routes/ledger.js';
 import { createAiClient } from './lib/aiClient.js';
 import { createGatewayClient } from './lib/gatewayClient.js';
@@ -56,6 +57,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   app.use('/api/v1/payments', createPaymentsRouter(config));
   app.use('/api/v1', createMerchantWebhooksRouter(config));
   app.use('/api/v1/ledger', createLedgerRouter(config));
+  app.use('/api/v1/reconciliation', createReconciliationRouter(config));
   app.use((_req, _res, next) => next(notFound('Route not found')));
   app.use(errorHandler);
   return app;

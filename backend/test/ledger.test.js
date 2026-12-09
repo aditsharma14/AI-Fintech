@@ -24,11 +24,12 @@ const capture = (/** @type {number} */ amount) => [
 ];
 
 describe('chart of accounts', () => {
-  it('registration creates the six accounts', async () => {
+  it('registration creates the six posting accounts plus bank (D29)', async () => {
     const m = await newMerchant();
     const { accounts } = await ledger.getBalances(m);
     expect(accounts.map((a) => a.account).sort()).toEqual(
       [
+        'bank',
         'customer_clearing',
         'fees_expense',
         'gateway_receivable',

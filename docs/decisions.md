@@ -198,3 +198,11 @@ Trade-off: a new advisory can turn the build red without a code change; that is 
 
 Context: the first CI run of D27 failed on real advisories in the backend tree (mongodb via mongoose 8 and mongodb-memory-server 10, tinypool/vite/esbuild via vitest 2, zod 3). A local `npm audit` earlier printed nothing for the backend and was misread as clean; CI caught it.
 Decision: mongoose 9 (mongodb driver 7), zod 4 (the frontend already used it), vitest 5 + vite 8 + mongodb-memory-server 12, `@types/node` 24. No source changes were needed beyond a few JSDoc types that mongoose 9 types more strictly; all 286 backend tests pass unchanged on the new stack.
+
+## D29. Reconciliation: three-way match, exceptions as data
+
+Context: our books say what the gateway owes us; only the gateway's settlement file and the bank statement say what was actually paid. Decision: the mock gateway emits a T+1 file per gateway
+(previous UTC day's captures, net of fee and GST) and a bank statement (one credit per gateway per day, always the true total). `reconcile()` matches file rows to captured payments by gateway payment id and checks amount and fee+GST;
+matches post Dr `bank` / Cr `gateway_receivable` once (claim `settledAt` in the same transaction). Everything else is a `ReconException` with a reason code
+(`missing_in_settlement`, `missing_in_ledger`, `duplicate_row`, `amount_mismatch`, `fee_mismatch`, `bank_total_mismatch`), unique per (gateway, date, reason, item) so re-runs never duplicate. A seventh account `bank` was added to the chart (existing merchants created before this change do not get the account row; postings still work, balances list it only for new merchants).
+Trade-offs: payments only (refunds are not reconciled); a mismatched row blocks settlement of that payment until a human resolves it; unattributable exceptions (bank totals, unknown payments) have no merchant and are not visible in the merchant API; the worker reconciles hourly against today's file only.

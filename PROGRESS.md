@@ -27,7 +27,7 @@
 - [ ] P1-5 journal $jsonSchema validator
 - [x] P1-6 AI scoring off the hot path
 - [x] P1-7 npm audit + pip-audit in CI
-- [ ] P2-1 reconciliation
+- [x] P2-1 reconciliation
 - [ ] P2-2 balance snapshots
 - [ ] P2-3 observability
 - [ ] P2-4 load benchmark

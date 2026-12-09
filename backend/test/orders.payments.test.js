@@ -164,7 +164,7 @@ describe('ledger routes', () => {
     const { token } = await registerMerchant(app);
     const res = await request(app).get('/api/v1/ledger/balances').set(auth(token));
     expect(res.body.data.balanced).toBe(true);
-    expect(res.body.data.accounts).toHaveLength(6);
+    expect(res.body.data.accounts).toHaveLength(7); // six posting accounts + bank (D29)
     await request(app).get('/api/v1/ledger/entries?x=1').set(auth(token)).expect(400);
   });
 });

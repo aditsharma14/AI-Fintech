@@ -6,6 +6,9 @@ import { createGatewayClient } from '../lib/gatewayClient.js';
 import { safeFetch } from '../lib/ssrf.js';
 import { logger } from '../lib/logger.js';
 import { pollPendingPayments } from './paymentPoller.js';
+import { createReconClient } from '../lib/reconClient.js';
+import { GATEWAYS } from '../lib/gateways.js';
+import { reconcile } from '../services/reconciliationService.js';
 import { scorePayments } from './riskScorer.js';
 import { createAiClient } from '../lib/aiClient.js';
 import { resolveCreatedPayments } from './paymentSweeper.js';
@@ -53,6 +56,18 @@ every(
   2_000,
 );
 const aiClient = createAiClient(config);
+const reconSource = createReconClient(config);
+// Hourly and idempotent: yesterday's captures are in today's (UTC) settlement file.
+every(
+  'reconciliation',
+  async () => {
+    const date = new Date().toISOString().slice(0, 10);
+    return Promise.all(
+      GATEWAYS.map((gateway) => reconcile({ source: reconSource, gateway, date })),
+    );
+  },
+  3_600_000,
+);
 every('risk-scoring', () => scorePayments({ aiClient }), 2_000);
 every('payment-sweeper', () => resolveCreatedPayments({ gatewayClient }), 15_000);
 every('refund-resolver', () => resolveRefunds({ gatewayClient }), 15_000);

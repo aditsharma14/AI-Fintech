@@ -3,12 +3,13 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import express from 'express';
 import { checkoutPage } from './checkout.js';
 import { PERSONALITIES, UPI_NEVER_COMPLETES_RATE } from './personalities.js';
+import { buildBankStatement, buildSettlementFile } from './settlement.js';
 import { createWebhookSender } from './webhookSender.js';
 
 /**
  * @typedef {{
  *   id: string, gateway: string, reference: string, amount: number, currency: string,
- *   status: 'pending'|'captured'|'failed'|'expired', refunded: number, createdAt: number,
+ *   status: 'pending'|'captured'|'failed'|'expired', refunded: number, createdAt: number, capturedAt?: number,
  *   token?: string, scheduled?: boolean,
  * }} GwPayment
  */
@@ -58,6 +59,7 @@ export function createMockGateways(options = {}) {
   function settle(p, outcome) {
     if (refreshExpiry(p).status !== 'pending') return;
     p.status = outcome;
+    if (outcome === 'captured') p.capturedAt = now();
     sender.send(p.gateway, `payment.${outcome}`, {
       gatewayPaymentId: p.id,
       reference: p.reference,
@@ -88,6 +90,39 @@ export function createMockGateways(options = {}) {
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+
+  /** @type {import('./settlement.js').Anomalies} */
+  let anomalies = {};
+  const settlementFor = (/** @type {string} */ gateway, /** @type {string} */ date) =>
+    buildSettlementFile({
+      payments: [...payments.values()].map((p) => ({ ...p, reference: p.reference })),
+      gateway,
+      date,
+      anomalies,
+    });
+  const validDate = (/** @type {unknown} */ d) =>
+    typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+  app.get('/gateways/:gw/settlement', (req, res) => {
+    if (!PERSONALITIES[String(req.params.gw)] || !validDate(req.query.date)) {
+      res.status(400).json({ error: 'bad request' });
+      return;
+    }
+    const { rows } = settlementFor(String(req.params.gw), String(req.query.date));
+    res.json({ gateway: req.params.gw, date: req.query.date, rows });
+  });
+  app.get('/gateways/:gw/bank-statement', (req, res) => {
+    if (!PERSONALITIES[String(req.params.gw)] || !validDate(req.query.date)) {
+      res.status(400).json({ error: 'bad request' });
+      return;
+    }
+    res.json(buildBankStatement(settlementFor(String(req.params.gw), String(req.query.date))));
+  });
+  // Test/demo control: inject missing, duplicate and amount-mismatch rows into settlement files.
+  app.put('/admin/settlement-anomalies', (req, res) => {
+    anomalies = req.body ?? {};
+    res.json({ ok: true });
+  });
 
   app.get('/gateways/:gw/payments/by-reference/:reference', (req, res) => {
     const p = paymentsByReference.get(`${req.params.gw}:${req.params.reference}`);

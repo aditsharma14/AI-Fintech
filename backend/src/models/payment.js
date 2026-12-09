@@ -32,6 +32,8 @@ const schema = new mongoose.Schema(
     version: { type: Number, default: 0 },
     gatewayPaymentId: { type: String },
     checkoutUrl: { type: String },
+    // Set once reconciliation has matched this capture to a gateway settlement and booked the payout.
+    settledAt: { type: Date },
     riskPending: { type: Boolean, default: true },
     riskScore: { type: Number },
     riskDecision: { type: String, enum: ['allow', 'review', 'block'] },

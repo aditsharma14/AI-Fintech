@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 const links = [
   ['/payments', 'Payments'],
   ['/ledger', 'Ledger'],
+  ['/reconciliation', 'Reconciliation'],
   ['/deliveries', 'Webhooks'],
   ['/api-keys', 'API keys'],
   ['/checkout', 'Test checkout'],

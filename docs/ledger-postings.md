@@ -63,3 +63,15 @@ The reservation is undone with a reversing entry (`LedgerService.reverse`) and `
 
 A capture webhook for a payment that is already `failed`/`expired`, or with an amount that differs from the
 payment, is stored with status `ignored` and note `anomaly:*` for reconciliation. It is never applied.
+
+## Settlement (reconciliation)
+
+When the gateway's T+1 settlement file, our ledger and the bank statement agree on a capture, one entry moves the payout from the gateway to the bank,
+using the net amount `A - F - G` (gross minus fee and GST):
+
+| Account            | Dr    | Cr    |
+| ------------------ | ----- | ----- |
+| bank               | A-F-G |       |
+| gateway_receivable |       | A-F-G |
+
+After settlement `gateway_receivable` for that payment is zero (proved by `reconciliation.test.js`, including a fast-check property). Refunds and chargebacks are not reconciled yet.
