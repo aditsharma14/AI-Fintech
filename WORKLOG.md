@@ -73,3 +73,10 @@ Changed: append-only balance deltas with a checkpoint worker and transaction ret
 Verified: backend 342, frontend 54, ai 42, e2e 1; lint, typecheck, format:check clean. Start of round: 317 / 16 / 33. CI green: 48286895793 (chaos), 48322648021 (failover fix), 48326438927 (all five jobs including e2e).
 CI reds caused this round: 48288322426 (failover test asserted a timing-dependent outcome; fixed by D38), and e2e runs 48323066025 and 48324931535 (wrong form label, then a selector matching a filter option); all fixed.
 Remaining gaps: no local Docker, so e2e and chaos are only proven in CI; one browser; failover test uses a stand-in gateway and one API process; alert rules are parsed not fired; clock skew and a real kill at the gateway/our-write instant are accepted risks; frontend and backend full-suite runs still hit an occasional vitest "failed to find the current suite" start-up error when a single file is run alone (full runs pass).
+
+## Entry 6: quality round (B1-B5, F1-F6, A1-A8), in progress
+
+Goal: highest-quality backend, frontend and AI layer (checklist in PROGRESS.md, decisions D42+).
+Done so far: B1 flake not reproduced (D42, open), B2 durable gateway commands with crash injection (D43), B3 OpenAPI from Zod with a contract check on every test response (D44).
+Verified locally after B3: backend 355, frontend 55, ai 42, lint/typecheck/format clean. CI: run 48337551000 red (GatewayCommand model not in the models barrel, so the compose app user could not create its index; fixed with a guard test), run 48338833214 red on e2e only (refund confirmation vanished when the reservation used up the remaining amount; fixed with a component test), B3 push pending its CI result.
+Next step: B4 (Stryker on ledger, state machine, refund, idempotency).
