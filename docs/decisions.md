@@ -153,3 +153,12 @@ paid, the event is processed with note `anomaly:duplicate_capture_auto_refund`: 
 `orphan` refund for the full amount, which the refund resolver sends to the gateway like any other. Why orphan instead of moving the payment to captured: failed/expired
 are terminal (rule 3, tested), so the payment status is never rewritten; only the money and the refund are recorded. A late capture on an order that is NOT paid is still only flagged (no money moves automatically).
 Trade-off: the orphan refund is not visible in the payment's status or refundedAmount, only through its refund row, ledger entries and the webhook event note.
+
+## D22. Rate limiting in Mongo, fixed windows
+
+Context: login, register and webhook endpoints need abuse limits that hold across API replicas. Decision: one `ratelimits` collection, an atomic
+`findOneAndUpdate` upsert increments a counter per (key, fixed window), a TTL index removes old windows, over the limit is 429 + `Retry-After`.
+Limits: login per (email hash, IP) 10 and per IP 50 per 15 min, register per IP 20 per hour, webhooks per gateway 6000 per minute (checked before the
+signature); all configurable (`RL_*`). The client IP comes from `req.ip`; `TRUST_PROXY` is off unless a proxy that overwrites X-Forwarded-For is in front (nginx in compose).
+Trade-offs: fixed windows allow up to 2x the limit across a window boundary; one Mongo write per limited request (a Redis token bucket would be cheaper at scale, see docs/scaling.md);
+the per-(email, IP) key does not stop a distributed attack on one account, the per-IP key does not stop one IP behind a shared NAT from affecting its neighbours.

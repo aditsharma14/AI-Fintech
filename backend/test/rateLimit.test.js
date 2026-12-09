@@ -1,0 +1,122 @@
+// Mongo-backed rate limiting: login per (email, IP) and per IP, register per IP, webhooks per gateway; 429 + Retry-After.
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import request from 'supertest';
+import { startTestApp, stopTestApp } from './helpers/testApp.js';
+import { fakeGateway } from './helpers/fakeGateway.js';
+import { event, SECRETS } from './helpers/webhooks.js';
+import { signHeader } from '../src/lib/webhookSignature.js';
+import { createApp } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+
+beforeAll(async () => {
+  await startTestApp();
+});
+afterAll(stopTestApp);
+afterEach(() => vi.restoreAllMocks());
+
+/** @param {Record<string, string>} limits */
+const appWith = (limits) =>
+  createApp(loadConfig({ NODE_ENV: 'test', BCRYPT_COST: '4', ...limits }), {
+    gatewayClient: fakeGateway(),
+  });
+
+let n = 0;
+const email = () => `rl-${Date.now()}-${n++}@example.com`;
+const login = (
+  /** @type {import('express').Express} */ app,
+  /** @type {string} */ e,
+  ip = '1.1.1.1',
+) =>
+  request(app)
+    .post('/api/v1/auth/login')
+    .set('X-Forwarded-For', ip)
+    .send({ email: e, password: 'wrong-password' });
+
+describe('login', () => {
+  it('blocks the 4th attempt for the same (email, IP) with 429 and Retry-After, but not another email', async () => {
+    const app = appWith({ RL_LOGIN_EMAIL_IP_LIMIT: '3', TRUST_PROXY: '1' });
+    const e = email();
+    for (let i = 0; i < 3; i++) expect((await login(app, e)).status).toBe(401);
+    const blocked = await login(app, e);
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe('RATE_LIMITED');
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+    expect((await login(app, email())).status).toBe(401);
+    expect((await login(app, e, '2.2.2.2')).status).toBe(401); // same email from another IP has its own counter
+  });
+
+  it('limits per IP across different emails', async () => {
+    const app = appWith({ RL_LOGIN_IP_LIMIT: '4', TRUST_PROXY: '1' });
+    for (let i = 0; i < 4; i++) expect((await login(app, email(), '3.3.3.3')).status).toBe(401);
+    expect((await login(app, email(), '3.3.3.3')).status).toBe(429);
+    expect((await login(app, email(), '4.4.4.4')).status).toBe(401);
+  });
+
+  it('the window resets: allowed again after it passes', async () => {
+    const app = appWith({
+      RL_LOGIN_EMAIL_IP_LIMIT: '1',
+      RL_LOGIN_WINDOW_SECONDS: '60',
+      TRUST_PROXY: '1',
+    });
+    const e = email();
+    expect((await login(app, e)).status).toBe(401);
+    expect((await login(app, e)).status).toBe(429);
+    const real = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(real + 61_000);
+    expect((await login(app, e)).status).toBe(401);
+  });
+
+  it('concurrent attempts are counted exactly: 20 parallel with limit 5 -> 5 pass, 15 are 429', async () => {
+    const app = appWith({ RL_LOGIN_EMAIL_IP_LIMIT: '5', TRUST_PROXY: '1' });
+    const e = email();
+    const codes = (await Promise.all(Array.from({ length: 20 }, () => login(app, e)))).map(
+      (r) => r.status,
+    );
+    expect(codes.filter((c) => c === 401)).toHaveLength(5);
+    expect(codes.filter((c) => c === 429)).toHaveLength(15);
+  });
+
+  it('without TRUST_PROXY a spoofed X-Forwarded-For does not get a fresh counter', async () => {
+    const app = appWith({ RL_LOGIN_EMAIL_IP_LIMIT: '2' });
+    const e = email();
+    await login(app, e, '5.5.5.1');
+    await login(app, e, '5.5.5.2');
+    expect((await login(app, e, '5.5.5.3')).status).toBe(429);
+  });
+});
+
+describe('register', () => {
+  it('limits per IP', async () => {
+    const app = appWith({ RL_REGISTER_IP_LIMIT: '2', TRUST_PROXY: '1' });
+    const reg = () =>
+      request(app)
+        .post('/api/v1/auth/register')
+        .set('X-Forwarded-For', '6.6.6.6')
+        .send({ merchantName: 'M', email: email(), password: 'correct-horse-1' });
+    expect((await reg()).status).toBe(201);
+    expect((await reg()).status).toBe(201);
+    const blocked = await reg();
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBeDefined();
+  });
+});
+
+describe('webhooks', () => {
+  it('limits per gateway, independent of the signature, and does not affect other gateways', async () => {
+    const app = appWith({ RL_WEBHOOK_GATEWAY_LIMIT: '2' });
+    const send = (/** @type {string} */ gateway) => {
+      const body = JSON.stringify(event('payment.captured', { gatewayPaymentId: 'x', amount: 1 }));
+      return request(app)
+        .post(`/api/v1/webhooks/${gateway}`)
+        .set('content-type', 'application/json')
+        .set('x-aegis-signature', signHeader(SECRETS[/** @type {'swiftpay'} */ (gateway)], body))
+        .send(body);
+    };
+    expect((await send('swiftpay')).status).toBe(200);
+    expect((await send('swiftpay')).status).toBe(200);
+    const blocked = await send('swiftpay');
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBeDefined();
+    expect((await send('flakypay')).status).toBe(200);
+  });
+});

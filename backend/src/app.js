@@ -13,6 +13,7 @@ import { createMerchantWebhooksRouter } from './routes/merchantWebhooks.js';
 import { createLedgerRouter } from './routes/ledger.js';
 import { createAiClient } from './lib/aiClient.js';
 import { createGatewayClient } from './lib/gatewayClient.js';
+import { webhookLimit } from './middleware/webhookLimit.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './lib/errors.js';
 
@@ -27,9 +28,19 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   };
   const app = express();
   app.disable('x-powered-by');
+  // Only trust X-Forwarded-For when a known proxy sets it; otherwise clients could pick their own rate-limit key.
+  app.set(
+    'trust proxy',
+    config.TRUST_PROXY === 'false'
+      ? false
+      : Number.isNaN(Number(config.TRUST_PROXY))
+        ? config.TRUST_PROXY
+        : Number(config.TRUST_PROXY),
+  );
   // Webhooks need the exact raw bytes for signature checks, so they are mounted before the JSON parser.
   app.use(
     '/api/v1/webhooks',
+    webhookLimit(config),
     express.raw({ type: '*/*', limit: '256kb' }),
     createWebhooksRouter(config),
   );

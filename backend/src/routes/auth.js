@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ok } from '../lib/envelope.js';
 import { getValidated } from '../lib/requestContext.js';
+import { rateLimit, hashPart } from '../middleware/rateLimit.js';
 import { validate } from '../middleware/validate.js';
 import * as authService from '../services/authService.js';
 
@@ -33,14 +34,36 @@ function setRefreshCookie(config, res, token) {
 export function createAuthRouter(config) {
   const router = Router();
 
-  router.post('/register', validate('body', registerSchema), async (req, res) => {
+  const registerLimit = rateLimit({
+    name: 'register:ip',
+    limit: config.RL_REGISTER_IP_LIMIT,
+    windowSeconds: config.RL_REGISTER_WINDOW_SECONDS,
+    keyOf: (req) => String(req.ip),
+  });
+  const loginWindow = config.RL_LOGIN_WINDOW_SECONDS;
+  const loginLimits = [
+    rateLimit({
+      name: 'login:ip',
+      limit: config.RL_LOGIN_IP_LIMIT,
+      windowSeconds: loginWindow,
+      keyOf: (req) => String(req.ip),
+    }),
+    rateLimit({
+      name: 'login:email-ip',
+      limit: config.RL_LOGIN_EMAIL_IP_LIMIT,
+      windowSeconds: loginWindow,
+      keyOf: (req) => `${hashPart(String(req.body?.email ?? '').toLowerCase())}:${req.ip}`,
+    }),
+  ];
+
+  router.post('/register', registerLimit, validate('body', registerSchema), async (req, res) => {
     const body = /** @type {z.infer<typeof registerSchema>} */ (getValidated(req, 'body'));
     const { refreshToken, ...data } = await authService.register(config, body);
     setRefreshCookie(config, res, refreshToken);
     res.status(201).json(ok(data));
   });
 
-  router.post('/login', validate('body', loginSchema), async (req, res) => {
+  router.post('/login', ...loginLimits, validate('body', loginSchema), async (req, res) => {
     const body = /** @type {z.infer<typeof loginSchema>} */ (getValidated(req, 'body'));
     const { refreshToken, ...data } = await authService.login(config, body);
     setRefreshCookie(config, res, refreshToken);

@@ -17,6 +17,16 @@ const schema = z.object({
   AI_TIMEOUT_MS: z.coerce.number().int().default(2000),
   MOCKGW_URL: z.string().default('http://localhost:4000'),
   GATEWAY_TIMEOUT_MS: z.coerce.number().int().default(5000),
+  // Rate limits (D22). Tests default to "unlimited" so unrelated suites are not throttled.
+  RL_LOGIN_EMAIL_IP_LIMIT: z.coerce.number().int().default(10),
+  RL_LOGIN_IP_LIMIT: z.coerce.number().int().default(50),
+  RL_LOGIN_WINDOW_SECONDS: z.coerce.number().int().default(900),
+  RL_REGISTER_IP_LIMIT: z.coerce.number().int().default(20),
+  RL_REGISTER_WINDOW_SECONDS: z.coerce.number().int().default(3600),
+  RL_WEBHOOK_GATEWAY_LIMIT: z.coerce.number().int().default(6000),
+  RL_WEBHOOK_WINDOW_SECONDS: z.coerce.number().int().default(60),
+  // Express "trust proxy" setting; only enable behind a proxy that overwrites X-Forwarded-For (nginx in compose).
+  TRUST_PROXY: z.string().default('false'),
   BCRYPT_COST: z.coerce.number().int().min(4).max(14).default(10),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce
     .number()
@@ -34,6 +44,15 @@ const schema = z.object({
  */
 export function loadConfig(env = process.env) {
   const config = schema.parse(env);
+  if (config.NODE_ENV === 'test') {
+    for (const k of /** @type {const} */ ([
+      'RL_LOGIN_EMAIL_IP_LIMIT',
+      'RL_LOGIN_IP_LIMIT',
+      'RL_REGISTER_IP_LIMIT',
+      'RL_WEBHOOK_GATEWAY_LIMIT',
+    ]))
+      if (env[k] === undefined) config[k] = 1_000_000;
+  }
   // Private/internal webhook targets are only convenient in dev; production blocks them unless explicitly allowed.
   if (config.NODE_ENV === 'production' && env.ALLOW_PRIVATE_WEBHOOK_URLS === undefined) {
     config.ALLOW_PRIVATE_WEBHOOK_URLS = 'false';

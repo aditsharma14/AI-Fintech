@@ -27,6 +27,16 @@ export class GatewayError extends AppError {
   }
 }
 
+/** 429 with the number of seconds until the caller may retry (sent as Retry-After). */
+export class RateLimitedError extends AppError {
+  /** @param {number} retryAfterSeconds */
+  constructor(retryAfterSeconds) {
+    super(429, 'RATE_LIMITED', 'Too many requests, retry later');
+    this.name = 'RateLimitedError';
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 /** @param {string} message @param {string} [code] */
 export const badRequest = (message, code = 'BAD_REQUEST') => new AppError(400, code, message);
 /** @param {string} [message] */

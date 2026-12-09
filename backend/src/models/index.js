@@ -11,6 +11,7 @@ import './payment.js';
 import './outboxEvent.js';
 import './idempotencyKey.js';
 import './refund.js';
+import './rateLimit.js';
 import './webhookEvent.js';
 import './webhookEndpoint.js';
 import './webhookDelivery.js';
