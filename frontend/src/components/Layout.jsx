@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { ThemeToggle } from './kit/index.js';
+import { LiveIndicator, useLiveUpdates } from './LiveUpdates.jsx';
 
 const links = [
   ['/payments', 'Payments'],
@@ -18,6 +19,7 @@ const links = [
 export function Layout() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const live = useLiveUpdates();
   return (
     <div>
       <a
@@ -63,6 +65,7 @@ export function Layout() {
             <span className="break-all text-muted">
               {user?.email} ({user?.role})
             </span>
+            <LiveIndicator state={live} />
             <ThemeToggle />
             <button className="min-h-6 min-w-6 px-1 underline" onClick={logout}>
               Log out

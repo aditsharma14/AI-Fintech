@@ -26,11 +26,11 @@ describe('the document', () => {
     }
   });
 
-  it('documents every route declared in src/routes (metrics is Prometheus text and docs serves the document itself, so neither is in the JSON API)', () => {
+  it('documents every route declared in src/routes (metrics is Prometheus text, docs serves the document itself and paymentStream is text/event-stream, so none of them is in the JSON API)', () => {
     const dir = new URL('../src/routes/', import.meta.url);
     let declared = 0;
     for (const f of readdirSync(dir).filter(
-      (f) => f.endsWith('.js') && f !== 'metrics.js' && f !== 'docs.js',
+      (f) => f.endsWith('.js') && f !== 'metrics.js' && f !== 'docs.js' && f !== 'paymentStream.js',
     )) {
       declared += (
         readFileSync(new URL(f, dir), 'utf8').match(

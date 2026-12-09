@@ -1,0 +1,94 @@
+// Live payment status over Server-Sent Events (F3): one stream per client, scoped to the caller's merchant, resumable with Last-Event-ID.
+import { Router } from 'express';
+import { AppError } from '../lib/errors.js';
+import { getPrincipal } from '../lib/requestContext.js';
+import { authenticate, requirePermission } from '../middleware/auth.js';
+import * as paymentRepo from '../repositories/paymentRepo.js';
+
+/** Open streams per merchant; a stream decrements when its socket closes, however it closes. @type {Map<string, number>} */
+const open = new Map();
+export const openStreams = (/** @type {string} */ merchantId) => open.get(merchantId) ?? 0;
+
+/** Mongo resume tokens travel as base64url JSON in the SSE id. @param {unknown} token */
+const encode = (token) => Buffer.from(JSON.stringify(token)).toString('base64url');
+/** @param {string | undefined} id */
+function decode(id) {
+  if (!id) return undefined;
+  try {
+    const t = JSON.parse(Buffer.from(id, 'base64url').toString('utf8'));
+    return t && typeof t === 'object' && typeof t._data === 'string' ? t : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** @param {import('../config.js').Config} config */
+export function createPaymentStreamRouter(config) {
+  const router = Router();
+  router.use(authenticate(config), requirePermission('payments:read'));
+
+  router.get('/', async (req, res) => {
+    const { merchantId } = getPrincipal(req);
+    if (openStreams(merchantId) >= config.SSE_MAX_STREAMS_PER_MERCHANT)
+      throw new AppError(429, 'TOO_MANY_STREAMS', 'Too many open live streams for this merchant');
+    open.set(merchantId, openStreams(merchantId) + 1);
+
+    res.status(200).set({
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+      'x-accel-buffering': 'no', // nginx must not buffer the stream
+    });
+    res.flushHeaders();
+
+    const resumeAfter = decode(req.header('last-event-id'));
+    /** @type {any} Mongoose bundles its own mongodb typings, so the stream type is not nameable here. */
+    let stream;
+    let closed = false;
+    const timers = /** @type {NodeJS.Timeout[]} */ ([]);
+    const write = (/** @type {string} */ chunk) => {
+      if (!closed) res.write(chunk);
+    };
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      timers.forEach(clearTimeout);
+      timers.forEach(clearInterval);
+      void stream?.close().catch(() => {});
+      open.set(merchantId, Math.max(0, openStreams(merchantId) - 1));
+      res.end();
+    };
+    res.on('close', close);
+
+    /** @param {unknown} token */
+    const start = (token) => {
+      stream = paymentRepo.watchStatusChanges(merchantId, token);
+      stream.on('change', (/** @type {any} */ c) => {
+        const status = c.fullDocument?.status;
+        if (
+          c.operationType === 'update' &&
+          !('status' in (c.updateDescription?.updatedFields ?? {}))
+        )
+          return;
+        if (!status) return;
+        write(
+          `id: ${encode(c._id)}\nevent: payment\ndata: ${JSON.stringify({ id: String(c.fullDocument._id), status, version: c.fullDocument.version ?? 0 })}\n\n`,
+        );
+      });
+      stream.on('error', () => {
+        // A resume token that fell out of the oplog: carry on live and tell the client to refetch what it may have missed.
+        if (token) {
+          void stream?.close().catch(() => {});
+          write('event: reset\ndata: {}\n\n');
+          start(undefined);
+        } else close();
+      });
+    };
+    start(resumeAfter);
+    write(`event: ready\ndata: ${JSON.stringify({ resumed: Boolean(resumeAfter) })}\n\n`);
+    timers.push(setInterval(() => write(': hb\n\n'), config.SSE_HEARTBEAT_MS));
+    // Access tokens expire, so a stream does not outlive its welcome: the client reconnects with a fresh token and Last-Event-ID.
+    timers.push(setTimeout(close, config.SSE_MAX_AGE_MS));
+  });
+  return router;
+}

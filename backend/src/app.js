@@ -10,6 +10,7 @@ import { createPaymentsRouter } from './routes/payments.js';
 import { createRefundsRouter } from './routes/refunds.js';
 import { createWebhooksRouter } from './routes/webhooks.js';
 import { createMerchantWebhooksRouter } from './routes/merchantWebhooks.js';
+import { createPaymentStreamRouter } from './routes/paymentStream.js';
 import { createInvestigationsRouter } from './routes/investigations.js';
 import { createCopilotRouter } from './routes/copilot.js';
 import { createReconciliationRouter } from './routes/reconciliation.js';
@@ -76,6 +77,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   app.use('/api/v1/auth', createAuthRouter(config));
   app.use('/api/v1/api-keys', createApiKeysRouter(config));
   app.use('/api/v1/orders', createOrdersRouter(config, deps));
+  app.use('/api/v1/payments/stream', createPaymentStreamRouter(config)); // before /payments so "stream" is not read as an id
   app.use('/api/v1/payments', createRefundsRouter(config, deps));
   app.use('/api/v1/payments', createPaymentsRouter(config));
   app.use('/api/v1', createMerchantWebhooksRouter(config));

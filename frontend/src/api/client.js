@@ -8,6 +8,7 @@ let onAuthLost = null;
 export const setAccessToken = (/** @type {string | null} */ t) => {
   accessToken = t;
 };
+export const getAccessToken = () => accessToken;
 export const setOnAuthLost = (/** @type {(() => void) | null} */ fn) => {
   onAuthLost = fn;
 };

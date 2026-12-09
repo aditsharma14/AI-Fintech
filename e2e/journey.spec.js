@@ -24,6 +24,11 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
   await expect(page.getByRole('heading', { name: 'Payments' })).toBeVisible();
   await expectAccessible(page, 'payments (empty)');
 
+  // A second tab watches the payments list: it must update by itself when the payment is captured (live stream, no reload).
+  const watch = await context.newPage();
+  await watch.goto('/payments');
+  await expect(watch.getByRole('status').filter({ hasText: 'Live' })).toBeVisible();
+
   // Create an order and a payment, then pay on the mock hosted checkout (opens in a new tab).
   await page.getByRole('link', { name: 'Test checkout', exact: true }).click();
   await expectAccessible(page, 'test checkout');
@@ -36,21 +41,16 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
   await expect(checkout.getByText('captured', { exact: true })).toBeVisible();
   await checkout.close();
 
-  // The webhook captures the payment; the list shows it with the amount in en-IN format.
+  // The webhook captures the payment: the watching tab shows it without a reload, then the list shows it with the amount in en-IN format.
+  await expect(
+    watch
+      .locator('span')
+      .filter({ hasText: /^captured$/ })
+      .first(),
+  ).toBeVisible({ timeout: 60000 });
+  await watch.close();
   await page.getByRole('link', { name: 'Payments', exact: true }).click();
-  const row = page.getByRole('link', { name: /^[0-9a-f]{8}$/ }).first();
-  await expect(row).toBeVisible();
-  await expect(async () => {
-    await page.reload();
-    await expect(
-      page
-        .locator('span')
-        .filter({ hasText: /^captured$/ })
-        .first(),
-    ).toBeVisible({
-      timeout: 2000,
-    });
-  }).toPass({ timeout: 60000 });
+  await expect(page.getByRole('link', { name: /^[0-9a-f]{8}$/ }).first()).toBeVisible();
   await expect(page.getByText('₹499.00').first()).toBeVisible();
   await expectAccessible(page, 'payments (with data)');
 

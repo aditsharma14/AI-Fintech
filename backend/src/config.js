@@ -16,6 +16,10 @@ const schema = z.object({
   AI_INTERNAL_TOKEN: z.string().default('dev-internal-token'),
   AI_TIMEOUT_MS: z.coerce.number().int().default(2000),
   COPILOT_TIMEOUT_MS: z.coerce.number().int().default(30000),
+  // Live payment status stream (F3): heartbeat so proxies keep the connection, a cap per merchant, and a maximum age after which the client reconnects with a fresh token.
+  SSE_HEARTBEAT_MS: z.coerce.number().int().default(15000),
+  SSE_MAX_STREAMS_PER_MERCHANT: z.coerce.number().int().default(5),
+  SSE_MAX_AGE_MS: z.coerce.number().int().default(600000),
   MOCKGW_URL: z.string().default('http://localhost:4000'),
   GATEWAY_TIMEOUT_MS: z.coerce.number().int().default(5000),
   // Rate limits (D22). Tests default to "unlimited" so unrelated suites are not throttled.

@@ -3,22 +3,27 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 vi.mock('../src/auth/AuthContext.jsx', () => ({
   useAuth: () => ({ user: { email: 'a@b.co', role: 'owner' }, logout: vi.fn() }),
 }));
+// The live stream has its own tests; here it must not touch the network.
+vi.mock('../src/lib/paymentStream.js', () => ({ connectPaymentStream: () => ({ close() {} }) }));
 import { Layout } from '../src/components/Layout.jsx';
 
 const renderAt = (path) =>
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route path="/payments" element={<h1>Payments page</h1>} />
-          <Route path="/ledger" element={<h1>Ledger page</h1>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/payments" element={<h1>Payments page</h1>} />
+            <Route path="/ledger" element={<h1>Ledger page</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 describe('Layout', () => {

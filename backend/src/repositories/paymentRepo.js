@@ -173,3 +173,22 @@ export const recentAmounts = async (merchantId, beforeId, limit) =>
       .select({ amount: 1 })
       .lean()
   ).map((p) => p.amount);
+
+/**
+ * A change stream of status changes (and inserts) for one merchant's payments, so every process that writes payments is seen.
+ * Each change carries Mongo's resume token as `_id`, which the SSE route hands out as the event id.
+ * @param {string} merchantId @param {unknown} [resumeAfter]
+ */
+export function watchStatusChanges(merchantId, resumeAfter) {
+  return Payment.watch(
+    [
+      {
+        $match: {
+          operationType: { $in: ['insert', 'update', 'replace'] },
+          'fullDocument.merchantId': new mongoose.Types.ObjectId(merchantId),
+        },
+      },
+    ],
+    { fullDocument: 'updateLookup', ...(resumeAfter ? { resumeAfter } : {}) },
+  );
+}
