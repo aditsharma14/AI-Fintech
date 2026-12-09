@@ -56,7 +56,10 @@ export function list(merchantId, f, limit, before) {
 /** Non-tenant lookups are only for gateway callbacks, where the payment itself identifies the merchant. */
 /** @param {string} gateway @param {string} gatewayPaymentId @param {Session} [session] */
 export const findByGatewayId = (gateway, gatewayPaymentId, session) =>
-  Payment.findOne({ gateway, gatewayPaymentId }).session(session ?? null);
+  Payment.findOne({
+    gateway: /** @type {'swiftpay' | 'flakypay' | 'upislow'} */ (gateway), // validated against GATEWAYS by the caller
+    gatewayPaymentId,
+  }).session(session ?? null);
 
 /**
  * Atomically reserves refund capacity: succeeds only if refunded + pending + amount stays within the captured amount.

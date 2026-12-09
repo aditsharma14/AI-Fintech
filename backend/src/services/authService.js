@@ -18,7 +18,7 @@ function signAccessToken(config, user) {
   });
 }
 
-/** @param {Config} config @param {{ _id: unknown, merchantId: unknown, role: string }} user @param {string} familyId */
+/** @param {Config} config @param {{ _id: string | import('mongoose').Types.ObjectId, merchantId: string | import('mongoose').Types.ObjectId, role: string }} user @param {string} familyId */
 async function issueTokens(config, user, familyId) {
   const refreshToken = randomToken();
   await repo.createRefreshToken({

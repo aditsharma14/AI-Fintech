@@ -193,3 +193,8 @@ Trade-off: a payment's risk fields are empty for a couple of seconds after creat
 
 Decision: `npm audit --audit-level=high` for the root, backend and frontend trees and `pip-audit -r ai/requirements.txt` run in CI. Result at the time of adding: 0 npm vulnerabilities and no known Python vulnerabilities in the unpinned `requirements.txt` (versions resolved at install time).
 Trade-off: a new advisory can turn the build red without a code change; that is intended. `requirements.txt` is not pinned, so the audited versions are whatever pip resolves in CI.
+
+## D28. Backend dependency upgrade to clear audit findings
+
+Context: the first CI run of D27 failed on real advisories in the backend tree (mongodb via mongoose 8 and mongodb-memory-server 10, tinypool/vite/esbuild via vitest 2, zod 3). A local `npm audit` earlier printed nothing for the backend and was misread as clean; CI caught it.
+Decision: mongoose 9 (mongodb driver 7), zod 4 (the frontend already used it), vitest 5 + vite 8 + mongodb-memory-server 12, `@types/node` 24. No source changes were needed beyond a few JSDoc types that mongoose 9 types more strictly; all 286 backend tests pass unchanged on the new stack.

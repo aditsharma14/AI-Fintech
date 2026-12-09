@@ -11,7 +11,7 @@ export async function createMerchant(name, session) {
   return doc;
 }
 
-/** @param {{merchantId: unknown, email: string, passwordHash: string, role: string}} data @param {Session} session */
+/** @param {{merchantId: string | import('mongoose').Types.ObjectId, email: string, passwordHash: string, role: 'owner' | 'developer' | 'viewer'}} data @param {Session} session */
 export async function createUser(data, session) {
   const [doc] = await User.create([data], { session });
   return doc;
@@ -23,7 +23,7 @@ export const findUserByEmail = (email) => User.findOne({ email: email.toLowerCas
 /** @param {string} id */
 export const findUserById = (id) => User.findById(id);
 
-/** @param {{merchantId: unknown, userId: unknown, tokenHash: string, familyId: string, expiresAt: Date}} data */
+/** @param {{merchantId: string | import('mongoose').Types.ObjectId, userId: string | import('mongoose').Types.ObjectId, tokenHash: string, familyId: string, expiresAt: Date}} data */
 export const createRefreshToken = (data) => RefreshToken.create(data);
 
 /** @param {string} tokenHash */
