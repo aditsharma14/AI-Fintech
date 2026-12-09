@@ -30,7 +30,7 @@
 - [x] P2-1 reconciliation
 - [x] P2-2 balance snapshots
 - [x] P2-3 observability
-- [ ] P2-4 load benchmark
+- [x] P2-4 load benchmark
 - [ ] P2-5 domain fraud features
 - [ ] P3-1 failure-modes.md
 - [ ] P3-2 threat-model.md

@@ -221,3 +221,8 @@ forwarded to the mock gateway, the AI service (Flask logs it and echoes it), mer
 Metrics are a ~60-line Prometheus text exposition at `GET /metrics` (bearer token via `METRICS_TOKEN`): HTTP request counter and duration histogram per route template, and gauges computed from MongoDB on each scrape (payments by gateway and status, webhook events and oldest deferred age, outbox events and oldest pending age, refunds and oldest unsettled age, open reconciliation exceptions),
 so they are correct across processes; compose runs Prometheus scraping the API.
 Trade-offs / not done: this is OTel-compatible propagation, NOT the OTel SDK: there are no spans, no timings per hop and no collector or trace backend, so you can grep one trace id across logs but not view a waterfall. Gauges that count by status scan the status index on every scrape (fine at this size, see docs/scaling.md). The worker exposes no metrics endpoint of its own. The scrape token in `docker/prometheus.yml` is a dev-only value.
+
+## D32. Benchmark in CI, with the limits stated
+
+Context: there is no Docker on the dev machine, so a compose benchmark can only run in CI. Decision: `bench/` (autocannon, a separate package, dev-only dependency with its own lockfile; `npm audit` for it is not part of the CI audit step) is run by a manual `bench` workflow on a GitHub-hosted VM, and the result JSON is committed.
+Why: real numbers with machine specs and caveats beat estimates. Trade-off: the load generator shares the VM with the system under test, so throughput is pessimistic; the first run exposed a hot-merchant contention problem in webhook ingest (see bench/README.md and docs/scaling.md).
