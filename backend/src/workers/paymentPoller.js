@@ -1,5 +1,6 @@
 // Poller: asks the gateway about payments stuck in pending, applies the answer, expires after 15 minutes.
 import mongoose from 'mongoose';
+import { withCountedTransaction } from '../db/transaction.js';
 import { logger } from '../lib/logger.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as settlement from '../services/settlementService.js';
@@ -48,7 +49,7 @@ async function applyOutcome(paymentId, outcome) {
   const session = await mongoose.startSession();
   try {
     let applied = false;
-    await session.withTransaction(async () => {
+    await withCountedTransaction(session, 'poller_outcome', async () => {
       applied = false;
       const payment = await paymentRepo.findByIdAnyMerchant(paymentId, session);
       // A webhook may have settled it since we listed candidates: then there is nothing to do.

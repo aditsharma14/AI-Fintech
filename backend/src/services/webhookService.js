@@ -1,5 +1,6 @@
 // Inbound gateway webhooks: verify, store raw, process exactly once in effect, defer what arrives too early.
 import mongoose from 'mongoose';
+import { withCountedTransaction } from '../db/transaction.js';
 import { z } from 'zod';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
 import { GATEWAYS } from '../lib/gateways.js';
@@ -80,7 +81,7 @@ export async function processEvent(eventId) {
   try {
     /** @type {string} */
     let finalStatus = 'noop';
-    await session.withTransaction(async () => {
+    await withCountedTransaction(session, 'webhook_event', async () => {
       finalStatus = 'noop';
       const event = await eventRepo.claim(eventId, session);
       if (!event) return;

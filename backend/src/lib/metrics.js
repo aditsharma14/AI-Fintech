@@ -30,6 +30,27 @@ export function observeHttp(method, route, status, seconds) {
   httpDurations.set(dKey, d);
 }
 
+/** @type {Map<string, { name: string, labels: Record<string, string>, value: number }>} */
+const counters = new Map();
+const COUNTER_HELP = {
+  aegis_txn_attempts_total:
+    'Mongo transaction attempts by name (an attempt after the first is a retry).',
+  aegis_txn_retries_total:
+    'Mongo transaction retries after a transient error such as a write conflict, by name.',
+};
+
+/** In-process counter; each API/worker process exposes only its own (Prometheus sums them). @param {string} name @param {Record<string, string>} labels */
+export function incCounter(name, labels, by = 1) {
+  const key = name + JSON.stringify(labels);
+  const c = counters.get(key) ?? { name, labels, value: 0 };
+  c.value += by;
+  counters.set(key, c);
+}
+
+/** Current value of a counter series, for tests and the contention harness. @param {string} name @param {Record<string, string>} labels */
+export const counterSnapshot = (name, labels) =>
+  counters.get(name + JSON.stringify(labels))?.value ?? 0;
+
 /** @typedef {{ name: string, help: string, type: 'gauge' | 'counter', samples: Array<{ labels: Record<string, string>, value: number }> }} Family */
 
 /** @param {Family[]} families gauges collected from the database for this scrape */
@@ -39,6 +60,11 @@ export function renderMetrics(families) {
   for (const f of families) {
     out.push(`# HELP ${f.name} ${f.help}`, `# TYPE ${f.name} ${f.type}`);
     for (const s of f.samples) out.push(`${f.name}${fmtLabels(s.labels)} ${s.value}`);
+  }
+  for (const [name, help] of Object.entries(COUNTER_HELP)) {
+    out.push(`# HELP ${name} ${help}`, `# TYPE ${name} counter`);
+    for (const c of counters.values())
+      if (c.name === name) out.push(`${name}${fmtLabels(c.labels)} ${c.value}`);
   }
   out.push(
     '# HELP aegis_http_requests_total HTTP requests by method, route template and status.',

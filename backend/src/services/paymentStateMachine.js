@@ -1,5 +1,6 @@
 // The ONLY module allowed to change payment.status: explicit transition table + atomic apply (rule 3, 6).
 import mongoose from 'mongoose';
+import { withCountedTransaction } from '../db/transaction.js';
 import { AppError, conflict, notFound } from '../lib/errors.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as outboxRepo from '../repositories/outboxRepo.js';
@@ -53,7 +54,7 @@ export async function transition(merchantId, paymentId, to, opts) {
   try {
     /** @type {Awaited<ReturnType<typeof applyTransition>> | undefined} */
     let result;
-    await session.withTransaction(async () => {
+    await withCountedTransaction(session, 'transition', async () => {
       result = await applyTransition(merchantId, paymentId, to, opts, session);
     });
     if (!result) throw new Error('transition produced no result');

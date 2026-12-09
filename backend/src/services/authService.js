@@ -1,5 +1,6 @@
 // Auth rules: register, login, refresh rotation with reuse detection, logout.
 import bcrypt from 'bcryptjs';
+import { withCountedTransaction } from '../db/transaction.js';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { conflict, unauthorized } from '../lib/errors.js';
@@ -46,7 +47,7 @@ export async function register(config, input) {
   try {
     /** @type {Awaited<ReturnType<typeof repo.createUser>> | undefined} */
     let user;
-    await session.withTransaction(async () => {
+    await withCountedTransaction(session, 'register', async () => {
       const merchant = await repo.createMerchant(input.merchantName, session);
       await ledgerService.createChart(String(merchant._id), session);
       user = await repo.createUser(

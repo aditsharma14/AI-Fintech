@@ -1,5 +1,6 @@
 // Three-way reconciliation: gateway settlement file vs our ledger vs the bank statement (D29).
 import mongoose from 'mongoose';
+import { withCountedTransaction } from '../db/transaction.js';
 import { computeFees } from '../lib/fees.js';
 import * as ledgerService from './ledgerService.js';
 import { Payment } from '../models/payment.js';
@@ -32,7 +33,7 @@ async function settle(payment, net) {
   const session = await mongoose.startSession();
   try {
     let done = false;
-    await session.withTransaction(async () => {
+    await withCountedTransaction(session, 'settle', async () => {
       done = false;
       const claimed = await Payment.updateOne(
         { _id: payment._id, settledAt: { $exists: false } },

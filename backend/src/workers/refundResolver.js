@@ -1,5 +1,6 @@
 // Refund resolver: settles refunds whose gateway outcome is unknown or whose request never got an answer (crash window).
 import mongoose from 'mongoose';
+import { withCountedTransaction } from '../db/transaction.js';
 import { GatewayError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
@@ -58,7 +59,7 @@ async function applyProcessed(refundId, gatewayRefundId) {
   const session = await mongoose.startSession();
   try {
     let applied = false;
-    await session.withTransaction(async () => {
+    await withCountedTransaction(session, 'refund_resolve', async () => {
       applied = false;
       const refund = await refundRepo.findById(refundId, session);
       if (!refund || !['pending', 'unknown'].includes(refund.status)) return; // a webhook beat us to it

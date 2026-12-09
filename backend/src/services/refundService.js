@@ -1,5 +1,6 @@
 // Refund rules: reserve capacity atomically, post the reservation, undo it if the gateway rejects.
 import mongoose from 'mongoose';
+import { withCountedTransaction } from '../db/transaction.js';
 import { badRequest, conflict, notFound, GatewayError } from '../lib/errors.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
@@ -16,7 +17,7 @@ export async function reserveRefund(merchantId, paymentId, amount, reason) {
   try {
     /** @type {Awaited<ReturnType<typeof refundRepo.create>> | undefined} */
     let refund;
-    await session.withTransaction(async () => {
+    await withCountedTransaction(session, 'refund_reserve', async () => {
       refund = await reserveRefundIn(session, merchantId, paymentId, amount, reason);
     });
     if (!refund) throw new Error('refund reservation produced no refund');
@@ -141,7 +142,7 @@ export async function requestRefund(deps, merchantId, paymentId, input) {
 export async function cancelReservation(merchantId, refundId) {
   const session = await mongoose.startSession();
   try {
-    await session.withTransaction(async () => {
+    await withCountedTransaction(session, 'refund_cancel', async () => {
       const failed = await refundRepo.settle(refundId, 'failed', session);
       if (!failed) return; // already settled by a webhook; nothing to undo
       if (!failed.orphan)
