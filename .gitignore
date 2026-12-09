@@ -13,3 +13,5 @@ __pycache__/
 *.joblib
 ai/data/
 .ipynb_checkpoints/
+.stryker-tmp/
+reports/
