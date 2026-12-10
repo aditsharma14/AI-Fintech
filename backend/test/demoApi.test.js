@@ -72,7 +72,17 @@ describe('demo API conforms to the OpenAPI document', () => {
 
     await call('GET', '/api-keys');
     const key = await call('POST', '/api-keys', { name: 'k' });
+    const rotated = await call('POST', `/api-keys/${key.body.data.id}/rotate`, {
+      overlapSeconds: 60,
+    });
+    expect(rotated.body.data.replaces).toBe(key.body.data.id);
     await call('DELETE', `/api-keys/${key.body.data.id}`);
+    const trail = await call('GET', '/audit-log', undefined, { limit: '20' });
+    expect(trail.body.data.map((/** @type {any} */ e) => e.action)).toEqual([
+      'api_key.revoke',
+      'api_key.rotate',
+      'api_key.create',
+    ]);
     await call('GET', '/webhook-endpoint');
     await call('PUT', '/webhook-endpoint', { url: 'https://example.com/h', rotateSecret: true });
     await call('GET', '/webhook-deliveries', undefined, { limit: '20' });

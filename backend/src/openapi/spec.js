@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import * as s from './schemas.js';
 import * as apiKeys from '../routes/apiKeys.js';
+import * as auditLog from '../routes/auditLog.js';
 import * as auth from '../routes/auth.js';
 import * as ledger from '../routes/ledger.js';
 import * as hooks from '../routes/merchantWebhooks.js';
@@ -127,6 +128,31 @@ export const OPERATIONS = [
     summary: 'List API keys',
     permission: 'apikeys:read',
     data: z.array(s.apiKey),
+  },
+  {
+    method: 'post',
+    path: '/api-keys/{id}/rotate',
+    id: 'rotateApiKey',
+    tag: 'API keys',
+    summary: 'Replace an API key; the old one keeps working for the overlap window',
+    permission: 'apikeys:manage',
+    pathParams: ['id'],
+    body: apiKeys.rotateSchema,
+    status: 201,
+    data: s.apiKeyRotated,
+    notes:
+      'The new secret is shown once. overlapSeconds defaults to 24 hours, at most 7 days; 0 retires the old key immediately.',
+  },
+  {
+    method: 'get',
+    path: '/audit-log',
+    id: 'listAuditLog',
+    tag: 'Audit',
+    summary: 'Administrative actions (who changed what, before and after)',
+    permission: 'audit:read',
+    query: auditLog.listSchema,
+    list: true,
+    data: s.auditEntry,
   },
   {
     method: 'delete',

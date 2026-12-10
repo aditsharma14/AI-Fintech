@@ -9,6 +9,10 @@ const schema = z.object({
   WEBHOOK_SECRET_SWIFTPAY: z.string().default('whsec_dev_swiftpay'),
   WEBHOOK_SECRET_FLAKYPAY: z.string().default('whsec_dev_flakypay'),
   WEBHOOK_SECRET_UPISLOW: z.string().default('whsec_dev_upislow'),
+  // During a rotation the gateway may still sign with the old secret: set the previous one for the overlap, then remove it.
+  WEBHOOK_SECRET_SWIFTPAY_PREVIOUS: z.string().optional(),
+  WEBHOOK_SECRET_FLAKYPAY_PREVIOUS: z.string().optional(),
+  WEBHOOK_SECRET_UPISLOW_PREVIOUS: z.string().optional(),
   OUTBOX_BASE_DELAY_MS: z.coerce.number().int().default(5000),
   OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().default(6),
   ALLOW_PRIVATE_WEBHOOK_URLS: z.enum(['true', 'false']).default('true'),
@@ -87,13 +91,13 @@ export function loadConfig(env = process.env) {
 
 /** @typedef {ReturnType<typeof loadConfig>} Config */
 
-/** @param {Config} config @param {string} gateway @returns {string | undefined} */
+/** Every secret currently valid for a gateway, current first; empty overlap means one entry. @param {Config} config @param {string} gateway @returns {string[] | undefined} */
 export function webhookSecretFor(config, gateway) {
-  /** @type {Record<string, string>} */
+  /** @type {Record<string, Array<string | undefined>>} */
   const secrets = {
-    swiftpay: config.WEBHOOK_SECRET_SWIFTPAY,
-    flakypay: config.WEBHOOK_SECRET_FLAKYPAY,
-    upislow: config.WEBHOOK_SECRET_UPISLOW,
+    swiftpay: [config.WEBHOOK_SECRET_SWIFTPAY, config.WEBHOOK_SECRET_SWIFTPAY_PREVIOUS],
+    flakypay: [config.WEBHOOK_SECRET_FLAKYPAY, config.WEBHOOK_SECRET_FLAKYPAY_PREVIOUS],
+    upislow: [config.WEBHOOK_SECRET_UPISLOW, config.WEBHOOK_SECRET_UPISLOW_PREVIOUS],
   };
-  return secrets[gateway];
+  return secrets[gateway]?.flatMap((s) => (s ? [s] : []));
 }

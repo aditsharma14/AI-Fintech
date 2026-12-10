@@ -35,10 +35,22 @@ export const apiKey = z.object({
   id,
   name: z.string(),
   prefix: z.string(),
+  scopes: z.array(z.string()),
   createdAt: date,
   revoked: z.boolean(),
+  expiresAt: date.nullable(),
 });
 export const apiKeyCreated = apiKey.extend({ secret: z.string() });
+export const apiKeyRotated = apiKeyCreated.extend({ replaces: id });
+export const auditEntry = z.object({
+  id,
+  actor: z.object({ kind: z.enum(['user', 'apikey']), id: z.string() }),
+  action: z.string(),
+  target: z.object({ type: z.string(), id: z.string() }),
+  before: z.unknown().nullable(),
+  after: z.unknown().nullable(),
+  createdAt: date,
+});
 export const order = z.object({
   id,
   amount: paise,

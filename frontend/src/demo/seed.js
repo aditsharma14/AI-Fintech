@@ -10,6 +10,15 @@ const FEE = 0.02;
 const GST = 0.18;
 
 const MIN = 60_000;
+export const DEMO_SCOPES = [
+  'payments:read',
+  'payments:create',
+  'refunds:create',
+  'ledger:read',
+  'webhooks:read',
+  'webhooks:manage',
+  'apikeys:read',
+];
 const PAID = ['captured', 'partially_refunded', 'refunded'];
 
 /** @typedef {{ db: any, now: number }} Seed */
@@ -193,13 +202,11 @@ function exceptionFor({ now }, p, { reason, actual, createdAgo }) {
   };
 }
 
-/** @param {number} now */
-export function createSeed(now = Date.now()) {
-  counter = 0;
+/** The empty store with the merchant's user, one API key and the webhook endpoint. @param {number} now */
+function emptyStore(now) {
   const merchantId = oid();
   const user = { id: oid(), email: 'demo@aegis.example', role: 'owner', merchantId };
-  /** @type {any} */
-  const db = {
+  return {
     user,
     password: 'demo-password',
     orders: [],
@@ -213,6 +220,8 @@ export function createSeed(now = Date.now()) {
         id: oid(),
         name: 'Demo key',
         prefix: 'ak_demo1',
+        scopes: DEMO_SCOPES,
+        expiresAt: null,
         createdAt: iso(now - 3 * 86400_000),
         revoked: false,
       },
@@ -224,7 +233,15 @@ export function createSeed(now = Date.now()) {
     },
     investigations: [],
     evidencePacks: [],
+    audit: [],
   };
+}
+
+/** @param {number} now */
+export function createSeed(now = Date.now()) {
+  counter = 0;
+  /** @type {any} */
+  const db = emptyStore(now);
   const s = { db, now };
   seedPayments(s);
   const byStatus = (/** @type {string} */ status) =>

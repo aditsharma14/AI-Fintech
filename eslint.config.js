@@ -15,6 +15,7 @@ export default [
       '**/playwright-report/**',
       '**/coverage/**',
       '.mongo/**',
+      '**/.stryker-tmp/**',
     ],
   },
   js.configs.recommended,

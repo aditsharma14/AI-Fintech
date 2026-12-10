@@ -2,12 +2,32 @@
   "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker/master/packages/core/schema/stryker-schema.json",
   "testRunner": "vitest",
   "coverageAnalysis": "perTest",
-  "mutate": ["src/services/paymentStateMachine.js"],
-  "reporters": ["clear-text", "json"],
-  "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
-  "thresholds": { "high": 90, "low": 85, "break": 85 },
+  "mutate": [
+    "src/services/ledgerService.js",
+    "src/services/paymentStateMachine.js",
+    "src/services/refundService.js",
+    "src/services/settlementService.js",
+    "src/middleware/idempotency.js",
+    "src/services/webhookService.js",
+    "src/lib/ssrf.js",
+    "src/middleware/rateLimit.js"
+  ],
+  "reporters": ["clear-text", "json", "progress-append-only"],
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "thresholds": {
+    "high": 90,
+    "low": 85,
+    "break": 85
+  },
   "timeoutMS": 60000,
   "concurrency": 2,
   "ignoreStatic": true,
-  "tempDirName": ".stryker-tmp"
+  "tempDirName": ".stryker-tmp",
+  "incremental": true,
+  "incrementalFile": "reports/stryker-incremental.json",
+  "vitest": {
+    "configFile": "vitest.stryker.config.js"
+  }
 }

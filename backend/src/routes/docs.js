@@ -1,5 +1,7 @@
-// API docs: the OpenAPI document as JSON, plus a plain HTML page and stylesheet rendered from it (no scripts, CSP-safe).
+// API docs: the OpenAPI document as JSON, plus an HTML page rendered from it. The page's one inline style and script carry a
+// per-request nonce (lib/csp.js), so the policy needs no 'unsafe-inline'.
 import { Router } from 'express';
+import { cspFor, newNonce } from '../lib/csp.js';
 import { buildSpec } from '../openapi/spec.js';
 
 const CSS = `body{font-family:system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem;line-height:1.5}
@@ -10,7 +12,9 @@ summary{cursor:pointer}code,pre{background:#f4f4f4;border-radius:4px;padding:.1r
 const esc = (/** @type {unknown} */ v) =>
   String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** @param {ReturnType<typeof buildSpec>} spec */
+const SCRIPT = `document.getElementById('expand').addEventListener('click',function(){document.querySelectorAll('details').forEach(function(d){d.open=true})})`;
+
+/** @param {ReturnType<typeof buildSpec>} spec @returns {(nonce: string) => string} */
 function renderPage(spec) {
   /** @type {Record<string, string[]>} */
   const byTag = {};
@@ -40,7 +44,8 @@ function renderPage(spec) {
   const sections = Object.entries(byTag)
     .map(([tag, items]) => `<h2>${esc(tag)}</h2>${items.join('')}`)
     .join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(spec.info.title)}</title><link rel="stylesheet" href="/api/v1/docs.css"></head><body><h1>${esc(spec.info.title)}</h1><p>${esc(spec.info.description)}</p><p><a href="/api/v1/openapi.json">openapi.json</a></p>${sections}</body></html>`;
+  return (nonce) =>
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(spec.info.title)}</title><style nonce="${nonce}">${CSS}</style></head><body><h1>${esc(spec.info.title)}</h1><p>${esc(spec.info.description)}</p><p><a href="/api/v1/openapi.json">openapi.json</a> · <button id="expand" type="button">Expand all</button></p>${sections}<script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
 
 export function createDocsRouter() {
@@ -51,16 +56,8 @@ export function createDocsRouter() {
     res.json(spec);
   });
   router.get('/docs', (_req, res) => {
-    res
-      .set(
-        'Content-Security-Policy',
-        "default-src 'none'; style-src 'self'; frame-ancestors 'none'",
-      )
-      .type('html')
-      .send(page);
-  });
-  router.get('/docs.css', (_req, res) => {
-    res.type('css').send(CSS);
+    const nonce = newNonce();
+    res.set('Content-Security-Policy', cspFor(nonce)).type('html').send(page(nonce));
   });
   return router;
 }

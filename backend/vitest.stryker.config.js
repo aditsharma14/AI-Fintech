@@ -1,0 +1,18 @@
+// Mutation-testing run: the normal config minus the two suites that read files outside backend/ (the frontend demo API and docker/alerts.yml),
+// which the Stryker sandbox does not copy. Neither exercises the mutated modules.
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
+import base from './vitest.config.js';
+
+export default mergeConfig(
+  base,
+  defineConfig({
+    test: {
+      exclude: [
+        ...configDefaults.exclude,
+        '.stryker-tmp/**',
+        'test/demoApi.test.js',
+        'test/alertRules.test.js',
+      ],
+    },
+  }),
+);

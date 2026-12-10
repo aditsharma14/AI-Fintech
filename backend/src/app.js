@@ -5,6 +5,7 @@ import { loadConfig } from './config.js';
 import { healthRouter } from './routes/health.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createApiKeysRouter } from './routes/apiKeys.js';
+import { createAuditLogRouter } from './routes/auditLog.js';
 import { createOrdersRouter } from './routes/orders.js';
 import { createPaymentsRouter } from './routes/payments.js';
 import { createRefundsRouter } from './routes/refunds.js';
@@ -77,6 +78,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   app.use('/api/v1', createDocsRouter());
   app.use('/api/v1/auth', createAuthRouter(config));
   app.use('/api/v1/api-keys', createApiKeysRouter(config));
+  app.use('/api/v1/audit-log', createAuditLogRouter(config));
   app.use('/api/v1/orders', createOrdersRouter(config, deps));
   app.use('/api/v1/payments/stream', createPaymentStreamRouter(config)); // before /payments so "stream" is not read as an id
   app.use('/api/v1/payments', createRefundsRouter(config, deps));

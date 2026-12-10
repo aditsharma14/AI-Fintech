@@ -10,10 +10,17 @@ export function authenticate(config) {
   return async (req, _res, next) => {
     const apiKey = req.header('x-api-key');
     if (apiKey) {
-      const merchantId = await apiKeyService.authenticateKey(apiKey);
-      if (!merchantId) throw unauthorized('Invalid API key');
-      // API keys act as developers: they can create payments but cannot manage keys.
-      setPrincipal(req, { merchantId, userId: null, role: 'developer', kind: 'apikey' });
+      const key = await apiKeyService.authenticateKey(apiKey);
+      if (!key) throw unauthorized('Invalid API key');
+      // API keys act as developers (they cannot manage keys) and are further limited to their own scopes.
+      setPrincipal(req, {
+        merchantId: key.merchantId,
+        userId: null,
+        role: 'developer',
+        kind: 'apikey',
+        keyId: key.keyId,
+        scopes: key.scopes,
+      });
       return next();
     }
     const header = req.header('authorization') ?? '';
@@ -30,7 +37,9 @@ export function authenticate(config) {
 /** @param {string} permission @returns {import('express').RequestHandler} */
 export function requirePermission(permission) {
   return (req, _res, next) => {
-    if (!can(getPrincipal(req).role, permission)) throw forbidden('Insufficient permissions');
+    const p = getPrincipal(req);
+    const scoped = p.kind !== 'apikey' || (p.scopes ?? []).includes(permission);
+    if (!scoped || !can(p.role, permission)) throw forbidden('Insufficient permissions');
     next();
   };
 }

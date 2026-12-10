@@ -1,6 +1,7 @@
 // Route handlers of the demo API. Each takes the in-memory db and the request and returns { status, body }.
 import { diagnose } from './diagnose.js';
 import { fail, find, notFound, ok, page, summary } from './http.js';
+import { DEMO_SCOPES } from './seed.js';
 
 /** @typedef {{ db: any, m: RegExpMatchArray, query: Record<string, string>, body: any }} Call */
 
@@ -168,6 +169,26 @@ export const payments = {
   },
 };
 
+const DEFAULT_SCOPES = DEMO_SCOPES;
+
+/** Records an administrative action, newest first (the demo's stand-in for the audit log). @param {any} db @param {string} action @param {string} id @param {{ before: unknown, after: unknown }} change */
+function note(db, action, id, { before, after }) {
+  db.audit.unshift({
+    id: db.nextId(),
+    actor: { kind: 'user', id: db.user.id },
+    action,
+    target: { type: action.split('.')[0], id },
+    before,
+    after,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export const audit = {
+  /** @param {Call} c */
+  list: ({ db, query }) => page(db.audit, query),
+};
+
 export const ledger = {
   /** @param {Call} c */
   balances: ({ db }) => ok(balances(db)),
@@ -184,17 +205,43 @@ export const keys = {
       id: db.nextId(),
       name: body.name,
       prefix: `ak_${db.nextId().slice(-6)}`,
+      scopes: body.scopes ?? DEFAULT_SCOPES,
       createdAt: new Date().toISOString(),
       revoked: false,
+      expiresAt: null,
     };
     db.apiKeys.unshift(k);
+    note(db, 'api_key.create', k.id, { before: null, after: { name: k.name, scopes: k.scopes } });
     return ok({ ...k, secret: `${k.prefix}_demo_only_not_a_real_secret` }, 201);
+  },
+  /** @param {Call} c */
+  rotate: ({ db, m, body }) => {
+    const old = find(db.apiKeys, m[1]);
+    if (!old || old.revoked) return notFound('API key');
+    const overlap = body.overlapSeconds ?? 86400;
+    const fresh = {
+      ...old,
+      id: db.nextId(),
+      prefix: `ak_${db.nextId().slice(-6)}`,
+      expiresAt: null,
+    };
+    old.expiresAt = new Date(Date.now() + overlap * 1000).toISOString();
+    db.apiKeys.unshift(fresh);
+    note(db, 'api_key.rotate', old.id, {
+      before: { expiresAt: null },
+      after: { expiresAt: old.expiresAt },
+    });
+    return ok(
+      { ...fresh, secret: `${fresh.prefix}_demo_only_not_a_real_secret`, replaces: old.id },
+      201,
+    );
   },
   /** @param {Call} c */
   revoke: ({ db, m }) => {
     const k = find(db.apiKeys, m[1]);
     if (!k) return notFound('API key');
     k.revoked = true;
+    note(db, 'api_key.revoke', k.id, { before: { revoked: false }, after: { revoked: true } });
     return ok({ revoked: true });
   },
 };

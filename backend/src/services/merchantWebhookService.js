@@ -5,6 +5,9 @@ import { buildPage } from '../lib/pagination.js';
 import * as outboxRepo from '../repositories/outboxRepo.js';
 import * as endpointRepo from '../repositories/webhookEndpointRepo.js';
 import { newEndpointSecret } from '../workers/outboxDispatcher.js';
+import { audited } from './auditService.js';
+
+const DEFAULT_OVERLAP_SECONDS = 24 * 3600;
 
 /** Dev/tests may target local servers (http, private); otherwise the URL must resolve only to public addresses (SSRF, D23). */
 /** @param {string} url @param {boolean} allowPrivate */
@@ -20,17 +23,46 @@ async function assertAllowedUrl(url, allowPrivate) {
     throw badRequest('URL must be http(s)', 'INVALID_URL');
 }
 
-/** @param {string} merchantId @param {{ url: string, rotateSecret?: boolean }} input @param {boolean} allowPrivate */
-export async function setEndpoint(merchantId, input, allowPrivate) {
+/** What the audit log keeps about an endpoint: never a secret, only whether an old one is still active. @param {{ url?: string, previousSecretExpiresAt?: Date | null } | null} e */
+const endpointAudit = (e) =>
+  e && { url: e.url, previousSecretActiveUntil: e.previousSecretExpiresAt ?? null };
+
+/** The fields that start a rotation: the old secret stays valid for the overlap. @param {{ secret: string }} existing @param {number} overlapSeconds */
+const rotationFields = (existing, overlapSeconds) => ({
+  secret: newEndpointSecret(),
+  previousSecret: overlapSeconds > 0 ? existing.secret : null,
+  previousSecretExpiresAt: overlapSeconds > 0 ? new Date(Date.now() + overlapSeconds * 1000) : null,
+});
+
+/** @param {import('./auditService.js').Actor} actor @param {{ url: string, rotateSecret?: boolean, overlapSeconds?: number }} input @param {boolean} allowPrivate */
+export async function setEndpoint(actor, input, allowPrivate) {
   await assertAllowedUrl(input.url, allowPrivate);
-  const existing = await endpointRepo.findEndpoint(merchantId);
-  const secret = !existing || input.rotateSecret ? newEndpointSecret() : null;
-  const doc = await endpointRepo.upsertEndpoint(merchantId, {
-    url: input.url,
-    ...(secret && { secret }),
+  return audited(actor, 'webhook_endpoint_set', async ({ session, record }) => {
+    const existing = await endpointRepo.findEndpointIn(actor.merchantId, session);
+    const rotating = Boolean(existing && input.rotateSecret);
+    const fields = !existing
+      ? { secret: newEndpointSecret() }
+      : rotating
+        ? rotationFields(existing, input.overlapSeconds ?? DEFAULT_OVERLAP_SECONDS)
+        : {};
+    const doc = await endpointRepo.upsertEndpoint(
+      actor.merchantId,
+      { url: input.url, ...fields },
+      session,
+    );
+    await record({
+      action: rotating ? 'webhook_endpoint.rotate_secret' : 'webhook_endpoint.set',
+      target: { type: 'webhook_endpoint', id: String(doc._id) },
+      before: endpointAudit(existing),
+      after: endpointAudit(doc),
+    });
+    // The secret is returned only when it was just created or rotated.
+    return {
+      url: doc.url,
+      secret: 'secret' in fields ? fields.secret : null,
+      secretPrefix: doc.secret.slice(0, 10),
+    };
   });
-  // The secret is returned only when it was just created or rotated.
-  return { url: doc.url, secret, secretPrefix: doc.secret.slice(0, 10) };
 }
 
 /** @param {string} merchantId */

@@ -52,6 +52,18 @@ jobs:
         run: for i in 1 2 3 4 5; do npm --prefix backend test -- --sequence.shuffle || exit 1; done
       - name: Frontend x5, shuffled
         run: for i in 1 2 3 4 5; do npm --prefix frontend test -- --sequence.shuffle || exit 1; done
+  secret-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan (gitleaks, full history)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
   ai:
     runs-on: ubuntu-24.04
     steps:

@@ -1,0 +1,19 @@
+# Secret scanning (Q4). Defaults plus an allowlist for the documented development placeholders, which are not secrets.
+title = "aegis-lite"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "development placeholders and test fixtures"
+regexes = [
+  '''whsec_dev_[a-z]+''',
+  '''dev-only-secret-change-me''',
+  '''dev-internal-token''',
+  '''whsec_demo_[a-z_]+''',
+  '''ak_[a-z0-9]*_demo_only_not_a_real_secret''',
+]
+paths = [
+  '''package-lock\.json''',
+  '''.*/package-lock\.json''',
+]

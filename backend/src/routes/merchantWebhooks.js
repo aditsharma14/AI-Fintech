@@ -3,13 +3,23 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ok } from '../lib/envelope.js';
 import { paginationShape } from '../lib/pagination.js';
-import { getPrincipal, getValidated } from '../lib/requestContext.js';
+import { actorOf, getPrincipal, getValidated } from '../lib/requestContext.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import * as service from '../services/merchantWebhookService.js';
 
 export const endpointSchema = z
-  .object({ url: z.string().url().max(500), rotateSecret: z.boolean().optional() })
+  .object({
+    url: z.string().url().max(500),
+    rotateSecret: z.boolean().optional(),
+    // With rotateSecret: how long the old secret keeps signing next to the new one (default 24 h, at most 7 days, 0 = none).
+    overlapSeconds: z
+      .number()
+      .int()
+      .min(0)
+      .max(7 * 24 * 3600)
+      .optional(),
+  })
   .strict();
 export const listSchema = z
   .object({
@@ -32,7 +42,7 @@ export function createMerchantWebhooksRouter(config) {
     validate('body', endpointSchema),
     async (req, res) => {
       const body = /** @type {z.infer<typeof endpointSchema>} */ (getValidated(req, 'body'));
-      res.json(ok(await service.setEndpoint(getPrincipal(req).merchantId, body, allowPrivate)));
+      res.json(ok(await service.setEndpoint(actorOf(getPrincipal(req)), body, allowPrivate)));
     },
   );
 

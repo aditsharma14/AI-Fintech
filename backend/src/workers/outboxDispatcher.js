@@ -12,6 +12,14 @@ const TIMEOUT_MS = 5_000;
 /** @param {number} attempts attempts already made @param {number} baseMs */
 export const backoffMs = (attempts, baseMs) => Math.min(baseMs * 2 ** (attempts - 1), 3_600_000);
 
+/** Newest first; the previous secret signs too until its overlap ends. @param {{ secret: string, previousSecret?: string | null, previousSecretExpiresAt?: Date | null }} endpoint @param {number} [nowMs] */
+export const activeSecrets = (endpoint, nowMs = Date.now()) =>
+  endpoint.previousSecret &&
+  endpoint.previousSecretExpiresAt &&
+  endpoint.previousSecretExpiresAt.getTime() > nowMs
+    ? [endpoint.secret, endpoint.previousSecret]
+    : [endpoint.secret];
+
 /** @param {{ _id: unknown, merchantId: unknown, type: string, payload: unknown, createdAt?: Date, attempts: number }} event @param {Awaited<ReturnType<typeof endpointRepo.findEndpoint>> & {}} endpoint @param {typeof fetch} fetchImpl */
 async function send(event, endpoint, fetchImpl) {
   const body = JSON.stringify({
@@ -26,7 +34,7 @@ async function send(event, endpoint, fetchImpl) {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        [SIGNATURE_HEADER]: signHeader(endpoint.secret, body),
+        [SIGNATURE_HEADER]: signHeader(activeSecrets(endpoint), body),
         'x-aegis-event-id': String(event._id),
         ...traceHeaders(),
       },

@@ -4,6 +4,7 @@ import './merchant.js';
 import './user.js';
 import './refreshToken.js';
 import './apiKey.js';
+import './auditEntry.js';
 import './account.js';
 import './journalEntry.js';
 import './order.js';

@@ -98,14 +98,39 @@ describe('every operation answers as documented', () => {
 });
 
 describe('docs are served', () => {
-  it('serves the document as JSON and a human-readable page without inline styles or scripts', async () => {
+  const nonceOf = (/** @type {string} */ csp) => /script-src 'nonce-([^']+)'/.exec(csp)?.[1];
+
+  it('serves the document as JSON and a human-readable page', async () => {
     const json = await request(app).get('/api/v1/openapi.json').expect(200);
     expect(json.body.openapi).toBe('3.1.0');
     const page = await request(app).get('/api/v1/docs').expect(200);
     expect(page.headers['content-type']).toMatch(/text\/html/);
     expect(page.text).toContain('createRefund');
-    expect(page.text).not.toMatch(/<script|style=/);
-    expect(page.headers['content-security-policy']).toContain("style-src 'self'");
-    await request(app).get('/api/v1/docs.css').expect(200);
+  });
+
+  it('uses a per-request nonce for its inline script and style, and no unsafe-inline', async () => {
+    const one = await request(app).get('/api/v1/docs').expect(200);
+    const two = await request(app).get('/api/v1/docs').expect(200);
+    const csp = one.headers['content-security-policy'];
+    const nonce = nonceOf(csp);
+    expect(nonce).toMatch(/^[A-Za-z0-9+/=_-]{16,}$/);
+    expect(nonce).not.toBe(nonceOf(two.headers['content-security-policy']));
+    expect(csp).toContain(`style-src 'nonce-${nonce}'`);
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toContain('unsafe-inline');
+    expect(csp).not.toContain('unsafe-eval');
+    // Every inline script and style carries this request's nonce; nothing is inline without one, and no style attributes.
+    const tags = one.text.match(/<(script|style)\b[^>]*>/g) ?? [];
+    expect(tags.length).toBeGreaterThanOrEqual(2);
+    for (const tag of tags) expect(tag).toContain(`nonce="${nonce}"`);
+    expect(one.text).not.toMatch(/\sstyle=|\son\w+=/);
+  });
+
+  it('the nonce is never reused in the page body of another request', async () => {
+    const one = await request(app).get('/api/v1/docs');
+    const two = await request(app).get('/api/v1/docs');
+    const nonce = nonceOf(one.headers['content-security-policy']);
+    expect(two.text).not.toContain(String(nonce));
   });
 });

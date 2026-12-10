@@ -8,6 +8,11 @@ const schema = new mongoose.Schema(
     prefix: { type: String, required: true },
     keyHash: { type: String, required: true, unique: true },
     revokedAt: { type: Date, default: null },
+    // What this key may do (a subset of KEY_SCOPES); the role-based check still applies on top.
+    scopes: { type: [String], default: [] },
+    // Set when the key was rotated: it keeps working until then (the overlap window), then stops.
+    expiresAt: { type: Date, default: null },
+    replacedBy: { type: mongoose.Schema.Types.ObjectId, default: null },
   },
   { timestamps: true },
 );

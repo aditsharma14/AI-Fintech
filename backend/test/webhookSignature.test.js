@@ -46,3 +46,43 @@ describe('verifySignature', () => {
     expect(verifySignature('s', forged, body, now)).toEqual({ ok: false, reason: 'mismatch' });
   });
 });
+
+describe('secret rotation: two active secrets (Q4)', () => {
+  it('signs with every active secret, newest first', () => {
+    const h = signHeader(['new-secret', 'old-secret'], body, now);
+    expect(h.match(/v1=/g)).toHaveLength(2);
+    expect(h.startsWith(`t=${now / 1000},v1=`)).toBe(true);
+  });
+
+  it('a receiver that knows only the old secret, or only the new one, accepts the overlap header', () => {
+    const h = signHeader(['new-secret', 'old-secret'], body, now);
+    expect(verifySignature('old-secret', h, body, now)).toEqual({ ok: true });
+    expect(verifySignature('new-secret', h, body, now)).toEqual({ ok: true });
+  });
+
+  it('a sender rotating mid-flight: the receiver holding both secrets accepts either signature', () => {
+    const oldOnly = signHeader('old-secret', body, now);
+    const newOnly = signHeader('new-secret', body, now);
+    for (const h of [oldOnly, newOnly])
+      expect(verifySignature(['new-secret', 'old-secret'], h, body, now)).toEqual({ ok: true });
+  });
+
+  it('rejects a header that matches none of the active secrets, and one that is stale', () => {
+    const h = signHeader(['new-secret', 'old-secret'], body, now);
+    expect(verifySignature(['retired-secret'], h, body, now)).toEqual({
+      ok: false,
+      reason: 'mismatch',
+    });
+    expect(verifySignature(['new-secret'], h, body, now + 301_000)).toEqual({
+      ok: false,
+      reason: 'stale',
+    });
+  });
+
+  it('with no secret configured nothing verifies', () => {
+    expect(verifySignature([], signHeader('s', body, now), body, now)).toEqual({
+      ok: false,
+      reason: 'mismatch',
+    });
+  });
+});
