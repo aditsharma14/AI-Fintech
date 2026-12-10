@@ -10,8 +10,11 @@ import * as outboxRepo from '../repositories/outboxRepo.js';
 import * as ledgerRepo from '../repositories/ledgerRepo.js';
 import { AppError, notFound } from '../lib/errors.js';
 
-const age = (/** @type {Date | undefined} */ d) =>
-  d ? Math.max(0, Math.round((Date.now() - d.getTime()) / 1000)) : 0;
+/** Seconds since a timestamp field of a document (0 when it is absent). @param {object} doc @param {'createdAt' | 'updatedAt'} field */
+const age = (doc, field) => {
+  const d = /** @type {Record<string, unknown>} */ (doc)[field];
+  return d instanceof Date ? Math.max(0, Math.round((Date.now() - d.getTime()) / 1000)) : 0;
+};
 
 /** @param {string} merchantId @param {string} paymentId @param {NonNullable<Awaited<ReturnType<typeof paymentRepo.findById>>>} payment */
 async function loadRelated(merchantId, paymentId, payment) {
@@ -52,14 +55,14 @@ function shapeBundle(subject, paymentId, payment, rel) {
       refundPending: payment.refundPending,
       gateway: payment.gateway,
       gatewayPaymentId: payment.gatewayPaymentId ?? null,
-      ageSeconds: age(/** @type {any} */ (payment).createdAt),
+      ageSeconds: age(payment, 'createdAt'),
       history: (payment.history ?? []).map((h) => ({ from: h.from, to: h.to, reason: h.reason })),
     },
     refunds: refunds.map((r) => ({
       id: String(r._id),
       status: r.status,
       amount: r.amount,
-      ageSeconds: age(/** @type {any} */ (r).createdAt),
+      ageSeconds: age(r, 'createdAt'),
     })),
     ledgerEntries: entries.map((e) => ({ id: String(e._id), key: e.idempotencyKey })),
     webhookEvents: hooks.map((h) => ({
@@ -68,7 +71,7 @@ function shapeBundle(subject, paymentId, payment, rel) {
       status: h.status,
       note: h.note ?? null,
       attempts: h.attempts,
-      ageSeconds: age(/** @type {any} */ (h).createdAt),
+      ageSeconds: age(h, 'createdAt'),
     })),
     deliveries: deliveries.map((d) => ({
       id: String(d._id),
@@ -76,7 +79,7 @@ function shapeBundle(subject, paymentId, payment, rel) {
       status: d.status,
       attempts: d.attempts,
       lastError: d.lastError ?? null,
-      ageSeconds: age(/** @type {any} */ (d).createdAt),
+      ageSeconds: age(d, 'createdAt'),
     })),
     reconExceptions: recon.map((x) => ({
       id: String(x._id),
@@ -89,7 +92,7 @@ function shapeBundle(subject, paymentId, payment, rel) {
       id: String(c._id),
       type: c.type,
       status: c.status,
-      ageSeconds: age(/** @type {any} */ (c).updatedAt),
+      ageSeconds: age(c, 'updatedAt'),
     })),
   };
 }

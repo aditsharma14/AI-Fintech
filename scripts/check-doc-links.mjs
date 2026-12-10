@@ -12,6 +12,7 @@ const files = [
 ];
 const LINK = /\[[^\]]*\]\(([^)\s]+)\)/g;
 
+/** @param {string} file @param {string} text @param {string} [base] @returns {string[]} */
 export function problemsIn(file, text, base = root) {
   const out = [];
   for (const m of text.matchAll(LINK)) {
