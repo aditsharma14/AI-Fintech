@@ -86,7 +86,7 @@ Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B
 - [ ] Q7 deployment (needs owner: hosting + Atlas M0 secrets)
 - [ ] Q8 load and capacity at realistic scale
 - [ ] Q9 game day + postmortem
-- [ ] Q10 DESIGN.md + docs link check in CI
+- [x] Q10 docs/DESIGN.md (claims link to code and tests), CI link check scripts/check-doc-links.mjs
 - [ ] Q11 refactor pass
 - [ ] Q12 wrap up and final report
 

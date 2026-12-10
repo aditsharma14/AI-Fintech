@@ -17,6 +17,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run format:check
+      - name: Docs links resolve (scripts/check-doc-links.mjs)
+        run: node scripts/check-doc-links.mjs
       - name: Duplication (jscpd, threshold 2%)
         run: npm run dup
       - run: npm --prefix e2e ci
