@@ -51,7 +51,7 @@
 
 ## Quality round (B1-B5, F1-F6, A1-A8)
 
-Next step: F5 (cross-browser e2e), A4, A6-A8, B5, B4.
+Next step: A4 (grounded evidence pack), A4, A6-A8, B5, B4.
 
 - [x] B1 flake not reproduced (20-run proofs, D42); root cause NOT found, left open
 - [x] B2 durable gateway-command log, crash injection at each step (D43)
@@ -62,7 +62,7 @@ Next step: F5 (cross-browser e2e), A4, A6-A8, B5, B4.
 - [x] F2 responsive at 360/768/1280 with Playwright screenshots
 - [x] F3 SSE real-time payment status
 - [x] F4 code splitting, bundle budget, Lighthouse CI >= 95
-- [ ] F5 cross-browser e2e journeys, axe on every page
+- [x] F5 cross-browser e2e journeys, axe on every page
 - [x] F6 public demo (MSW, GitHub Pages), excluded from normal builds
 - [x] A1 serving default by shifted eval, registry, PSI metric and alert, shadow mode (D45)
 - [x] A2 LLM layer: fake and ollama providers, pydantic output, retries, timeout, cache, accounting (D46)
