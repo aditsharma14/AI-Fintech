@@ -34,23 +34,36 @@ const balances = {
 
 /** Page, route to mount it at, and what its first request(s) should answer to be "empty". */
 const pages = [
-  ['Payments', () => <PaymentsPage />, '/', () => ok([]), /No payments found/],
-  [
-    'Ledger',
-    () => <LedgerPage />,
-    '/',
-    (url) => (String(url).includes('balances') ? ok(balances) : ok([])),
-    /No ledger entries yet/,
-  ],
-  ['Reconciliation', () => <ReconciliationPage />, '/', () => ok([]), /No open exceptions/],
-  [
-    'Webhooks',
-    () => <DeliveriesPage />,
-    '/',
-    (url) => (String(url).includes('endpoint') ? ok(null) : ok([])),
-    /No deliveries yet/,
-  ],
-  ['API keys', () => <ApiKeysPage />, '/', () => ok([]), /No API keys yet/],
+  {
+    name: 'Payments',
+    element: () => <PaymentsPage />,
+    empty: () => ok([]),
+    text: /No payments found/,
+  },
+  {
+    name: 'Ledger',
+    element: () => <LedgerPage />,
+    empty: (url) => (String(url).includes('balances') ? ok(balances) : ok([])),
+    text: /No ledger entries yet/,
+  },
+  {
+    name: 'Reconciliation',
+    element: () => <ReconciliationPage />,
+    empty: () => ok([]),
+    text: /No open exceptions/,
+  },
+  {
+    name: 'Webhooks',
+    element: () => <DeliveriesPage />,
+    empty: (url) => (String(url).includes('endpoint') ? ok(null) : ok([])),
+    text: /No deliveries yet/,
+  },
+  {
+    name: 'API keys',
+    element: () => <ApiKeysPage />,
+    empty: () => ok([]),
+    text: /No API keys yet/,
+  },
 ];
 
 function renderPage(element, path = '/') {
@@ -67,7 +80,7 @@ function renderPage(element, path = '/') {
   );
 }
 
-describe.each(pages)('%s page', (_name, element, path, emptyAnswer, emptyText) => {
+describe.each(pages)('$name page', ({ element, empty: emptyAnswer, text: emptyText }) => {
   /** @type {import('vitest').Mock} */
   let fetchMock;
   beforeEach(() => {
@@ -77,19 +90,19 @@ describe.each(pages)('%s page', (_name, element, path, emptyAnswer, emptyText) =
 
   it('announces loading while the first request is in flight', () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
-    renderPage(element(), path);
+    renderPage(element());
     expect(screen.getByRole('status')).toBeInTheDocument();
   });
 
   it('explains an empty result', async () => {
     fetchMock.mockImplementation(async (url) => emptyAnswer(url));
-    renderPage(element(), path);
+    renderPage(element());
     expect(await screen.findByText(emptyText)).toBeInTheDocument();
   });
 
   it('shows the error as an alert with a Try again button that asks again', async () => {
     fetchMock.mockResolvedValue(failure);
-    renderPage(element(), path);
+    renderPage(element());
     expect(await screen.findByRole('alert')).toHaveTextContent('Server is unhappy');
     const before = fetchMock.mock.calls.length;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));

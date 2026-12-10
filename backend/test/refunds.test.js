@@ -39,8 +39,10 @@ const refund = (
   /** @type {string} */ token,
   /** @type {string} */ id,
   /** @type {object} */ body,
-  /** @type {string | null} */ k = key(),
-  /** @type {import('express').Express} */ a = app,
+  /** @type {{ key?: string | null, app?: import('express').Express }} */ {
+    key: k = key(),
+    app: a = app,
+  } = {},
 ) => {
   const r = request(a).post(`/api/v1/payments/${id}/refunds`).set(auth(token));
   return (k ? r.set('Idempotency-Key', k) : r).send(body);
@@ -116,7 +118,7 @@ describe('refund flow', () => {
   it('rejects decimals and requires the Idempotency-Key header', async () => {
     const { token, payment } = await captured(10000);
     expect((await refund(token, payment.id, { amount: 10.5 })).status).toBe(400);
-    const none = await refund(token, payment.id, { amount: 100 }, null);
+    const none = await refund(token, payment.id, { amount: 100 }, { key: null });
     expect(none.status).toBe(400);
     expect(none.body.error.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
   });
@@ -124,11 +126,11 @@ describe('refund flow', () => {
   it('the same Idempotency-Key refunds once; a different body is 422', async () => {
     const { token, payment } = await captured(10000);
     const k = key();
-    const a = await refund(token, payment.id, { amount: 4000 }, k);
-    const b = await refund(token, payment.id, { amount: 4000 }, k);
+    const a = await refund(token, payment.id, { amount: 4000 }, { key: k });
+    const b = await refund(token, payment.id, { amount: 4000 }, { key: k });
     expect(b.body).toEqual(a.body);
     expect(await Refund.countDocuments({ paymentId: payment.id })).toBe(1);
-    expect((await refund(token, payment.id, { amount: 4001 }, k)).status).toBe(422);
+    expect((await refund(token, payment.id, { amount: 4001 }, { key: k })).status).toBe(422);
   });
 
   it('viewer is 403, another merchant is 404', async () => {
@@ -155,7 +157,7 @@ describe('refund flow', () => {
   it('a gateway error releases the reservation: ledger reversed, capacity restored, 502', async () => {
     const { token, payment, merchantId } = await captured(20000);
     const failing = createApp(config, { gatewayClient: fakeGateway({ failRefunds: true }) });
-    const res = await refund(token, payment.id, { amount: 5000 }, key(), failing);
+    const res = await refund(token, payment.id, { amount: 5000 }, { app: failing });
     expect(res.status).toBe(502);
     const p = await Payment.findById(payment.id);
     expect(p?.refundPending).toBe(0);
@@ -235,8 +237,7 @@ describe('ambiguous gateway outcomes and crash windows', () => {
       m.token,
       m.payment.id,
       { amount: 5000 },
-      key(),
-      createApp(config, { gatewayClient: gw }),
+      { app: createApp(config, { gatewayClient: gw }) },
     );
     return { ...m, gw, res };
   }

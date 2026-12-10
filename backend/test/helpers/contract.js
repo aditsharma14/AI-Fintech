@@ -27,6 +27,32 @@ addFormats.default ? addFormats.default(ajv) : /** @type {any} */ (addFormats)(a
 /** @type {Map<string, import('ajv').ValidateFunction>} */
 const compiled = new Map();
 
+/** @param {string} rel path below /api/v1 @param {string} method */
+const isOutsideApi = (rel, method) =>
+  method === 'OPTIONS' || // preflight and HEAD are not API operations
+  method === 'HEAD' ||
+  rel === '/docs' ||
+  rel.startsWith('/docs.') ||
+  rel === '/openapi.json';
+
+/** @param {any} op @param {number} status @param {string} where @returns {{ error: string } | { validate: import('ajv').ValidateFunction, key: string }} */
+function validatorFor(op, status, where) {
+  const declared = op.responses[String(status)] ?? op.responses.default;
+  const schema = declared.content?.['application/json']?.schema;
+  if (!schema) return { error: `${where}: status ${status} has no JSON response in the document` };
+  const key = `${op.operationId}:${op.responses[String(status)] ? status : 'default'}`;
+  const validate = compiled.get(key) ?? ajv.compile(schema);
+  compiled.set(key, validate);
+  return { validate, key };
+}
+
+/** @param {import('ajv').ValidateFunction} validate */
+const describeErrors = (validate) =>
+  (validate.errors ?? [])
+    .slice(0, 4)
+    .map((/** @type {import('ajv').ErrorObject} */ e) => `${e.instancePath || '/'} ${e.message}`)
+    .join('; ');
+
 /**
  * @param {string} method HTTP method @param {string} url full request URL
  * @param {{ status: number, body: unknown, headers: Record<string, string> }} res
@@ -35,30 +61,19 @@ const compiled = new Map();
 export async function checkResponse(method, url, res) {
   const { spec, templates } = await (loaded ??= context());
   const pathname = new URL(url).pathname;
-  if (!pathname.startsWith('/api/v1/') || method === 'OPTIONS' || method === 'HEAD') return null; // preflight and HEAD are not API operations
+  if (!pathname.startsWith('/api/v1/')) return null;
   const rel = pathname.slice('/api/v1'.length);
-  if (rel === '/docs' || rel.startsWith('/docs.') || rel === '/openapi.json') return null;
+  if (isOutsideApi(rel, method)) return null;
   const hit = templates.find((t) => t.regex.test(rel) && spec.paths[t.path][method.toLowerCase()]);
   if (!hit)
     return res.status === 404 || res.status === 405
       ? null
       : { error: `${method} ${rel} is not in the OpenAPI document (status ${res.status})` };
   const op = spec.paths[hit.path][method.toLowerCase()];
-  const declared = op.responses[String(res.status)] ?? op.responses.default;
-  const schema = declared.content?.['application/json']?.schema;
-  if (!schema)
-    return {
-      error: `${method} ${hit.path}: status ${res.status} has no JSON response in the document`,
-    };
-  const key = `${op.operationId}:${op.responses[String(res.status)] ? res.status : 'default'}`;
-  const validate = compiled.get(key) ?? ajv.compile(schema);
-  compiled.set(key, validate);
-  if (validate(res.body)) return { operationId: op.operationId };
-  const detail = (validate.errors ?? [])
-    .slice(0, 4)
-    .map((/** @type {import('ajv').ErrorObject} */ e) => `${e.instancePath || '/'} ${e.message}`)
-    .join('; ');
+  const found = validatorFor(op, res.status, `${method} ${hit.path}`);
+  if ('error' in found) return found;
+  if (found.validate(res.body)) return { operationId: op.operationId };
   return {
-    error: `${method} ${hit.path} -> ${res.status} does not match the OpenAPI response: ${detail}`,
+    error: `${method} ${hit.path} -> ${res.status} does not match the OpenAPI response: ${describeErrors(found.validate)}`,
   };
 }

@@ -80,26 +80,33 @@ describe('dispatchOutbox', () => {
     const srv = merchantServer([500, 'throw', 200]);
     const run = () =>
       dispatchOutbox({ fetchImpl: srv.fetchImpl, now: () => t, baseDelayMs: 1000, maxAttempts: 5 });
+    const load = async () => {
+      const e = await OutboxEvent.findById(m.eventId);
+      return {
+        status: e?.status,
+        attempts: e?.attempts,
+        lastError: e?.lastError,
+        nextAt: e?.nextAttemptAt.getTime(),
+      };
+    };
 
     await run();
-    let e = await OutboxEvent.findById(m.eventId);
-    expect([e?.status, e?.attempts, e?.lastError]).toEqual(['pending', 1, 'HTTP 500']);
-    expect(e?.nextAttemptAt.getTime()).toBe(t + 1000);
+    expect(await load()).toMatchObject({ status: 'pending', attempts: 1, lastError: 'HTTP 500' });
+    expect((await load()).nextAt).toBe(t + 1000);
 
     await run(); // too early: nothing is due yet
-    expect((await OutboxEvent.findById(m.eventId))?.attempts).toBe(1);
+    expect((await load()).attempts).toBe(1);
 
     t += 1000;
     await run();
-    e = await OutboxEvent.findById(m.eventId);
-    expect(e?.attempts).toBe(2);
-    expect(e?.lastError).toContain('ECONNREFUSED');
-    expect(e?.nextAttemptAt.getTime()).toBe(t + 2000); // doubled
+    const second = await load();
+    expect(second.attempts).toBe(2);
+    expect(second.lastError).toContain('ECONNREFUSED');
+    expect(second.nextAt).toBe(t + 2000); // doubled
 
     t += 2000;
     await run();
-    e = await OutboxEvent.findById(m.eventId);
-    expect([e?.status, e?.attempts]).toEqual(['delivered', 3]);
+    expect(await load()).toMatchObject({ status: 'delivered', attempts: 3 });
     expect(
       (await WebhookDelivery.find({ outboxEventId: m.eventId }).sort({ attempt: 1 })).map(
         (d) => d.ok,
