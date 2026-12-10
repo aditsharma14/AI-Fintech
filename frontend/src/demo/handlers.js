@@ -1,0 +1,362 @@
+// Route handlers of the demo API. Each takes the in-memory db and the request and returns { status, body }.
+import { diagnose } from './diagnose.js';
+import { fail, find, notFound, ok, page, summary } from './http.js';
+
+/** @typedef {{ db: any, m: RegExpMatchArray, query: Record<string, string>, body: any }} Call */
+
+const session = (/** @type {any} */ db) => ({ accessToken: 'demo-access-token', user: db.user });
+
+/** @param {any} db @param {any} p */
+const detail = (db, p) => ({
+  ...p,
+  refunds: db.refunds
+    .filter((/** @type {any} */ r) => r.paymentId === p.id)
+    .map((/** @type {any} */ { paymentId: _p, ...r }) => r),
+  ledgerEntries: db.entries
+    .filter((/** @type {any} */ e) => e.reference === p.id)
+    .map((/** @type {any} */ { reference: _r, key: _k, ...e }) => e),
+});
+
+const entryView = (/** @type {any} */ e) => ({
+  id: e.id,
+  reference: e.reference,
+  reversalOf: e.reversalOf,
+  lines: e.lines,
+  createdAt: e.createdAt,
+});
+
+const delivery = (/** @type {any} */ { payload: _p, attemptLog: _a, ...d }) => d;
+
+const CHART = [
+  ['customer_clearing', 'liability', 'credit'],
+  ['gateway_receivable', 'asset', 'debit'],
+  ['merchant_balance', 'liability', 'credit'],
+  ['fees_expense', 'expense', 'debit'],
+  ['gst_on_fees', 'asset', 'debit'],
+  ['refunds_payable', 'liability', 'credit'],
+  ['bank', 'asset', 'debit'],
+];
+
+/** @param {any} db */
+function balances(db) {
+  const lines = db.entries.flatMap((/** @type {any} */ e) => e.lines);
+  const accounts = CHART.map(([account, type, normalSide]) => {
+    const sum = (/** @type {string} */ side) =>
+      lines
+        .filter((/** @type {any} */ l) => l.account === account && l.side === side)
+        .reduce((/** @type {number} */ t, /** @type {any} */ l) => t + l.amount, 0);
+    const debit = sum('debit');
+    const credit = sum('credit');
+    return {
+      account,
+      type,
+      normalSide,
+      debit,
+      credit,
+      balance: normalSide === 'debit' ? debit - credit : credit - debit,
+    };
+  });
+  const totalDebit = accounts.reduce((t, a) => t + a.debit, 0);
+  const totalCredit = accounts.reduce((t, a) => t + a.credit, 0);
+  return {
+    currency: 'INR',
+    accounts,
+    totalDebit,
+    totalCredit,
+    balanced: totalDebit === totalCredit,
+  };
+}
+
+export const auth = {
+  /** @param {Call} c @param {number} status */
+  session: ({ db }, status = 200) => ok(session(db), status),
+  logout: () => ok({ loggedOut: true }),
+  health: () => ok({ status: 'ok' }),
+};
+
+export const payments = {
+  /** @param {Call} c */
+  list: ({ db, query }) =>
+    page(
+      db.payments.map(summary),
+      query,
+      (p) =>
+        (!query.status || p.status === query.status) &&
+        (!query.gateway || p.gateway === query.gateway),
+    ),
+  /** @param {Call} c */
+  get: ({ db, m }) => {
+    const p = find(db.payments, m[1]);
+    return p ? ok(detail(db, p)) : notFound('Payment');
+  },
+  /** @param {Call} c */
+  createOrder: ({ db, body }) => {
+    const o = {
+      id: db.nextId(),
+      amount: body.amount,
+      currency: 'INR',
+      receipt: body.receipt ?? null,
+      status: 'created',
+      createdAt: new Date().toISOString(),
+    };
+    db.orders.unshift(o);
+    return ok(o, 201);
+  },
+  /** @param {Call} c */
+  pay: ({ db, m, body }) => {
+    const o = find(db.orders, m[1]);
+    if (!o) return notFound('Order');
+    const at = new Date().toISOString();
+    const p = {
+      id: db.nextId(),
+      orderId: o.id,
+      gateway: body.gateway,
+      amount: o.amount,
+      refundedAmount: 0,
+      currency: 'INR',
+      status: 'pending',
+      gatewayPaymentId: `sp_${db.payments.length + 5000}`,
+      checkoutUrl: null,
+      riskScore: 0.05,
+      riskDecision: 'allow',
+      riskReasons: [],
+      riskModelVersion: 'demo-logreg-1',
+      createdAt: at,
+      updatedAt: at,
+      timeline: [
+        { from: null, to: 'created', at },
+        { from: 'created', to: 'pending', at },
+      ],
+    };
+    db.payments.unshift(p);
+    return ok(summary(p), 201);
+  },
+  /** @param {Call} c */
+  refund: ({ db, m, body }) => {
+    const p = find(db.payments, m[1]);
+    if (!p) return notFound('Payment');
+    const pending = db.refunds
+      .filter((/** @type {any} */ r) => r.paymentId === p.id && r.status === 'pending')
+      .reduce((/** @type {number} */ t, /** @type {any} */ r) => t + r.amount, 0);
+    const left = p.amount - p.refundedAmount - pending;
+    const amount = body.amount ?? left;
+    if (!['captured', 'partially_refunded'].includes(p.status))
+      return fail(409, 'INVALID_TRANSITION', `A ${p.status} payment cannot be refunded`);
+    if (amount < 1 || amount > left)
+      return fail(422, 'REFUND_EXCEEDS_PAYMENT', 'Refund exceeds what is left to refund');
+    const r = {
+      id: db.nextId(),
+      paymentId: p.id,
+      amount,
+      status: 'pending',
+      reason: body.reason ?? null,
+      createdAt: new Date().toISOString(),
+    };
+    db.refunds.unshift(r);
+    db.entries.unshift({
+      id: db.nextId(),
+      reference: p.id,
+      key: `refund-reserve:${r.id}`,
+      reversalOf: null,
+      lines: [
+        { account: 'merchant_balance', side: 'debit', amount },
+        { account: 'refunds_payable', side: 'credit', amount },
+      ],
+      createdAt: r.createdAt,
+    });
+    return ok(r, 202);
+  },
+};
+
+export const ledger = {
+  /** @param {Call} c */
+  balances: ({ db }) => ok(balances(db)),
+  /** @param {Call} c */
+  entries: ({ db, query }) => page(db.entries.map(entryView), query),
+};
+
+export const keys = {
+  /** @param {Call} c */
+  list: ({ db }) => ok(db.apiKeys),
+  /** @param {Call} c */
+  create: ({ db, body }) => {
+    const k = {
+      id: db.nextId(),
+      name: body.name,
+      prefix: `ak_${db.nextId().slice(-6)}`,
+      createdAt: new Date().toISOString(),
+      revoked: false,
+    };
+    db.apiKeys.unshift(k);
+    return ok({ ...k, secret: `${k.prefix}_demo_only_not_a_real_secret` }, 201);
+  },
+  /** @param {Call} c */
+  revoke: ({ db, m }) => {
+    const k = find(db.apiKeys, m[1]);
+    if (!k) return notFound('API key');
+    k.revoked = true;
+    return ok({ revoked: true });
+  },
+};
+
+export const webhooks = {
+  /** @param {Call} c */
+  endpoint: ({ db }) => ok({ url: db.endpoint.url, secretPrefix: db.endpoint.secretPrefix }),
+  /** @param {Call} c */
+  setEndpoint: ({ db, body }) => {
+    db.endpoint.url = body.url;
+    return ok({
+      url: db.endpoint.url,
+      secretPrefix: db.endpoint.secretPrefix,
+      secret: body.rotateSecret ? 'whsec_demo_rotated_value' : null,
+    });
+  },
+  /** @param {Call} c */
+  deliveries: ({ db, query }) =>
+    page(db.deliveries.map(delivery), query, (d) => !query.status || d.status === query.status),
+  /** @param {Call} c */
+  delivery: ({ db, m }) => {
+    const d = find(db.deliveries, m[1]);
+    return d ? ok(d) : notFound('Delivery');
+  },
+  /** @param {Call} c */
+  redeliver: ({ db, m }) => {
+    const d = find(db.deliveries, m[1]);
+    if (!d) return notFound('Delivery');
+    d.status = 'pending';
+    d.nextAttemptAt = new Date(Date.now() + 5000).toISOString();
+    return ok(d);
+  },
+};
+
+export const recon = {
+  /** @param {Call} c */
+  list: ({ db, query }) =>
+    ok(db.exceptions.filter((/** @type {any} */ e) => e.status === (query.status ?? 'open'))),
+  /** @param {Call} c */
+  resolve: ({ db, m, body }) => {
+    const e = find(db.exceptions, m[1]);
+    if (!e || e.status !== 'open') return notFound('Exception');
+    Object.assign(e, { status: 'resolved', note: body.note ?? null });
+    return ok(e);
+  },
+};
+
+export const investigations = {
+  /** @param {Call} c */
+  list: ({ db }) => ok(db.investigations),
+  /** @param {Call} c */
+  open: ({ db, body }) => {
+    const refundPayment = db.refunds.find(
+      (/** @type {any} */ r) => r.id === body.subjectId,
+    )?.paymentId;
+    const p = find(db.payments, body.subjectId) ?? find(db.payments, refundPayment);
+    if (!p) return notFound('Payment');
+    const inv = diagnose(db, p);
+    db.investigations.unshift(inv);
+    return ok(inv, 201);
+  },
+  /** @param {Call} c */
+  decide: ({ db, m, body }) => {
+    const inv = find(db.investigations, m[1]);
+    if (!inv || inv.status !== 'proposed')
+      return fail(404, 'NOT_FOUND', 'No open proposal with that id');
+    Object.assign(inv, {
+      status: body.decision,
+      decidedAt: new Date().toISOString(),
+      note: body.note ?? null,
+    });
+    return ok(inv);
+  },
+};
+
+const rupees = (/** @type {number} */ v) =>
+  `${Math.floor(v / 100)}.${String(v % 100).padStart(2, '0')}`;
+
+/** The numbered facts of a payment: the payment itself and each of its refunds. @param {any} db @param {any} p */
+const factsOf = (db, p) => [
+  {
+    id: p.id,
+    kind: 'payment',
+    text: `Payment ${p.id} of INR ${rupees(p.amount)} on ${p.gateway} is ${p.status}; refunded INR ${rupees(p.refundedAmount ?? 0)}.`,
+  },
+  ...db.refunds
+    .filter((/** @type {any} */ r) => r.paymentId === p.id)
+    .map((/** @type {any} */ r) => ({
+      id: r.id,
+      kind: 'refund',
+      text: `Refund ${r.id} of INR ${rupees(r.amount)} is ${r.status}.`,
+    })),
+];
+
+/** @param {any} pack */
+function exportMarkdown(pack) {
+  const cited = [...new Set(pack.claims.flatMap((/** @type {any} */ c) => c.cites))];
+  return [
+    `# Chargeback evidence: payment ${pack.paymentId}`,
+    `Dispute reason: ${pack.reason}`,
+    '',
+    '## Claims',
+    ...pack.claims.map(
+      (/** @type {any} */ c, /** @type {number} */ i) =>
+        `${i + 1}. ${c.text} [${c.cites.join(', ')}]`,
+    ),
+    '',
+    '## Evidence referenced',
+    ...cited.map((i) => `- [${i}] ${pack.facts.find((/** @type {any} */ f) => f.id === i)?.text}`),
+    '',
+  ].join(String.fromCharCode(10));
+}
+
+export const evidence = {
+  /** @param {Call} c */
+  create: ({ db, body }) => {
+    const p = find(db.payments, body.paymentId);
+    if (!p) return notFound('Payment');
+    const facts = factsOf(db, p);
+    const pack = {
+      id: db.nextId(),
+      paymentId: p.id,
+      reason: body.reason ?? 'general',
+      claims: facts.map((f) => ({ text: f.text, cites: [f.id] })),
+      facts,
+      dropped: 0,
+      edited: false,
+      status: 'draft',
+      exportedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    db.evidencePacks.unshift(pack);
+    return ok(pack, 201);
+  },
+  /** @param {Call} c */
+  get: ({ db, m }) => {
+    const pack = find(db.evidencePacks, m[1]);
+    return pack ? ok(pack) : notFound('Evidence pack');
+  },
+  /** @param {Call} c */
+  edit: ({ db, m, body }) => {
+    const pack = find(db.evidencePacks, m[1]);
+    if (!pack) return notFound('Evidence pack');
+    if (pack.status !== 'draft')
+      return fail(409, 'PACK_EXPORTED', 'An exported pack can no longer be edited');
+    const known = new Set(pack.facts.map((/** @type {any} */ f) => f.id));
+    const claims = body.claims ?? [];
+    const grounded = (/** @type {any} */ c) =>
+      c.cites.length > 0 && c.cites.every((/** @type {string} */ i) => known.has(i));
+    if (!claims.every(grounded))
+      return fail(400, 'UNGROUNDED_CLAIM', 'Every claim must cite facts of this pack');
+    Object.assign(pack, { claims, edited: true });
+    return ok(pack);
+  },
+  /** @param {Call} c */
+  export: ({ db, m }) => {
+    const pack = find(db.evidencePacks, m[1]);
+    if (!pack) return notFound('Evidence pack');
+    if (pack.claims.length === 0)
+      return fail(400, 'EMPTY_PACK', 'There is nothing to export: add at least one cited claim');
+    if (pack.status === 'draft')
+      Object.assign(pack, { status: 'exported', exportedAt: new Date().toISOString() });
+    return ok({ ...pack, markdown: exportMarkdown(pack) });
+  },
+};
