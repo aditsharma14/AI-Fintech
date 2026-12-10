@@ -6,7 +6,7 @@ on:
   pull_request:
 jobs:
   node:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -31,7 +31,7 @@ jobs:
       - run: npm --prefix backend audit --audit-level=high
       - run: npm --prefix frontend audit --audit-level=high
   ai:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -40,7 +40,7 @@ jobs:
       - run: node scripts/test-ai.mjs
       - run: pip install pip-audit && pip-audit -r ai/requirements.txt
   docker:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
@@ -70,7 +70,7 @@ jobs:
         run: docker compose down -v
 
   chaos:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
@@ -95,7 +95,7 @@ jobs:
         if: always()
         run: docker compose down -v
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -114,8 +114,6 @@ jobs:
           done
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: npm --prefix e2e ci
-      # The runner's apt index can be stale; the browsers' system packages are resolved from it.
-      - run: sudo apt-get update
       - run: npx --prefix e2e playwright install --with-deps chromium firefox webkit
       - run: npm --prefix e2e test
       - name: Compose logs

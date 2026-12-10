@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       pages: ${{ steps.probe.outputs.enabled }}
     steps:
@@ -47,7 +47,7 @@ jobs:
   deploy:
     needs: build
     if: needs.build.outputs.pages == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

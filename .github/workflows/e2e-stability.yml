@@ -1,0 +1,36 @@
+# Q0: the whole browser suite, ten times over, on chromium, firefox and webkit. Zero failures or the run is red.
+# Manual (workflow_dispatch) and weekly; the regular CI job runs the suite once per push.
+name: e2e-stability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 1'
+jobs:
+  e2e-x10:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Generate throwaway secrets
+        run: |
+          for name in MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD JWT_SECRET AI_INTERNAL_TOKEN; do
+            echo "$name=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
+          echo "RL_REGISTER_IP_LIMIT=5000" >> "$GITHUB_ENV"
+          echo "RL_LOGIN_IP_LIMIT=5000" >> "$GITHUB_ENV"
+          for gw in SWIFTPAY FLAKYPAY UPISLOW; do
+            echo "WEBHOOK_SECRET_$gw=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - run: npm --prefix e2e ci
+      - run: npx --prefix e2e playwright install --with-deps chromium firefox webkit
+      - name: Ten repetitions of every test in every browser
+        run: npm --prefix e2e test -- --repeat-each=10
+      - name: Compose logs
+        if: failure()
+        run: docker compose logs --no-color | tail -400
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
