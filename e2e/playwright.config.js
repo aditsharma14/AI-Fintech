@@ -7,7 +7,8 @@ export default defineConfig({
   timeout: 240000,
   retries: 0,
   workers: 1,
-  reporter: [['list']],
+  // In CI each failure is also a GitHub annotation, readable through the API when the log storage is not.
+  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   expect: { timeout: 10000 },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
