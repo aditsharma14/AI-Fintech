@@ -72,3 +72,23 @@ def test_route_checks_token_and_body_and_returns_facts():
     assert r.status_code == 200
     body = r.get_json()
     assert body["claims"] and {f["id"] for f in body["facts"]} >= {c["cites"][0] for c in body["claims"]}
+
+
+def test_evidence_eval_gate_with_the_fake_provider():
+    """CI gate (pipeline check, not a model score): every scenario yields grounded claims and the stand-in fabricates nothing."""
+    from evidence.evaluate import run_evidence_eval
+    from evidence.pack import evidence_responder
+    from llm.client import LLMClient
+    from llm.provider import FakeProvider
+
+    r = run_evidence_eval(LLMClient(FakeProvider(responder=evidence_responder)))
+    assert r["packsWithClaims"] == 1.0 and r["fabricationRate"] == 0.0 and r["errorRate"] == 0.0
+
+
+def test_evidence_eval_counts_a_broken_model_as_a_measured_failure():
+    from evidence.evaluate import run_evidence_eval
+    from llm.client import LLMClient
+    from llm.provider import FakeProvider
+
+    r = run_evidence_eval(LLMClient(FakeProvider(responder=lambda s, p: "not json"), retries=0))
+    assert r["errorRate"] == 1.0 and r["packsWithClaims"] == 0.0
