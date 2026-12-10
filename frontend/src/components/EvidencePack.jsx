@@ -46,11 +46,10 @@ export function EvidencePack({ paymentId }) {
   });
   const frozen = pack?.status === 'exported';
   const download = `data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`;
+  // A plain div, not <section aria-labelledby>: that landmark crashed Firefox's accessibility engine under axe (D57).
   return (
-    <section aria-labelledby="evidence-h" className="mt-6">
-      <h2 id="evidence-h" className="mb-2 font-medium">
-        Chargeback evidence
-      </h2>
+    <div className="mt-6">
+      <h2 className="mb-2 font-medium">Chargeback evidence</h2>
       <p className="mb-3 text-sm text-muted">
         The assistant drafts claims from this payment&apos;s records only. Every claim cites the
         records it relies on; claims that cite anything else are dropped. Review and edit before you
@@ -156,6 +155,6 @@ export function EvidencePack({ paymentId }) {
           </a>
         </div>
       )}
-    </section>
+    </div>
   );
 }
