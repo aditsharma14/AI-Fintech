@@ -40,6 +40,7 @@ export function createSeed(now = Date.now()) {
       secretPrefix: 'whsec_de',
     },
     investigations: [],
+    evidencePacks: [],
   };
   const entry = (
     /** @type {string} */ reference,

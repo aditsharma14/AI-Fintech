@@ -93,6 +93,25 @@ describe('demo API conforms to the OpenAPI document', () => {
     await call('GET', '/investigations');
     await call('POST', `/investigations/${inv.body.data.id}/decision`, { decision: 'approved' });
 
+    const pack = await call('POST', '/evidence-packs', {
+      paymentId: captured.id,
+      reason: 'general',
+    });
+    expect(pack.body.data.claims.length).toBeGreaterThan(0);
+    await call('GET', `/evidence-packs/${pack.body.data.id}`);
+    await call('PATCH', `/evidence-packs/${pack.body.data.id}`, {
+      claims: [{ text: 'Edited.', cites: [captured.id] }],
+    });
+    expect(
+      (
+        await call('PATCH', `/evidence-packs/${pack.body.data.id}`, {
+          claims: [{ text: 'x', cites: ['f'.repeat(24)] }],
+        })
+      ).status,
+    ).toBe(400);
+    const exported = await call('POST', `/evidence-packs/${pack.body.data.id}/export`);
+    expect(exported.body.data.markdown).toContain('Edited. [');
+
     const known = await call('POST', '/copilot/ask', { question: 'why is my refund stuck?' });
     expect(known.body.data.sentences[0].cites[0]).toBe('runbook#stuck-refunds');
     expect(

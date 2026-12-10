@@ -8,6 +8,7 @@ import * as hooks from '../routes/merchantWebhooks.js';
 import * as orders from '../routes/orders.js';
 import * as payments from '../routes/payments.js';
 import * as inv from '../routes/investigations.js';
+import * as ev from '../routes/evidencePacks.js';
 import * as copilot from '../routes/copilot.js';
 import * as recon from '../routes/reconciliation.js';
 import * as refunds from '../routes/refunds.js';
@@ -47,7 +48,7 @@ function queryParams(schema) {
 
 /**
  * @typedef {{
- *   method: 'get' | 'post' | 'put' | 'delete', path: string, id: string, tag: string, summary: string,
+ *   method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, id: string, tag: string, summary: string,
  *   permission?: string, public?: boolean, idempotency?: 'optional' | 'required',
  *   pathParams?: string[], query?: z.ZodType, body?: z.ZodType,
  *   status?: number, data: z.ZodType, list?: boolean, notes?: string,
@@ -340,6 +341,49 @@ export const OPERATIONS = [
     pathParams: ['id'],
     body: inv.decisionSchema,
     data: s.investigation,
+  },
+  {
+    method: 'post',
+    path: '/evidence-packs',
+    id: 'createEvidencePack',
+    tag: 'Evidence packs',
+    summary:
+      'Draft cited chargeback evidence for a payment (claims citing unknown ids are dropped)',
+    permission: 'refunds:create',
+    body: ev.createSchema,
+    status: 201,
+    data: s.evidencePack,
+  },
+  {
+    method: 'get',
+    path: '/evidence-packs/{id}',
+    id: 'getEvidencePack',
+    tag: 'Evidence packs',
+    summary: 'Fetch an evidence pack',
+    permission: 'ledger:read',
+    pathParams: ['id'],
+    data: s.evidencePack,
+  },
+  {
+    method: 'patch',
+    path: '/evidence-packs/{id}',
+    id: 'editEvidencePack',
+    tag: 'Evidence packs',
+    summary: 'Replace the claims of a draft pack; every claim must cite facts of the pack',
+    permission: 'refunds:create',
+    pathParams: ['id'],
+    body: ev.editSchema,
+    data: s.evidencePack,
+  },
+  {
+    method: 'post',
+    path: '/evidence-packs/{id}/export',
+    id: 'exportEvidencePack',
+    tag: 'Evidence packs',
+    summary: 'Freeze the pack and return it as markdown with the cited facts',
+    permission: 'refunds:create',
+    pathParams: ['id'],
+    data: s.evidencePackExport,
   },
   {
     method: 'post',

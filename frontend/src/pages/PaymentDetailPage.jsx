@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { EvidencePack } from '../components/EvidencePack.jsx';
 import { RefundForm } from '../components/RefundForm.jsx';
 import { Badge, ErrorState, Loading, Page } from '../components/ui.jsx';
 import { formatDateTime } from '../lib/format.js';
@@ -112,6 +113,7 @@ export function PaymentDetailPage() {
           />
         </>
       )}
+      {canWrite && <EvidencePack paymentId={p.id} />}
     </Page>
   );
 }

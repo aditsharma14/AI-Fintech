@@ -379,6 +379,88 @@ export function createDemoApi(now = Date.now()) {
       });
       return ok(inv);
     }
+    if (route === 'POST /evidence-packs') {
+      const p = find(db.payments, body.paymentId);
+      if (!p) return fail(404, 'NOT_FOUND', 'Payment not found');
+      const rupees = (/** @type {number} */ v) =>
+        `${Math.floor(v / 100)}.${String(v % 100).padStart(2, '0')}`;
+      const facts = [
+        {
+          id: p.id,
+          kind: 'payment',
+          text: `Payment ${p.id} of INR ${rupees(p.amount)} on ${p.gateway} is ${p.status}; refunded INR ${rupees(p.refundedAmount ?? 0)}.`,
+        },
+        ...db.refunds
+          .filter((/** @type {any} */ r) => r.paymentId === p.id)
+          .map((/** @type {any} */ r) => ({
+            id: r.id,
+            kind: 'refund',
+            text: `Refund ${r.id} of INR ${rupees(r.amount)} is ${r.status}.`,
+          })),
+      ];
+      const pack = {
+        id: db.nextId(),
+        paymentId: p.id,
+        reason: body.reason ?? 'general',
+        claims: facts.map((f) => ({ text: f.text, cites: [f.id] })),
+        facts,
+        dropped: 0,
+        edited: false,
+        status: 'draft',
+        exportedAt: null,
+        createdAt: new Date().toISOString(),
+      };
+      db.evidencePacks.unshift(pack);
+      return ok(pack, 201);
+    }
+    if ((m = path.match(/^\/evidence-packs\/([0-9a-f]{24})(\/export)?$/))) {
+      const pack = find(db.evidencePacks, m[1]);
+      if (!pack) return fail(404, 'NOT_FOUND', 'Evidence pack not found');
+      if (!m[2] && method === 'GET') return ok(pack);
+      if (!m[2] && method === 'PATCH') {
+        if (pack.status !== 'draft')
+          return fail(409, 'PACK_EXPORTED', 'An exported pack can no longer be edited');
+        const known = new Set(pack.facts.map((/** @type {any} */ f) => f.id));
+        const claims = body.claims ?? [];
+        if (
+          claims.some(
+            (/** @type {any} */ c) =>
+              c.cites.length === 0 || !c.cites.every((/** @type {string} */ i) => known.has(i)),
+          )
+        )
+          return fail(400, 'UNGROUNDED_CLAIM', 'Every claim must cite facts of this pack');
+        Object.assign(pack, { claims, edited: true });
+        return ok(pack);
+      }
+      if (m[2] && method === 'POST') {
+        if (pack.claims.length === 0)
+          return fail(
+            400,
+            'EMPTY_PACK',
+            'There is nothing to export: add at least one cited claim',
+          );
+        if (pack.status === 'draft')
+          Object.assign(pack, { status: 'exported', exportedAt: new Date().toISOString() });
+        const cited = [...new Set(pack.claims.flatMap((/** @type {any} */ c) => c.cites))];
+        const markdown = [
+          `# Chargeback evidence: payment ${pack.paymentId}`,
+          `Dispute reason: ${pack.reason}`,
+          '',
+          '## Claims',
+          ...pack.claims.map(
+            (/** @type {any} */ c, /** @type {number} */ i) =>
+              `${i + 1}. ${c.text} [${c.cites.join(', ')}]`,
+          ),
+          '',
+          '## Evidence referenced',
+          ...cited.map(
+            (i) => `- [${i}] ${pack.facts.find((/** @type {any} */ f) => f.id === i)?.text}`,
+          ),
+          '',
+        ].join(String.fromCharCode(10));
+        return ok({ ...pack, markdown });
+      }
+    }
     if (route === 'POST /copilot/ask') {
       const q = String(body.question ?? '').toLowerCase();
       const hit = FAQ.find((f) => f.words.some((w) => q.includes(w)));

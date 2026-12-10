@@ -97,3 +97,7 @@ Scenario eval: 20 seeded incidents (`agent/scenarios.py`), `python scripts/eval_
 from `reports/agent_eval_fake.json`: root-cause accuracy 1.0, tool-call validity 1.0, 4.55 steps on average. The fake is a
 rule-based planner written from the runbook, so these numbers prove the harness (validation, budget, grounding), not that a
 language model can diagnose; they would not catch a wrong runbook. Local Ollama accuracy is reported separately when run.
+
+## Chargeback evidence packs (A4)
+
+`POST /evidence-pack` (internal token) takes a merchant-scoped bundle and a dispute reason (`general`, `fraudulent`, `product_not_received`, `duplicate`, `amount_incorrect`) and returns `claims` (text plus the fact ids it cites), the numbered `facts`, and how many drafted claims were `dropped`. A claim survives only if it cites at least one fact, cites nothing outside the bundle, and every number in it appears in the facts it cites. The Express API checks the citations again before storing anything; an operator edits and exports (D55). With the `fake` provider (CI) the claims are deterministic, one per relevant fact; with Ollama the model chooses. No local Ollama run of this task is committed yet, so nothing here claims how a real model performs.

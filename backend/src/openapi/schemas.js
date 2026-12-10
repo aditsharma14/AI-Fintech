@@ -157,5 +157,18 @@ export const investigation = z.object({
   note: z.string().nullable(),
   createdAt: date,
 });
+export const evidencePack = z.object({
+  id,
+  paymentId: z.string(),
+  reason: z.string(),
+  claims: z.array(z.object({ text: z.string(), cites: z.array(z.string()) })),
+  facts: z.array(z.object({ id: z.string(), kind: z.string(), text: z.string() })),
+  dropped: z.number().int(),
+  edited: z.boolean(),
+  status: z.enum(['draft', 'exported']),
+  exportedAt: date.nullable(),
+  createdAt: date,
+});
+export const evidencePackExport = evidencePack.extend({ markdown: z.string() });
 export const health = z.object({ status: z.string() });
 export const webhookReceipt = z.object({ duplicate: z.boolean(), status: z.string() });

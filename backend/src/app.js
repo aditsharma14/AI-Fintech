@@ -12,6 +12,7 @@ import { createWebhooksRouter } from './routes/webhooks.js';
 import { createMerchantWebhooksRouter } from './routes/merchantWebhooks.js';
 import { createPaymentStreamRouter } from './routes/paymentStream.js';
 import { createInvestigationsRouter } from './routes/investigations.js';
+import { createEvidencePacksRouter } from './routes/evidencePacks.js';
 import { createCopilotRouter } from './routes/copilot.js';
 import { createReconciliationRouter } from './routes/reconciliation.js';
 import { createLedgerRouter } from './routes/ledger.js';
@@ -84,6 +85,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   app.use('/api/v1/ledger', createLedgerRouter(config));
   app.use('/api/v1/reconciliation', createReconciliationRouter(config));
   app.use('/api/v1/investigations', createInvestigationsRouter(config, deps.aiClient));
+  app.use('/api/v1/evidence-packs', createEvidencePacksRouter(config, deps.aiClient));
   app.use('/api/v1/copilot', createCopilotRouter(config, deps.aiClient));
   app.use((_req, _res, next) => next(notFound('Route not found')));
   app.use(errorHandler);

@@ -5,7 +5,7 @@
  * @typedef {{ amount: number, currency: string, gateway: string, hourOfDay: number, attemptsLastHour: number, merchantVelocity1h?: number, tokenVelocity1h?: number, ipVelocity1h?: number, amountToMedianRatio?: number, newDevice?: boolean }} ScoreInput
  * @typedef {{ answerable: boolean, answer: string, sentences: { text: string, cites: string[] }[], retrieved: string[], dropped: number }} CopilotAnswer
  * @typedef {{ report: { rootCause: string, summary: string, evidence: string[], proposal: { action: string, targetId?: string | null, reason?: string } }, trace: Record<string, unknown>[], steps: number }} InvestigationResult
- * @typedef {{ score(input: ScoreInput): Promise<RiskResult>, copilotAsk?(question: string): Promise<CopilotAnswer | null>, investigate?(bundle: unknown, knownIds: Set<string>): Promise<InvestigationResult | null> }} AiClient
+ * @typedef {{ score(input: ScoreInput): Promise<RiskResult>, copilotAsk?(question: string): Promise<CopilotAnswer | null>, evidencePack?(bundle: unknown, reason: string, knownIds: Set<string>): Promise<{ claims: { text: string, cites: string[] }[], facts: { id: string, kind: string, text: string }[], dropped: number } | null>, investigate?(bundle: unknown, knownIds: Set<string>): Promise<InvestigationResult | null> }} AiClient
  */
 
 import { z } from 'zod';
@@ -61,9 +61,47 @@ export const FALLBACK = /** @type {RiskResult} */ ({
   topReasons: ['ai_unavailable'],
 });
 
+const evidenceBody = z.object({
+  claims: z
+    .array(z.object({ text: z.string().min(1).max(600), cites: z.array(z.string()) }))
+    .max(100),
+  facts: z.array(z.object({ id: z.string(), kind: z.string(), text: z.string() })).max(300),
+  dropped: z.number().int().min(0),
+});
+
 /** @param {{ AI_URL?: string, AI_INTERNAL_TOKEN: string, AI_TIMEOUT_MS: number, COPILOT_TIMEOUT_MS?: number }} config @param {typeof fetch} [fetchImpl] @returns {AiClient} */
 export function createAiClient(config, fetchImpl = fetch) {
   return {
+    async evidencePack(bundle, reason, knownIds) {
+      if (!config.AI_URL) return null;
+      try {
+        const res = await fetchImpl(`${config.AI_URL}/evidence-pack`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-internal-token': config.AI_INTERNAL_TOKEN,
+            ...traceHeaders(),
+          },
+          body: JSON.stringify({ bundle, reason }),
+          signal: AbortSignal.timeout(
+            Math.max(config.AI_TIMEOUT_MS, config.COPILOT_TIMEOUT_MS ?? 0),
+          ),
+        });
+        if (!res.ok) return null;
+        const body = evidenceBody.parse(await res.json());
+        // A claim may cite only ids of the bundle we sent, and must cite something. The AI's own checks are not trusted.
+        const claims = body.claims.filter(
+          (c) => c.cites.length > 0 && c.cites.every((i) => knownIds.has(i)),
+        );
+        return {
+          claims,
+          facts: body.facts.filter((f) => knownIds.has(f.id)),
+          dropped: body.dropped + (body.claims.length - claims.length),
+        };
+      } catch {
+        return null;
+      }
+    },
     async investigate(bundle, knownIds) {
       if (!config.AI_URL) return null;
       try {
