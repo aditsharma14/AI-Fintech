@@ -50,31 +50,38 @@ const schema = z.object({
     .default(7 * 24 * 3600),
 });
 
+const TEST_LIMITS = /** @type {const} */ ([
+  'RL_LOGIN_EMAIL_IP_LIMIT',
+  'RL_LOGIN_IP_LIMIT',
+  'RL_REGISTER_IP_LIMIT',
+  'RL_WEBHOOK_GATEWAY_LIMIT',
+]);
+
+/** @param {z.infer<typeof schema>} config @param {Record<string, string | undefined>} env */
+function applyTestDefaults(config, env) {
+  for (const k of TEST_LIMITS) if (env[k] === undefined) config[k] = 1_000_000;
+}
+
+/** Production refuses dev defaults. @param {z.infer<typeof schema>} config @param {Record<string, string | undefined>} env */
+function hardenForProduction(config, env) {
+  // Private/internal webhook targets are only convenient in dev; production blocks them unless explicitly allowed.
+  if (env.ALLOW_PRIVATE_WEBHOOK_URLS === undefined) config.ALLOW_PRIVATE_WEBHOOK_URLS = 'false';
+  if (config.JWT_SECRET === 'dev-only-secret-change-me') {
+    throw new Error('JWT_SECRET must be set in production');
+  }
+  if (config.WEBHOOK_SECRET_SWIFTPAY.startsWith('whsec_dev_')) {
+    throw new Error('webhook secrets must be set in production');
+  }
+}
+
 /**
  * @param {Record<string, string | undefined>} [env]
  * @returns {z.infer<typeof schema>}
  */
 export function loadConfig(env = process.env) {
   const config = schema.parse(env);
-  if (config.NODE_ENV === 'test') {
-    for (const k of /** @type {const} */ ([
-      'RL_LOGIN_EMAIL_IP_LIMIT',
-      'RL_LOGIN_IP_LIMIT',
-      'RL_REGISTER_IP_LIMIT',
-      'RL_WEBHOOK_GATEWAY_LIMIT',
-    ]))
-      if (env[k] === undefined) config[k] = 1_000_000;
-  }
-  // Private/internal webhook targets are only convenient in dev; production blocks them unless explicitly allowed.
-  if (config.NODE_ENV === 'production' && env.ALLOW_PRIVATE_WEBHOOK_URLS === undefined) {
-    config.ALLOW_PRIVATE_WEBHOOK_URLS = 'false';
-  }
-  if (config.NODE_ENV === 'production' && config.JWT_SECRET === 'dev-only-secret-change-me') {
-    throw new Error('JWT_SECRET must be set in production');
-  }
-  if (config.NODE_ENV === 'production' && config.WEBHOOK_SECRET_SWIFTPAY.startsWith('whsec_dev_')) {
-    throw new Error('webhook secrets must be set in production');
-  }
+  if (config.NODE_ENV === 'test') applyTestDefaults(config, env);
+  if (config.NODE_ENV === 'production') hardenForProduction(config, env);
   return config;
 }
 

@@ -1,4 +1,5 @@
 // Inbound gateway webhooks: verify, store raw, process exactly once in effect, defer what arrives too early.
+import { isDuplicateKey } from '../lib/mongoErrors.js';
 import mongoose from 'mongoose';
 import { withCountedTransaction } from '../db/transaction.js';
 import { z } from 'zod';
@@ -23,9 +24,6 @@ const envelopeSchema = z.object({
 });
 
 /** @typedef {{ status: 'processed'|'deferred'|'ignored', note?: string, merchantId?: unknown }} Outcome */
-
-/** @param {unknown} err */
-const isDuplicateKey = (err) => err instanceof Error && 'code' in err && err.code === 11000;
 
 /**
  * Entry point for POST /webhooks/:gateway. Invalid signatures write nothing at all.
@@ -115,10 +113,67 @@ async function retryDeferredFor(justProcessedEventId) {
   }
 }
 
-/** @param {{ type: string, rawBody: string, gateway: string }} event @param {import('mongoose').ClientSession} session @returns {Promise<Outcome>} */
+const ALREADY = 'already_applied';
+
+/** @typedef {import('mongoose').ClientSession} Session */
+
+/** @param {any} data @param {any} payment @param {Session} session @returns {Promise<Outcome>} */
+async function onCaptured(data, payment, session) {
+  const merchantId = payment.merchantId;
+  if (data.amount !== payment.amount)
+    return { status: 'ignored', note: 'anomaly:amount_mismatch', merchantId };
+  if (payment.status === 'pending') {
+    await settlement.capture(payment, session);
+    return { status: 'processed', merchantId };
+  }
+  if (payment.status === 'failed' || payment.status === 'expired') {
+    // The customer was charged for an attempt we gave up on. If another payment already paid the order this is a
+    // double charge: book the money received and reserve a full refund, atomically (D21).
+    const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);
+    if (order?.status === 'paid') {
+      await reserveOrphanRefundIn(session, payment);
+      return { status: 'processed', note: 'anomaly:duplicate_capture_auto_refund', merchantId };
+    }
+    return { status: 'ignored', note: `anomaly:capture_after_${payment.status}`, merchantId };
+  }
+  return { status: 'ignored', note: ALREADY, merchantId };
+}
+
+/** @param {any} payment @param {Session} session @returns {Promise<Outcome>} */
+async function onFailed(payment, session) {
+  const merchantId = payment.merchantId;
+  if (payment.status !== 'pending') return { status: 'ignored', note: ALREADY, merchantId };
+  await settlement.close(payment, 'failed', 'gateway_failed', session);
+  return { status: 'processed', merchantId };
+}
+
+/** @param {any} data @param {any} payment @param {Session} session @returns {Promise<Outcome>} */
+async function onRefundProcessed(data, payment, session) {
+  const merchantId = payment.merchantId;
+  // Refund before capture: keep it and retry once the capture lands (never lost).
+  if (payment.status === 'pending' || payment.status === 'created')
+    return { status: 'deferred', note: 'refund_before_capture', merchantId };
+  const refund = await refundRepo.findById(String(data.reference), session);
+  if (!refund || String(refund.paymentId) !== String(payment._id)) {
+    return { status: 'ignored', note: 'anomaly:unknown_refund', merchantId };
+  }
+  const result = await settlement.applyRefundProcessed(
+    payment,
+    String(refund._id),
+    refund.amount,
+    String(data.refundId),
+    session,
+  );
+  return {
+    status: result === 'applied' ? 'processed' : 'ignored',
+    note: result === 'applied' ? undefined : ALREADY,
+    merchantId,
+  };
+}
+
+/** @param {{ type: string, rawBody: string, gateway: string }} event @param {Session} session @returns {Promise<Outcome>} */
 async function dispatch(event, session) {
-  const body = JSON.parse(event.rawBody);
-  const data = body.data;
+  const data = JSON.parse(event.rawBody).data;
   const payment = await paymentRepo.findByGatewayId(event.gateway, data.gatewayPaymentId, session);
   // Not found yet usually means the webhook beat our own "payment created" write; try again later.
   if (!payment) return { status: 'deferred', note: 'payment_not_found_yet' };
@@ -126,56 +181,9 @@ async function dispatch(event, session) {
   // Our own gateway call has not been confirmed yet (timeout in flight); the sweeper will resolve it. Never ignore.
   if (payment.status === 'created' && event.type !== 'refund.processed')
     return { status: 'deferred', note: 'payment_created_not_confirmed', merchantId };
-
-  if (event.type === 'payment.captured') {
-    if (data.amount !== payment.amount)
-      return { status: 'ignored', note: 'anomaly:amount_mismatch', merchantId };
-    if (payment.status === 'pending') {
-      await settlement.capture(payment, session);
-      return { status: 'processed', merchantId };
-    }
-    if (payment.status === 'failed' || payment.status === 'expired') {
-      // The customer was charged for an attempt we gave up on. If another payment already paid the order this is a
-      // double charge: book the money received and reserve a full refund, atomically (D21).
-      const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);
-      if (order?.status === 'paid') {
-        await reserveOrphanRefundIn(session, payment);
-        return { status: 'processed', note: 'anomaly:duplicate_capture_auto_refund', merchantId };
-      }
-      return { status: 'ignored', note: `anomaly:capture_after_${payment.status}`, merchantId };
-    }
-    return { status: 'ignored', note: 'already_applied', merchantId };
-  }
-
-  if (event.type === 'payment.failed') {
-    if (payment.status === 'pending') {
-      await settlement.close(payment, 'failed', 'gateway_failed', session);
-      return { status: 'processed', merchantId };
-    }
-    return { status: 'ignored', note: 'already_applied', merchantId };
-  }
-
-  if (event.type === 'refund.processed') {
-    // Refund before capture: keep it and retry once the capture lands (never lost).
-    if (payment.status === 'pending' || payment.status === 'created')
-      return { status: 'deferred', note: 'refund_before_capture', merchantId };
-    const refund = await refundRepo.findById(String(data.reference), session);
-    if (!refund || String(refund.paymentId) !== String(payment._id)) {
-      return { status: 'ignored', note: 'anomaly:unknown_refund', merchantId };
-    }
-    const result = await settlement.applyRefundProcessed(
-      payment,
-      String(refund._id),
-      refund.amount,
-      String(data.refundId),
-      session,
-    );
-    return {
-      status: result === 'applied' ? 'processed' : 'ignored',
-      note: result === 'applied' ? undefined : 'already_applied',
-      merchantId,
-    };
-  }
+  if (event.type === 'payment.captured') return onCaptured(data, payment, session);
+  if (event.type === 'payment.failed') return onFailed(payment, session);
+  if (event.type === 'refund.processed') return onRefundProcessed(data, payment, session);
   return { status: 'ignored', note: 'unknown_type', merchantId };
 }
 

@@ -108,6 +108,189 @@ async function settleRefund(refund) {
 }
 
 /**
+ * @typedef {{ gateway: string, date: string, exceptions: Record<string, number>, summary: { settled: number, alreadySettled: number, exceptions: Record<string, number> }, seen: Set<string>, seenOther: Set<string>, fileNet: number }} Run
+ * @typedef {{ merchantId?: unknown, reason: 'missing_in_settlement' | 'missing_in_ledger' | 'duplicate_row' | 'amount_mismatch' | 'fee_mismatch' | 'bank_total_mismatch' | 'partial_settlement' | 'chargeback_unbooked', reference: string, expected?: number, actual?: number }} Problem
+ */
+
+/** Raises one exception for this run. @param {Run} run @param {Problem} problem */
+const flag = (run, problem) =>
+  raise(run.exceptions, { gateway: run.gateway, date: run.date, ...problem });
+
+/** @param {Run} run @param {Row} row */
+async function chargebackRow(run, row) {
+  // The gateway took money back for a dispute we have no record of: a human must decide how to book it.
+  const owner = (
+    await Payment.findOne({
+      gateway: /** @type {never} */ (run.gateway),
+      gatewayPaymentId: row.gatewayPaymentId,
+    })
+  )?.merchantId;
+  await flag(run, {
+    merchantId: owner,
+    reason: 'chargeback_unbooked',
+    reference: row.reference,
+    actual: Math.abs(row.grossAmount),
+  });
+}
+
+/** What is wrong with a refund line, or null when it matches a processed refund. @param {Row} row @param {{ _id: unknown, merchantId: unknown, amount: number, status: string } | null} refund @returns {Problem | null} */
+function refundProblem(row, refund) {
+  if (!refund || refund.status !== 'processed')
+    return {
+      merchantId: refund?.merchantId,
+      reason: 'missing_in_ledger',
+      reference: row.reference,
+      actual: Math.abs(row.grossAmount),
+    };
+  if (-row.grossAmount !== refund.amount)
+    return {
+      merchantId: refund.merchantId,
+      reason: 'amount_mismatch',
+      reference: String(refund._id),
+      expected: refund.amount,
+      actual: -row.grossAmount,
+    };
+  if (row.fee + row.gst !== 0)
+    return {
+      merchantId: refund.merchantId,
+      reason: 'fee_mismatch',
+      reference: String(refund._id),
+      expected: 0,
+      actual: row.fee + row.gst,
+    };
+  return null;
+}
+
+/** @param {Run} run @param {Row} row */
+async function refundRow(run, row) {
+  const refund = mongoose.isValidObjectId(row.reference)
+    ? await Refund.findById(row.reference)
+    : null;
+  const problem = refundProblem(row, refund);
+  if (problem) return flag(run, problem);
+  const matched = /** @type {NonNullable<typeof refund>} */ (refund);
+  if (matched.settledAt) run.summary.alreadySettled += 1;
+  else if (await settleRefund(matched)) run.summary.settled += 1;
+}
+
+/** A refund or chargeback line. @param {Run} run @param {Row} row @param {string} kind */
+async function otherRow(run, row, kind) {
+  const key = `${kind}:${row.reference}`;
+  if (run.seenOther.has(key))
+    return flag(run, {
+      reason: 'duplicate_row',
+      reference: row.reference,
+      actual: Math.abs(row.grossAmount),
+    });
+  run.seenOther.add(key);
+  run.fileNet += row.paidNet ?? row.netAmount;
+  return kind === 'chargeback' ? chargebackRow(run, row) : refundRow(run, row);
+}
+
+/** What is wrong with a payment line, or null when it matches a settleable payment. @param {Row} row @param {{ _id: unknown, merchantId: unknown, amount: number, status: string } | null} payment @returns {Problem | null} */
+function paymentProblem(row, payment) {
+  const merchantId = payment?.merchantId;
+  if (!payment || !SETTLEABLE.includes(payment.status))
+    return {
+      merchantId,
+      reason: 'missing_in_ledger',
+      reference: row.reference,
+      actual: row.grossAmount,
+    };
+  if (row.grossAmount !== payment.amount)
+    return {
+      merchantId,
+      reason: 'amount_mismatch',
+      reference: String(payment._id),
+      expected: payment.amount,
+      actual: row.grossAmount,
+    };
+  const { fee, gst } = computeFees(payment.amount);
+  if (row.fee + row.gst !== fee + gst)
+    return {
+      merchantId,
+      reason: 'fee_mismatch',
+      reference: String(payment._id),
+      expected: fee + gst,
+      actual: row.fee + row.gst,
+    };
+  return null;
+}
+
+/** Settles what the bank paid for a matched payment line (possibly partially). @param {Run} run @param {Row} row @param {NonNullable<Awaited<ReturnType<typeof Payment.findOne>>>} payment */
+async function settleLine(run, row, payment) {
+  if (payment.settledAt) {
+    run.summary.alreadySettled += 1;
+    return;
+  }
+  const { fee, gst } = computeFees(payment.amount);
+  const netAmount = payment.amount - fee - gst;
+  const remaining = netAmount - (payment.settledNet ?? 0);
+  const paid = row.paidNet ?? remaining;
+  const base = {
+    merchantId: payment.merchantId,
+    reference: String(payment._id),
+    expected: remaining,
+    actual: paid,
+  };
+  if (paid > remaining || paid <= 0) return flag(run, { ...base, reason: 'amount_mismatch' });
+  if (await settle(payment, netAmount, paid, run.date)) run.summary.settled += 1;
+  if (paid < remaining) await flag(run, { ...base, reason: 'partial_settlement' });
+}
+
+/** A payment line: duplicate check, match, then settle. @param {Run} run @param {Row} row */
+async function paymentRow(run, row) {
+  if (run.seen.has(row.gatewayPaymentId))
+    return flag(run, {
+      reason: 'duplicate_row',
+      reference: row.reference,
+      actual: row.grossAmount,
+    });
+  run.seen.add(row.gatewayPaymentId);
+  run.fileNet += row.paidNet ?? row.netAmount;
+  const payment = await Payment.findOne({
+    gateway: /** @type {never} */ (run.gateway),
+    gatewayPaymentId: row.gatewayPaymentId,
+  });
+  const problem = paymentProblem(row, payment);
+  if (problem) return flag(run, problem);
+  return settleLine(run, row, /** @type {NonNullable<typeof payment>} */ (payment));
+}
+
+/** Our side: processed or captured in the window the file covers, but absent from it. @param {Run} run */
+async function flagUnlisted(run) {
+  const to = Date.parse(`${run.date}T00:00:00Z`);
+  const window = { $gte: new Date(to - DAY_MS), $lt: new Date(to) };
+  const ours = await Payment.find({
+    gateway: /** @type {never} */ (run.gateway),
+    settledAt: { $exists: false },
+    history: { $elemMatch: { to: 'captured', at: window } },
+  });
+  for (const p of ours)
+    if (!run.seen.has(String(p.gatewayPaymentId)))
+      await flag(run, {
+        merchantId: p.merchantId,
+        reason: 'missing_in_settlement',
+        reference: String(p._id),
+        expected: p.amount,
+      });
+  // Refunds we processed in the window that the file does not list.
+  const ourRefunds = await Refund.find({
+    status: 'processed',
+    settledAt: { $exists: false },
+    updatedAt: window,
+  });
+  for (const r of ourRefunds)
+    if (!run.seenOther.has(`refund:${r._id}`))
+      await flag(run, {
+        merchantId: r.merchantId,
+        reason: 'missing_in_settlement',
+        reference: String(r._id),
+        expected: r.amount,
+      });
+}
+
+/**
  * Reconciles one gateway's settlement for `date` (which covers captures of the previous UTC day).
  * Matched rows are settled; everything else becomes an exception with a reason code. Safe to re-run.
  * @param {{ source: ReconSource, gateway: string, date: string }} input
@@ -119,209 +302,30 @@ export async function reconcile({ source, gateway, date }) {
   ]);
   /** @type {Record<string, number>} */
   const exceptions = {};
-  const summary = { settled: 0, alreadySettled: 0, exceptions };
-  const base = { gateway, date };
-  const seen = new Set(); // payment rows by gateway payment id
-  const seenOther = new Set(); // refund and chargeback rows by kind:reference
-  let fileNet = 0;
-
+  /** @type {Run} */
+  const run = {
+    gateway,
+    date,
+    exceptions,
+    summary: { settled: 0, alreadySettled: 0, exceptions },
+    seen: new Set(), // payment rows by gateway payment id
+    seenOther: new Set(), // refund and chargeback rows by kind:reference
+    fileNet: 0,
+  };
   for (const row of file.rows) {
     const kind = row.kind ?? 'payment';
-    if (kind !== 'payment') {
-      const k = `${kind}:${row.reference}`;
-      if (seenOther.has(k)) {
-        await raise(exceptions, {
-          ...base,
-          reason: 'duplicate_row',
-          reference: row.reference,
-          actual: Math.abs(row.grossAmount),
-        });
-        continue;
-      }
-      seenOther.add(k);
-      fileNet += row.paidNet ?? row.netAmount;
-      if (kind === 'chargeback') {
-        // The gateway took money back for a dispute we have no record of: a human must decide how to book it.
-        const owner = (
-          await Payment.findOne({
-            gateway: /** @type {never} */ (gateway),
-            gatewayPaymentId: row.gatewayPaymentId,
-          })
-        )?.merchantId;
-        await raise(exceptions, {
-          ...base,
-          merchantId: owner,
-          reason: 'chargeback_unbooked',
-          reference: row.reference,
-          actual: Math.abs(row.grossAmount),
-        });
-        continue;
-      }
-      const refund = mongoose.isValidObjectId(row.reference)
-        ? await Refund.findById(row.reference)
-        : null;
-      if (!refund || refund.status !== 'processed') {
-        await raise(exceptions, {
-          ...base,
-          merchantId: refund?.merchantId,
-          reason: 'missing_in_ledger',
-          reference: row.reference,
-          actual: Math.abs(row.grossAmount),
-        });
-        continue;
-      }
-      if (-row.grossAmount !== refund.amount) {
-        await raise(exceptions, {
-          ...base,
-          merchantId: refund.merchantId,
-          reason: 'amount_mismatch',
-          reference: String(refund._id),
-          expected: refund.amount,
-          actual: -row.grossAmount,
-        });
-        continue;
-      }
-      if (row.fee + row.gst !== 0) {
-        await raise(exceptions, {
-          ...base,
-          merchantId: refund.merchantId,
-          reason: 'fee_mismatch',
-          reference: String(refund._id),
-          expected: 0,
-          actual: row.fee + row.gst,
-        });
-        continue;
-      }
-      if (refund.settledAt) summary.alreadySettled += 1;
-      else if (await settleRefund(refund)) summary.settled += 1;
-      continue;
-    }
-
-    if (seen.has(row.gatewayPaymentId)) {
-      await raise(exceptions, {
-        ...base,
-        reason: 'duplicate_row',
-        reference: row.reference,
-        actual: row.grossAmount,
-      });
-      continue;
-    }
-    seen.add(row.gatewayPaymentId);
-    fileNet += row.paidNet ?? row.netAmount;
-    const payment = await Payment.findOne({
-      gateway: /** @type {never} */ (gateway),
-      gatewayPaymentId: row.gatewayPaymentId,
-    });
-    const owner = payment?.merchantId;
-    if (!payment || !SETTLEABLE.includes(payment.status)) {
-      await raise(exceptions, {
-        ...base,
-        merchantId: owner,
-        reason: 'missing_in_ledger',
-        reference: row.reference,
-        actual: row.grossAmount,
-      });
-      continue;
-    }
-    if (row.grossAmount !== payment.amount) {
-      await raise(exceptions, {
-        ...base,
-        merchantId: owner,
-        reason: 'amount_mismatch',
-        reference: String(payment._id),
-        expected: payment.amount,
-        actual: row.grossAmount,
-      });
-      continue;
-    }
-    const { fee, gst } = computeFees(payment.amount);
-    if (row.fee + row.gst !== fee + gst) {
-      await raise(exceptions, {
-        ...base,
-        merchantId: owner,
-        reason: 'fee_mismatch',
-        reference: String(payment._id),
-        expected: fee + gst,
-        actual: row.fee + row.gst,
-      });
-      continue;
-    }
-    if (payment.settledAt) {
-      summary.alreadySettled += 1;
-      continue;
-    }
-    const netAmount = payment.amount - fee - gst;
-    const remaining = netAmount - (payment.settledNet ?? 0);
-    const paid = row.paidNet ?? remaining;
-    if (paid > remaining || paid <= 0) {
-      await raise(exceptions, {
-        ...base,
-        merchantId: owner,
-        reason: 'amount_mismatch',
-        reference: String(payment._id),
-        expected: remaining,
-        actual: paid,
-      });
-      continue;
-    }
-    if (await settle(payment, netAmount, paid, date)) summary.settled += 1;
-    if (paid < remaining)
-      await raise(exceptions, {
-        ...base,
-        merchantId: owner,
-        reason: 'partial_settlement',
-        reference: String(payment._id),
-        expected: remaining,
-        actual: paid,
-      });
+    if (kind === 'payment') await paymentRow(run, row);
+    else await otherRow(run, row, kind);
   }
-
-  // Our side: captured in the window the file covers, but absent from it.
-  const to = Date.parse(`${date}T00:00:00Z`);
-  const ours = await Payment.find({
-    gateway: /** @type {never} */ (gateway),
-    settledAt: { $exists: false },
-    history: {
-      $elemMatch: { to: 'captured', at: { $gte: new Date(to - DAY_MS), $lt: new Date(to) } },
-    },
-  });
-  for (const p of ours) {
-    if (!seen.has(String(p.gatewayPaymentId)))
-      await raise(exceptions, {
-        ...base,
-        merchantId: p.merchantId,
-        reason: 'missing_in_settlement',
-        reference: String(p._id),
-        expected: p.amount,
-      });
-  }
-
-  // Refunds we processed in the window that the file does not list.
-  const ourRefunds = await Refund.find({
-    status: 'processed',
-    settledAt: { $exists: false },
-    updatedAt: { $gte: new Date(to - DAY_MS), $lt: new Date(to) },
-  });
-  for (const r of ourRefunds) {
-    if (!seenOther.has(`refund:${r._id}`))
-      await raise(exceptions, {
-        ...base,
-        merchantId: r.merchantId,
-        reason: 'missing_in_settlement',
-        reference: String(r._id),
-        expected: r.amount,
-      });
-  }
-
-  if (bank.amount !== fileNet)
-    await raise(exceptions, {
-      ...base,
+  await flagUnlisted(run);
+  if (bank.amount !== run.fileNet)
+    await flag(run, {
       reason: 'bank_total_mismatch',
       reference: bank.reference,
-      expected: fileNet,
+      expected: run.fileNet,
       actual: bank.amount,
     });
-  return summary;
+  return run.summary;
 }
 
 /** @param {string} merchantId @param {'open' | 'resolved'} status */

@@ -1,4 +1,5 @@
 // Persistence for payments; the only code that writes `status` is conditionalUpdate (called by the state machine).
+import { isDuplicateKey } from '../lib/mongoErrors.js';
 import mongoose from 'mongoose';
 import { Payment } from '../models/payment.js';
 import { currentTraceId } from '../lib/trace.js';
@@ -16,7 +17,7 @@ export async function create(doc, session) {
     return payment;
   } catch (err) {
     // The partial unique index on orderId: another attempt for this order is already active.
-    if (err instanceof Error && 'code' in err && err.code === 11000)
+    if (isDuplicateKey(err))
       throw conflict('Order already has an active payment', 'ORDER_HAS_ACTIVE_PAYMENT');
     throw err;
   }

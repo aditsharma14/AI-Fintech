@@ -1,4 +1,5 @@
 // Auth rules: register, login, refresh rotation with reuse detection, logout.
+import { isDuplicateKey } from '../lib/mongoErrors.js';
 import bcrypt from 'bcryptjs';
 import { withCountedTransaction } from '../db/transaction.js';
 import jwt from 'jsonwebtoken';
@@ -60,7 +61,7 @@ export async function register(config, input) {
     return { ...tokens, user: publicUser(user) };
   } catch (err) {
     // 11000 = duplicate key: the unique email index is the source of truth, not a pre-check.
-    if (err instanceof Error && 'code' in err && err.code === 11000) {
+    if (isDuplicateKey(err)) {
       throw conflict('Email already registered', 'EMAIL_TAKEN');
     }
     throw err;

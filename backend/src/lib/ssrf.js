@@ -53,6 +53,23 @@ function v6Bytes(ip) {
   return groups.flatMap((g) => [g >> 8, g & 0xff]);
 }
 
+/** @param {number[]} b @param {number} from @param {number} to */
+const allZero = (b, from, to) => b.slice(from, to).every((x) => x === 0);
+
+/** IPv6 forms that carry an IPv4 address: ::ffff:a.b.c.d and the 64:ff9b::/96 NAT64 prefix. @param {number[]} b */
+const embedsV4 = (b) =>
+  (allZero(b, 0, 10) && b[10] === 0xff && b[11] === 0xff) ||
+  (b[0] === 0 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && allZero(b, 4, 12));
+
+/** IPv6 ranges that are never contacted, as predicates over the 16 address bytes. @type {Array<(b: number[]) => boolean>} */
+const BLOCKED_V6 = [
+  (b) => allZero(b, 0, 12), // ::, ::1 and IPv4-compatible
+  (b) => (b[0] & 0xfe) === 0xfc, // fc00::/7 unique local
+  (b) => b[0] === 0xfe && (b[1] & 0xc0) === 0x80, // fe80::/10 link-local
+  (b) => b[0] === 0xff, // multicast
+  (b) => b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8, // documentation
+];
+
 /**
  * True when the address must not be contacted. Anything that is not a valid IP is treated as blocked (fail closed).
  * @param {string} ip
@@ -62,34 +79,16 @@ export function isBlockedIp(ip) {
   if (kind === 4) return isBlockedV4(ip);
   if (kind !== 6) return true;
   const b = v6Bytes(ip);
-  const v4 = `${b[12]}.${b[13]}.${b[14]}.${b[15]}`;
-  if (b.slice(0, 12).every((x) => x === 0)) return true; // ::, ::1 and IPv4-compatible
-  if (b.slice(0, 10).every((x) => x === 0) && b[10] === 0xff && b[11] === 0xff)
-    return isBlockedV4(v4); // ::ffff:a.b.c.d
-  if (
-    b[0] === 0 &&
-    b[1] === 0x64 &&
-    b[2] === 0xff &&
-    b[3] === 0x9b &&
-    b.slice(4, 12).every((x) => x === 0)
-  )
-    return isBlockedV4(v4); // 64:ff9b::/96 NAT64
-  if ((b[0] & 0xfe) === 0xfc) return true; // fc00::/7 unique local
-  if (b[0] === 0xfe && (b[1] & 0xc0) === 0x80) return true; // fe80::/10 link-local
-  if (b[0] === 0xff) return true; // multicast
-  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8) return true; // documentation
-  return false;
+  if (embedsV4(b)) return isBlockedV4(`${b[12]}.${b[13]}.${b[14]}.${b[15]}`);
+  return BLOCKED_V6.some((blocked) => blocked(b));
 }
 
 /** @typedef {(host: string) => Promise<Array<{ address: string }>>} Resolver */
 /** @type {Resolver} */
 const defaultResolver = (host) => dns.promises.lookup(host, { all: true });
 
-/**
- * Throws INVALID_URL unless the URL is https, has no credentials and every address its host resolves to is public.
- * @param {string} url @param {{ lookup?: Resolver }} [deps]
- */
-export async function assertPublicUrl(url, deps = {}) {
+/** Parses the URL and refuses anything but plain https. @param {string} url */
+function parseHttpsUrl(url) {
   /** @type {URL} */
   let u;
   try {
@@ -99,18 +98,27 @@ export async function assertPublicUrl(url, deps = {}) {
   }
   if (u.protocol !== 'https:') throw badRequest('URL must be https', 'INVALID_URL');
   if (u.username || u.password) throw badRequest('URL must not contain credentials', 'INVALID_URL');
-  const host = u.hostname.replace(/^\[|\]$/g, '');
-  // The WHATWG parser already turns decimal/hex/octal/short IPv4 forms into dotted quads, so isIP sees the real address.
-  /** @type {string[]} */
-  let addresses;
-  if (net.isIP(host)) addresses = [host];
-  else {
-    try {
-      addresses = (await (deps.lookup ?? defaultResolver)(host)).map((a) => a.address);
-    } catch {
-      throw badRequest('URL host does not resolve', 'INVALID_URL');
-    }
+  return u;
+}
+
+/** The addresses a host stands for: itself when it is an IP, else what it resolves to. @param {string} host @param {{ lookup?: Resolver }} deps */
+async function addressesOf(host, deps) {
+  if (net.isIP(host)) return [host];
+  try {
+    return (await (deps.lookup ?? defaultResolver)(host)).map((a) => a.address);
+  } catch {
+    throw badRequest('URL host does not resolve', 'INVALID_URL');
   }
+}
+
+/**
+ * Throws INVALID_URL unless the URL is https, has no credentials and every address its host resolves to is public.
+ * @param {string} url @param {{ lookup?: Resolver }} [deps]
+ */
+export async function assertPublicUrl(url, deps = {}) {
+  // The WHATWG parser already turns decimal/hex/octal/short IPv4 forms into dotted quads, so isIP sees the real address.
+  const host = parseHttpsUrl(url).hostname.replace(/^\[|\]$/g, '');
+  const addresses = await addressesOf(host, deps);
   if (addresses.length === 0 || addresses.some(isBlockedIp))
     throw badRequest('URL must be a public https address', 'INVALID_URL');
 }

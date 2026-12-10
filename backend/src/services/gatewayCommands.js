@@ -27,6 +27,23 @@ export async function recordOutcome(type, aggregateId, status) {
   );
 }
 
+/** What a create_payment command has become, judging by the payment it created. @param {string} id @returns {Promise<'confirmed' | 'rejected' | undefined>} */
+async function paymentVerdict(id) {
+  const p = await paymentRepo.findByIdAnyMerchant(id);
+  if (p?.gatewayPaymentId) return 'confirmed';
+  if (p?.status === 'failed') return 'rejected';
+  return undefined;
+}
+
+/** What a create_refund command has become, judging by the refund. @param {string} id @param {string} current @returns {Promise<'confirmed' | 'rejected' | 'unknown' | undefined>} */
+async function refundVerdict(id, current) {
+  const r = await refundRepo.findById(id);
+  if (r?.status === 'processed') return 'confirmed';
+  if (r?.status === 'failed') return 'rejected';
+  if (r?.status === 'unknown' && current !== 'unknown') return 'unknown';
+  return undefined;
+}
+
 /**
  * Brings open commands in line with the state of the payment or refund they act for (after the workers resolved them).
  * @param {{ limit?: number }} [opts]
@@ -36,18 +53,10 @@ export async function syncCommands(opts = {}) {
   for (const cmd of await GatewayCommand.find({ status: { $in: OPEN } }).limit(opts.limit ?? 200)) {
     summary.checked += 1;
     const id = String(cmd.aggregateId);
-    /** @type {'confirmed' | 'rejected' | 'unknown' | undefined} */
-    let next;
-    if (cmd.type === 'create_payment') {
-      const p = await paymentRepo.findByIdAnyMerchant(id);
-      if (p?.gatewayPaymentId) next = 'confirmed';
-      else if (p?.status === 'failed') next = 'rejected';
-    } else {
-      const r = await refundRepo.findById(id);
-      if (r?.status === 'processed') next = 'confirmed';
-      else if (r?.status === 'failed') next = 'rejected';
-      else if (r?.status === 'unknown' && cmd.status !== 'unknown') next = 'unknown';
-    }
+    const next =
+      cmd.type === 'create_payment'
+        ? await paymentVerdict(id)
+        : await refundVerdict(id, cmd.status);
     if (next && next !== cmd.status) {
       await GatewayCommand.updateOne(
         { _id: cmd._id, status: { $in: OPEN } },

@@ -1,4 +1,5 @@
 // Rate-limit middleware factory: atomic Mongo counter per (key, fixed window); over the limit -> 429 + Retry-After.
+import { isDuplicateKey } from '../lib/mongoErrors.js';
 import { createHash } from 'node:crypto';
 import { RateLimit } from '../models/rateLimit.js';
 import { RateLimitedError } from '../lib/errors.js';
@@ -27,7 +28,7 @@ async function hit(key, windowMs) {
       };
     } catch (err) {
       // Two first-hits racing on the upsert: the loser retries and increments the winner's document.
-      const dup = err instanceof Error && 'code' in err && err.code === 11000;
+      const dup = isDuplicateKey(err);
       if (!dup || attempt >= 3) throw err;
     }
   }

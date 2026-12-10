@@ -1,4 +1,5 @@
 // Ledger rules: post balanced entries, reverse them, derive balances. The only writer of journal entries.
+import { isDuplicateKey } from '../lib/mongoErrors.js';
 import { z } from 'zod';
 import { badRequest, conflict, notFound, unprocessable } from '../lib/errors.js';
 import { CHART, ACCOUNT_CODES } from '../lib/chartOfAccounts.js';
@@ -68,14 +69,23 @@ export async function post(merchantId, rawLines, opts) {
       opts.session,
     );
   } catch (err) {
-    if (isDuplicateKey(err) && opts.idempotencyKey && !opts.session) {
-      // Lost a race with a concurrent identical post: the winner's entry is the answer.
-      const winner = await repo.findByKey(merchantId, opts.idempotencyKey);
-      if (winner) return replay(winner, lines);
-    }
-    if (isDuplicateKey(err)) throw conflict('Duplicate ledger posting', 'LEDGER_DUPLICATE');
-    throw err;
+    return recoverDuplicate(err, merchantId, lines, opts);
   }
+}
+
+/** A duplicate posting is either a lost race with an identical post (replay the winner) or a real conflict. */
+async function recoverDuplicate(
+  /** @type {unknown} */ err,
+  /** @type {string} */ merchantId,
+  /** @type {Line[]} */ lines,
+  /** @type {{ idempotencyKey?: string, session?: Session }} */ opts,
+) {
+  if (!isDuplicateKey(err)) throw err;
+  if (opts.idempotencyKey && !opts.session) {
+    const winner = await repo.findByKey(merchantId, opts.idempotencyKey);
+    if (winner) return replay(winner, lines);
+  }
+  throw conflict('Duplicate ledger posting', 'LEDGER_DUPLICATE');
 }
 
 /** @template {{ lines: Line[] }} T @param {T} existing @param {Line[]} lines @returns {T} */
@@ -85,9 +95,6 @@ function replay(existing, lines) {
   }
   return existing;
 }
-
-/** @param {unknown} err */
-const isDuplicateKey = (err) => err instanceof Error && 'code' in err && err.code === 11000;
 
 /**
  * Corrects an entry by posting its mirror image; the original stays untouched (rule 2).
