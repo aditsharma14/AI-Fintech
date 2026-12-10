@@ -76,7 +76,7 @@ Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B
 
 ## Finish round (Q0-Q12), supersedes the open A6-A8, B4, B5 above
 
-- [ ] Q0 green main: Firefox refund e2e (page crash after Refund), then 10x full e2e across 3 browsers with zero failures; remove diagnostics
+- [x] Q0 green main: Firefox refund e2e (page crash after Refund), then 10x full e2e across 3 browsers with zero failures; remove diagnostics (e2e-stability run 48630382895: 10x x 3 browsers, 0 failures; diagnostics removed in c2d7423)
 - [ ] Q1 zero-flake: root-cause vitest "failed to find the current suite"; CI job running backend+frontend 5x shuffled
 - [ ] Q2 quality gates: ESLint complexity/depth/params/lines/cycles, jscpd <= 2%, ts-check strict on all backend, ruff + mypy --strict, coverage gates, knip + vulture
 - [ ] Q3 mutation testing (was B4), scoped, incremental, >= 90%, CI gate
