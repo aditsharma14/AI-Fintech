@@ -8,6 +8,24 @@ import * as settlement from '../services/settlementService.js';
 const POLL_AFTER_MS = 60 * 1000;
 const EXPIRE_AFTER_MS = 15 * 60 * 1000;
 
+/** What the gateway says now, or 'pending' when it cannot be asked (retried next pass). @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps @param {any} candidate */
+async function gatewayStatusOf(deps, candidate) {
+  try {
+    return (
+      await deps.gatewayClient.getStatus(candidate.gateway, String(candidate.gatewayPaymentId))
+    ).status;
+  } catch {
+    logger.warn({ paymentId: String(candidate._id) }, 'gateway status poll failed');
+    return 'pending';
+  }
+}
+
+/** @param {string} gatewayStatus @param {boolean} tooOld @returns {'captured'|'failed'|'expired'|null} */
+function outcomeFor(gatewayStatus, tooOld) {
+  if (gatewayStatus === 'captured' || gatewayStatus === 'failed') return gatewayStatus;
+  return tooOld || gatewayStatus === 'expired' ? 'expired' : null;
+}
+
 /**
  * One poll pass. Safe to run concurrently with webhooks: the state machine rejects a second application.
  * @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient, now?: () => number, pollAfterMs?: number, expireAfterMs?: number }} deps
@@ -21,25 +39,9 @@ export async function pollPendingPayments(deps) {
   const summary = { checked: 0, captured: 0, failed: 0, expired: 0 };
   for (const candidate of candidates) {
     summary.checked += 1;
-    let gatewayStatus = 'pending';
-    try {
-      gatewayStatus = (
-        await deps.gatewayClient.getStatus(candidate.gateway, String(candidate.gatewayPaymentId))
-      ).status;
-    } catch {
-      logger.warn({ paymentId: String(candidate._id) }, 'gateway status poll failed'); // try again next pass
-    }
     const tooOld = now() - candidate.createdAt.getTime() >= (deps.expireAfterMs ?? EXPIRE_AFTER_MS);
-    const outcome =
-      gatewayStatus === 'captured'
-        ? 'captured'
-        : gatewayStatus === 'failed'
-          ? 'failed'
-          : tooOld || gatewayStatus === 'expired'
-            ? 'expired'
-            : null;
-    if (!outcome) continue;
-    if (await applyOutcome(String(candidate._id), outcome)) summary[outcome] += 1;
+    const outcome = outcomeFor(await gatewayStatusOf(deps, candidate), tooOld);
+    if (outcome && (await applyOutcome(String(candidate._id), outcome))) summary[outcome] += 1;
   }
   return summary;
 }

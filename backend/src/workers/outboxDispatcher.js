@@ -48,63 +48,70 @@ async function send(event, endpoint, fetchImpl) {
   }
 }
 
+/** @typedef {{ fetchImpl?: typeof fetch, now?: () => number, baseDelayMs?: number, maxAttempts?: number, batch?: number }} DispatchDeps */
+
+/** @param {any} result */
+const failureText = (result) => result.error ?? `HTTP ${result.statusCode}`;
+
+/**
+ * Delivers one claimed event and records the outcome.
+ * @param {any} event @param {DispatchDeps} deps
+ * @returns {Promise<'delivered' | 'retried' | 'dead' | 'skipped'>}
+ */
+async function deliverOne(event, deps) {
+  const now = deps.now ?? Date.now;
+  const id = String(event._id);
+  const merchantId = String(event.merchantId);
+  const endpoint = await endpointRepo.findEndpoint(merchantId);
+  if (!endpoint) {
+    await outboxRepo.update(id, { status: 'skipped', lastError: 'no webhook endpoint configured' });
+    return 'skipped';
+  }
+  const result = await runWithTrace(event.traceId ?? newTraceId(), () =>
+    send(event, endpoint, deps.fetchImpl ?? fetch),
+  );
+  const attempt = event.attempts + 1;
+  await endpointRepo.logAttempt({
+    merchantId,
+    outboxEventId: id,
+    attempt,
+    url: endpoint.url,
+    ...result,
+  });
+  if (result.ok) {
+    await outboxRepo.update(id, { status: 'delivered', lastError: null }, { attempts: 1 });
+    return 'delivered';
+  }
+  if (attempt >= (deps.maxAttempts ?? 6)) {
+    await outboxRepo.update(
+      id,
+      { status: 'dead', lastError: failureText(result) },
+      { attempts: 1 },
+    );
+    return 'dead';
+  }
+  await outboxRepo.update(
+    id,
+    {
+      nextAttemptAt: new Date(now() + backoffMs(attempt, deps.baseDelayMs ?? 5000)),
+      lastError: failureText(result),
+    },
+    { attempts: 1 },
+  );
+  return 'retried';
+}
+
 /**
  * One dispatch pass over due events.
- * @param {{ fetchImpl?: typeof fetch, now?: () => number, baseDelayMs?: number, maxAttempts?: number, batch?: number }} [deps]
+ * @param {DispatchDeps} [deps]
  */
 export async function dispatchOutbox(deps = {}) {
   const now = deps.now ?? Date.now;
-  const fetchImpl = deps.fetchImpl ?? fetch;
-  const baseMs = deps.baseDelayMs ?? 5000;
-  const maxAttempts = deps.maxAttempts ?? 6;
   const summary = { delivered: 0, retried: 0, dead: 0, skipped: 0 };
-
   for (let i = 0; i < (deps.batch ?? 50); i++) {
     const event = await outboxRepo.claimNext(new Date(now()), new Date(now() + LEASE_MS));
     if (!event) break;
-    const id = String(event._id);
-    const merchantId = String(event.merchantId);
-    const endpoint = await endpointRepo.findEndpoint(merchantId);
-    if (!endpoint) {
-      await outboxRepo.update(id, {
-        status: 'skipped',
-        lastError: 'no webhook endpoint configured',
-      });
-      summary.skipped += 1;
-      continue;
-    }
-    const result = await runWithTrace(event.traceId ?? newTraceId(), () =>
-      send(event, endpoint, fetchImpl),
-    );
-    const attempt = event.attempts + 1;
-    await endpointRepo.logAttempt({
-      merchantId,
-      outboxEventId: id,
-      attempt,
-      url: endpoint.url,
-      ...result,
-    });
-    if (result.ok) {
-      await outboxRepo.update(id, { status: 'delivered', lastError: null }, { attempts: 1 });
-      summary.delivered += 1;
-    } else if (attempt >= maxAttempts) {
-      await outboxRepo.update(
-        id,
-        { status: 'dead', lastError: result.error ?? `HTTP ${result.statusCode}` },
-        { attempts: 1 },
-      );
-      summary.dead += 1;
-    } else {
-      await outboxRepo.update(
-        id,
-        {
-          nextAttemptAt: new Date(now() + backoffMs(attempt, baseMs)),
-          lastError: result.error ?? `HTTP ${result.statusCode}`,
-        },
-        { attempts: 1 },
-      );
-      summary.retried += 1;
-    }
+    summary[await deliverOne(event, deps)] += 1;
   }
   return summary;
 }
