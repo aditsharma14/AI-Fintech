@@ -69,156 +69,134 @@ const evidenceBody = z.object({
   dropped: z.number().int().min(0),
 });
 
+/** A claim may cite only ids of the bundle we sent, and must cite something. The AI's own checks are not trusted. */
+function guardEvidence(
+  /** @type {z.infer<typeof evidenceBody>} */ body,
+  /** @type {Set<string>} */ knownIds,
+) {
+  const claims = body.claims.filter(
+    (c) => c.cites.length > 0 && c.cites.every((i) => knownIds.has(i)),
+  );
+  return {
+    claims,
+    facts: body.facts.filter((f) => knownIds.has(f.id)),
+    dropped: body.dropped + (body.claims.length - claims.length),
+  };
+}
+
+const DROPPED_PROPOSAL = {
+  action: 'none',
+  targetId: null,
+  reason: 'proposal dropped: it did not target something in the investigated bundle',
+};
+
+/** @param {{ action: string, targetId: string | null, reason: string }} proposal @param {Set<string>} knownIds */
+function proposalTargetsBundle(proposal, knownIds) {
+  const needsTarget =
+    proposal.action === 'retry_outbox_delivery' || proposal.action === 'review_recon_exception';
+  if (proposal.targetId === null) return !needsTarget;
+  return knownIds.has(proposal.targetId);
+}
+
+/** The agent may only cite and target things that were in the bundle we sent. Anything else is stripped, whatever the AI said. */
+function guardInvestigation(
+  /** @type {z.infer<typeof investigationBody>} */ body,
+  /** @type {Set<string>} */ knownIds,
+) {
+  const evidence = body.report.evidence.filter((e) => knownIds.has(e));
+  let proposal = {
+    action: body.report.proposal.action,
+    targetId: body.report.proposal.targetId ?? null,
+    reason: body.report.proposal.reason ?? '',
+  };
+  if (!proposalTargetsBundle(proposal, knownIds)) proposal = { ...DROPPED_PROPOSAL };
+  let rootCause = body.report.rootCause;
+  if (rootCause !== 'no_fault_found' && rootCause !== 'inconclusive' && evidence.length === 0) {
+    rootCause = 'inconclusive';
+    proposal = {
+      action: 'none',
+      targetId: null,
+      reason: 'no valid evidence supports the diagnosis',
+    };
+  }
+  return {
+    report: { ...body.report, rootCause, evidence, proposal },
+    trace: body.trace,
+    steps: body.steps,
+  };
+}
+
+/** Never trust the model's citations: keep a sentence only if it cites ids the AI service says it retrieved. */
+function guardCopilot(/** @type {z.infer<typeof copilotBody>} */ body) {
+  const known = new Set(body.retrieved);
+  const sentences = body.sentences.filter(
+    (s) => s.cites.length > 0 && s.cites.every((c) => known.has(c)),
+  );
+  const dropped = body.sentences.length - sentences.length;
+  if (!body.answerable || sentences.length === 0)
+    return { ...body, answerable: false, sentences: [], answer: IDK, dropped };
+  return { ...body, sentences, answer: sentences.map((s) => s.text).join(' '), dropped };
+}
+
+/** @param {unknown} body @returns {RiskResult} a validated score, or the review fallback */
+function guardScore(body) {
+  const b = /** @type {any} */ (body);
+  const decisionOk = ['allow', 'review', 'block'].includes(b?.decision);
+  if (!decisionOk || typeof b.riskScore !== 'number' || !Array.isArray(b.topReasons))
+    return FALLBACK;
+  return {
+    riskScore: b.riskScore,
+    decision: b.decision,
+    topReasons: b.topReasons.map(String).slice(0, 5),
+    ...(typeof b.modelVersion === 'string' ? { modelVersion: b.modelVersion.slice(0, 80) } : {}),
+  };
+}
+
 /** @param {{ AI_URL?: string, AI_INTERNAL_TOKEN: string, AI_TIMEOUT_MS: number, COPILOT_TIMEOUT_MS?: number }} config @param {typeof fetch} [fetchImpl] @returns {AiClient} */
 export function createAiClient(config, fetchImpl = fetch) {
+  /** POSTs JSON to the AI service. Any failure (timeout, refused, non-2xx, bad JSON) is null. @param {string} path @param {unknown} payload @param {number} timeoutMs @returns {Promise<unknown>} */
+  async function post(path, payload, timeoutMs) {
+    try {
+      const res = await fetchImpl(`${config.AI_URL}${path}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-internal-token': config.AI_INTERNAL_TOKEN,
+          ...traceHeaders(),
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  }
+  const slowMs = Math.max(config.AI_TIMEOUT_MS, config.COPILOT_TIMEOUT_MS ?? 0);
+  /** Calls, then validates against a schema; a mismatch is null too. @template T @param {string} path @param {unknown} payload @param {z.ZodType<T>} schema @returns {Promise<T | null>} */
+  async function postParsed(path, payload, schema) {
+    if (!config.AI_URL) return null;
+    const json = await post(path, payload, slowMs);
+    const parsed = json === null ? null : schema.safeParse(json);
+    return parsed?.success ? parsed.data : null;
+  }
   return {
     async evidencePack(bundle, reason, knownIds) {
-      if (!config.AI_URL) return null;
-      try {
-        const res = await fetchImpl(`${config.AI_URL}/evidence-pack`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-internal-token': config.AI_INTERNAL_TOKEN,
-            ...traceHeaders(),
-          },
-          body: JSON.stringify({ bundle, reason }),
-          signal: AbortSignal.timeout(
-            Math.max(config.AI_TIMEOUT_MS, config.COPILOT_TIMEOUT_MS ?? 0),
-          ),
-        });
-        if (!res.ok) return null;
-        const body = evidenceBody.parse(await res.json());
-        // A claim may cite only ids of the bundle we sent, and must cite something. The AI's own checks are not trusted.
-        const claims = body.claims.filter(
-          (c) => c.cites.length > 0 && c.cites.every((i) => knownIds.has(i)),
-        );
-        return {
-          claims,
-          facts: body.facts.filter((f) => knownIds.has(f.id)),
-          dropped: body.dropped + (body.claims.length - claims.length),
-        };
-      } catch {
-        return null;
-      }
+      const body = await postParsed('/evidence-pack', { bundle, reason }, evidenceBody);
+      return body && guardEvidence(body, knownIds);
     },
     async investigate(bundle, knownIds) {
-      if (!config.AI_URL) return null;
-      try {
-        const res = await fetchImpl(`${config.AI_URL}/investigate`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-internal-token': config.AI_INTERNAL_TOKEN,
-            ...traceHeaders(),
-          },
-          body: JSON.stringify({ bundle }),
-          signal: AbortSignal.timeout(
-            Math.max(config.AI_TIMEOUT_MS, config.COPILOT_TIMEOUT_MS ?? 0),
-          ),
-        });
-        if (!res.ok) return null;
-        const body = investigationBody.parse(await res.json());
-        // The agent may only cite and target things that were in the bundle we sent. Anything else is stripped here, whatever the AI said.
-        const evidence = body.report.evidence.filter((e) => knownIds.has(e));
-        let proposal = {
-          action: body.report.proposal.action,
-          targetId: body.report.proposal.targetId ?? null,
-          reason: body.report.proposal.reason ?? '',
-        };
-        const needsTarget =
-          proposal.action === 'retry_outbox_delivery' ||
-          proposal.action === 'review_recon_exception';
-        if (
-          (proposal.targetId !== null && !knownIds.has(proposal.targetId)) ||
-          (needsTarget && proposal.targetId === null)
-        )
-          proposal = {
-            action: 'none',
-            targetId: null,
-            reason: 'proposal dropped: it did not target something in the investigated bundle',
-          };
-        let rootCause = body.report.rootCause;
-        if (
-          rootCause !== 'no_fault_found' &&
-          rootCause !== 'inconclusive' &&
-          evidence.length === 0
-        ) {
-          rootCause = 'inconclusive';
-          proposal = {
-            action: 'none',
-            targetId: null,
-            reason: 'no valid evidence supports the diagnosis',
-          };
-        }
-        return {
-          report: { ...body.report, rootCause, evidence, proposal },
-          trace: body.trace,
-          steps: body.steps,
-        };
-      } catch {
-        return null;
-      }
+      const body = await postParsed('/investigate', { bundle }, investigationBody);
+      return body && guardInvestigation(body, knownIds);
     },
     async copilotAsk(question) {
-      if (!config.AI_URL) return null;
-      try {
-        const res = await fetchImpl(`${config.AI_URL}/copilot/ask`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-internal-token': config.AI_INTERNAL_TOKEN,
-            ...traceHeaders(),
-          },
-          body: JSON.stringify({ question }),
-          signal: AbortSignal.timeout(
-            Math.max(config.AI_TIMEOUT_MS, config.COPILOT_TIMEOUT_MS ?? 0),
-          ),
-        });
-        if (!res.ok) return null;
-        const body = copilotBody.parse(await res.json());
-        // Never trust the model's citations: keep a sentence only if it cites ids the AI service says it retrieved.
-        const known = new Set(body.retrieved);
-        const sentences = body.sentences.filter(
-          (s) => s.cites.length > 0 && s.cites.every((c) => known.has(c)),
-        );
-        const dropped = body.sentences.length - sentences.length;
-        if (!body.answerable || sentences.length === 0)
-          return { ...body, answerable: false, sentences: [], answer: IDK, dropped };
-        return { ...body, sentences, answer: sentences.map((s) => s.text).join(' '), dropped };
-      } catch {
-        return null; // timeout, connection refused, bad JSON, schema mismatch
-      }
+      const body = await postParsed('/copilot/ask', { question }, copilotBody);
+      return body && guardCopilot(body);
     },
     async score(input) {
       if (!config.AI_URL) return { ...FALLBACK, topReasons: ['ai_not_configured'] };
-      try {
-        const res = await fetchImpl(`${config.AI_URL}/score`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-internal-token': config.AI_INTERNAL_TOKEN,
-            ...traceHeaders(),
-          },
-          body: JSON.stringify(input),
-          signal: AbortSignal.timeout(config.AI_TIMEOUT_MS),
-        });
-        if (!res.ok) return FALLBACK;
-        const body = await res.json();
-        const decisionOk = ['allow', 'review', 'block'].includes(body?.decision);
-        if (!decisionOk || typeof body.riskScore !== 'number' || !Array.isArray(body.topReasons))
-          return FALLBACK;
-        return {
-          riskScore: body.riskScore,
-          decision: body.decision,
-          topReasons: body.topReasons.map(String).slice(0, 5),
-          ...(typeof body.modelVersion === 'string'
-            ? { modelVersion: body.modelVersion.slice(0, 80) }
-            : {}),
-        };
-      } catch {
-        return FALLBACK; // timeout, connection refused, bad JSON
-      }
+      const json = await post('/score', input, config.AI_TIMEOUT_MS);
+      return json === null ? FALLBACK : guardScore(json);
     },
   };
 }
