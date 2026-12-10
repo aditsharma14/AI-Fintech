@@ -65,7 +65,13 @@ export function connectPaymentStream({
         const token = getToken();
         if (token) headers.authorization = `Bearer ${token}`;
         if (lastId) headers['last-event-id'] = lastId;
-        const res = await fetchImpl(url, { headers, signal: ctl.signal, credentials: 'include' });
+        // no-store: Firefox queues a second request for the same URL behind an open cacheable one, which would stall a second tab.
+        const res = await fetchImpl(url, {
+          headers,
+          signal: ctl.signal,
+          credentials: 'include',
+          cache: 'no-store',
+        });
         if (res.status === 401 && refresh) await refresh();
         if (!res.ok) {
           if (res.status >= 400 && res.status < 500 && !RETRYABLE.has(res.status)) {

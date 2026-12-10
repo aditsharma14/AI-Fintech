@@ -95,7 +95,7 @@ describe('GET /api/v1/payments/stream', () => {
     const s = await openStream(m.token);
     expect(s.status).toBe(200);
     expect(s.headers.get('content-type')).toContain('text/event-stream');
-    expect(s.headers.get('cache-control')).toContain('no-cache');
+    expect(s.headers.get('cache-control')).toContain('no-store'); // Firefox serialises same-URL requests on a cache entry
     expect((await s.next())?.event).toBe('ready');
     expect((await s.next())?.comment).toBe('hb');
     s.close();

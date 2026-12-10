@@ -170,3 +170,19 @@ describe('connectPaymentStream', () => {
     expect(r.calls.length).toBe(2);
   });
 });
+
+describe('connectPaymentStream request', () => {
+  it('opts out of the HTTP cache so a second tab is not queued behind the first stream (Firefox)', async () => {
+    const fetchImpl = vi.fn(async () => sse([ready()]));
+    const h = connectPaymentStream({
+      getToken: () => 't',
+      onEvent: () => {},
+      onState: () => {},
+      fetchImpl,
+      sleep: () => new Promise(() => {}),
+    });
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalled());
+    expect(fetchImpl.mock.calls[0][1].cache).toBe('no-store');
+    h.close();
+  });
+});
