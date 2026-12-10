@@ -51,7 +51,7 @@
 
 ## Quality round (B1-B5, F1-F6, A1-A8)
 
-Next step: A6-A8, B5, B4.
+Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B4 are folded into Q5, Q4, Q3.
 
 - [x] B1 flake not reproduced (20-run proofs, D42); root cause NOT found, left open
 - [x] B2 durable gateway-command log, crash injection at each step (D43)
@@ -73,3 +73,24 @@ Next step: A6-A8, B5, B4.
 - [ ] A7 AI observability
 - [ ] A8 evals as gates, eval-ollama script, ai/README report
 - [ ] Wrap up (README, decisions, WORKLOG, final report)
+
+## Finish round (Q0-Q12), supersedes the open A6-A8, B4, B5 above
+
+- [ ] Q0 green main: Firefox refund e2e (page crash after Refund), then 10x full e2e across 3 browsers with zero failures; remove diagnostics
+- [ ] Q1 zero-flake: root-cause vitest "failed to find the current suite"; CI job running backend+frontend 5x shuffled
+- [ ] Q2 quality gates: ESLint complexity/depth/params/lines/cycles, jscpd <= 2%, ts-check strict on all backend, ruff + mypy --strict, coverage gates, knip + vulture
+- [ ] Q3 mutation testing (was B4), scoped, incremental, >= 90%, CI gate
+- [ ] Q4 security (was B5): key scopes + rotation, webhook secret rotation, audit log, nonce CSP, gitleaks
+- [ ] Q5 AI finish (A6 red team, A7 traces/metrics, A8 eval gates + local Ollama runs, README numbers)
+- [ ] Q6 Razorpay test-mode adapter (needs owner: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET)
+- [ ] Q7 deployment (needs owner: hosting + Atlas M0 secrets)
+- [ ] Q8 load and capacity at realistic scale
+- [ ] Q9 game day + postmortem
+- [ ] Q10 DESIGN.md + docs link check in CI
+- [ ] Q11 refactor pass
+- [ ] Q12 wrap up and final report
+
+### Needs owner
+- Q6: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET (test mode) in .env
+- Q7: hosting account and Atlas M0 connection strings as GitHub secrets
+- Pages is still not enabled on the repository (demo link not live)
