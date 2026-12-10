@@ -120,6 +120,15 @@ describe('reverse', () => {
 });
 
 describe('database-level guarantees', () => {
+  it('refuses update and delete through the model before Mongo is even asked', async () => {
+    const m = await newMerchant();
+    const e = await ledger.post(m, capture(100), { reference: 'hook' });
+    await expect(JournalEntry.updateOne({ _id: e._id }, { reference: 'x' })).rejects.toThrow(
+      /immutable/,
+    );
+    await expect(JournalEntry.deleteOne({ _id: e._id })).rejects.toThrow(/immutable/);
+  });
+
   it('rejects an unbalanced insert even when the service is bypassed', async () => {
     const m = await newMerchant();
     await expect(

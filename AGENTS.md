@@ -9,7 +9,7 @@ portfolio project. Correctness and tests beat feature count. Read these rules be
   (checkJs + strict). No `any`.
 - Layout: `frontend/` (React + Vite, .jsx), `backend/` (Node + Express, API, worker, `mockgw/`),
   `ai/` (Python, Flask + notebooks). Each has its own package.json/requirements, tests, Dockerfile.
-- Backend: Node 20+, Express, MongoDB 7 (single-node replica set) via Mongoose, Zod, pino.
+- Backend: Node 24 (`engines`), Express, MongoDB 7 (single-node replica set) via Mongoose, Zod, pino.
 - Frontend: React + Vite, Tailwind, TanStack Query, React Router, React Hook Form + Zod.
 - Tests: Vitest + supertest + fast-check (backend), Vitest + Testing Library (frontend),
   pytest (ai). Backend tests use mongodb-memory-server in replica-set mode. Never mock the DB.
@@ -19,9 +19,14 @@ portfolio project. Correctness and tests beat feature count. Read these rules be
 ## Non-negotiable rules
 
 1. Money is integer paise stored as a safe-integer Number with a currency field. Never floats, never parseFloat.
-2. Double-entry ledger: `journal_entries` + `journal_lines`. Every entry balances (debits =
-   credits), enforced by a Postgres constraint trigger, not only in JS. Posted lines are immutable
-   (trigger blocks UPDATE/DELETE). Corrections are reversing entries. Balances are derived from lines.
+2. Double-entry ledger: one `journalentries` document per entry, with its `lines` embedded (a posting is one atomic
+   insert). Every entry balances (debits = credits), enforced by the database, not only in JS: the collection has a
+   `$jsonSchema` + `$expr` validator that rejects unbalanced, non-integer or single-line entries (code 121; proved by
+   `ledger.test.js > database-level guarantees > rejects an unbalanced insert even when the service is bypassed`). Posted entries are immutable: the app
+   connects as a Mongo role that can only find/insert on the journal (`ledger.immutability.test.js > rejects update and
+delete from the app user`), and Mongoose pre-hooks refuse update/delete as a second layer (`ledger.test.js > refuses update and delete through the model`)
+   (`src/models/journalEntry.js`). Corrections are reversing entries (`ledgerService.reverse`; one reversal per entry via a
+   unique index, `ledger.test.js > reverse`). Balances are derived from lines. Mechanism and limits: docs/decisions.md D3, D4.
 3. Payment status changes ONLY through the state machine module (`paymentStateMachine.js`):
    created -> pending -> captured | failed; captured -> partially_refunded -> refunded;
    pending -> expired. Illegal transitions throw 409 INVALID_TRANSITION.
