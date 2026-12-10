@@ -6,6 +6,7 @@ import re
 import secrets
 import threading
 
+from llm.observability import LlmObservability, current_trace_id
 from flask import Flask, jsonify, request
 from pydantic import ValidationError
 
@@ -63,17 +64,18 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
     counters_lock = threading.Lock()
 
     # Ops Copilot (A3): built from docs/ when DOCS_DIR exists (or injected by tests); otherwise /copilot/ask answers 503.
+    llm_obs = LlmObservability()
     docs_dir = os.environ.get("DOCS_DIR", os.path.join(os.path.dirname(__file__), "..", "docs"))
     if copilot is None and os.path.isdir(docs_dir):
         from rag.service import make_copilot
 
-        copilot = make_copilot(docs_dir)
+        copilot = make_copilot(docs_dir, observer=llm_obs.record)
 
     log = logging.getLogger("aegis.ai")
     if packer is None:
         from evidence.pack import make_packer
 
-        packer = make_packer()
+        packer = make_packer(observer=llm_obs.record)
     if investigator is None and copilot is not None:
         from agent.service import make_investigator
 
@@ -86,6 +88,7 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
         m = traceparent.match(request.headers.get("traceparent", ""))
         valid = m and set(m.group(1)) != {"0"} and set(m.group(2)) != {"0"}
         request.trace_id = m.group(1) if valid else secrets.token_hex(16)
+        current_trace_id.set(request.trace_id)
 
     @app.after_request
     def echo_trace(response):
@@ -218,7 +221,15 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
         ]
         for name, value in (monitor.psi_by_feature() if monitor else {}).items():
             lines.append(f'aegis_ai_feature_psi{{feature="{name}"}} {value:.4f}')
+        lines += llm_obs.prometheus_lines()
         return "\n".join(lines) + "\n", 200, {"Content-Type": "text/plain; version=0.0.4"}
+
+    @app.get("/llm/traces")
+    def llm_traces():
+        supplied = request.headers.get("X-Internal-Token", "")
+        if not hmac.compare_digest(supplied.encode(), token.encode()):
+            return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid token"}}), 401
+        return jsonify(llm_obs.traces())
 
     return app
 
