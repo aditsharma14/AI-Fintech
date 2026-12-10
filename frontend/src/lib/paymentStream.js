@@ -91,7 +91,8 @@ async function connectOnce(w, c) {
   if (token) headers.authorization = `Bearer ${token}`;
   if (c.lastId) headers['last-event-id'] = c.lastId;
   // no-store: Firefox queues a second request for the same URL behind an open cacheable one, which would stall a second tab.
-  const res = await w.fetchImpl(w.url, {
+  const { fetchImpl } = w; // called without a receiver: the browser's fetch throws "Illegal invocation" as a method
+  const res = await fetchImpl(w.url, {
     headers,
     signal: c.ctl.signal,
     credentials: 'include',

@@ -185,4 +185,25 @@ describe('connectPaymentStream request', () => {
     expect(fetchImpl.mock.calls[0][1].cache).toBe('no-store');
     h.close();
   });
+
+  it('calls fetch as a plain function, because the browser fetch throws "Illegal invocation" when called as a method of another object', async () => {
+    /** @type {unknown[]} */
+    const receivers = [];
+    // A non-arrow function sees its receiver: undefined when called plainly, the owning object when called as a method.
+    const fetchImpl = vi.fn(async function () {
+      receivers.push(this);
+      return sse([ready()]);
+    });
+    const states = [];
+    const h = connectPaymentStream({
+      getToken: () => 't',
+      onEvent: () => {},
+      onState: (s) => states.push(s),
+      fetchImpl,
+      sleep: () => new Promise(() => {}),
+    });
+    await vi.waitFor(() => expect(states).toContain('live'));
+    expect(receivers).toEqual([undefined]);
+    h.close();
+  });
 });
