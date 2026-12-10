@@ -16,8 +16,17 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
 
   // A second tab watches the payments list: it must update by itself when the payment is captured (live stream, no reload).
   const watch = await context.newPage();
+  const diag = /** @type {string[]} */ ([]);
+  watch.on('console', (m) => diag.push(`console ${m.type()}: ${m.text()}`));
+  watch.on('response', (r) => {
+    if (/\/api\/v1\/(payments\/stream|auth\/refresh)/.test(r.url()))
+      diag.push(`${r.status()} ${r.url()} ${r.headers()['content-type'] ?? ''}`);
+  });
   await watch.goto('/payments');
-  await expect(watch.getByRole('status').filter({ hasText: 'Live' })).toBeVisible();
+  await expect(
+    watch.getByRole('status').filter({ hasText: 'Live' }),
+    `live indicator never showed; the watching tab saw: ${diag.join(' | ')}`,
+  ).toBeVisible();
 
   // Create an order and a payment, then pay on the mock hosted checkout (opens in a new tab).
   await page.getByRole('link', { name: 'Test checkout', exact: true }).click();

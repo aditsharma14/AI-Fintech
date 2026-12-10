@@ -17,6 +17,7 @@ import {
 
 function EndpointForm() {
   const { canWrite } = useAuth();
+  const queryClient = useQueryClient();
   const [url, setUrl] = useState('');
   const [secret, setSecret] = useState(null);
   const current = useQuery({
@@ -25,7 +26,10 @@ function EndpointForm() {
   });
   const save = useMutation({
     mutationFn: () => mutate('/webhook-endpoint', { url }, { method: 'PUT' }),
-    onSuccess: (d) => setSecret(d.secret),
+    onSuccess: (d) => {
+      setSecret(d.secret);
+      queryClient.invalidateQueries({ queryKey: ['endpoint'] });
+    },
   });
   return (
     <div className="mb-6 rounded bg-surface p-4 shadow">
