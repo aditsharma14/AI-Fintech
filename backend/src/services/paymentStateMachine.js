@@ -49,13 +49,14 @@ export function assertTransition(from, to) {
  * }} opts pass `session` to join the caller's transaction (e.g. webhook processing)
  */
 export async function transition(merchantId, paymentId, to, opts) {
-  if (opts.session) return applyTransition(merchantId, paymentId, to, opts, opts.session);
+  if (opts.session)
+    return applyTransition(merchantId, paymentId, to, { ...opts, session: opts.session });
   const session = await mongoose.startSession();
   try {
     /** @type {Awaited<ReturnType<typeof applyTransition>> | undefined} */
     let result;
     await withCountedTransaction(session, 'transition', async () => {
-      result = await applyTransition(merchantId, paymentId, to, opts, session);
+      result = await applyTransition(merchantId, paymentId, to, { ...opts, session });
     });
     if (!result) throw new Error('transition produced no result');
     return result;
@@ -64,8 +65,9 @@ export async function transition(merchantId, paymentId, to, opts) {
   }
 }
 
-/** @param {string} merchantId @param {string} paymentId @param {PaymentStatus} to @param {Parameters<typeof transition>[3]} opts @param {import('mongoose').ClientSession} session */
-async function applyTransition(merchantId, paymentId, to, opts, session) {
+/** @param {string} merchantId @param {string} paymentId @param {PaymentStatus} to @param {Parameters<typeof transition>[3] & { session: import('mongoose').ClientSession }} opts */
+async function applyTransition(merchantId, paymentId, to, opts) {
+  const session = opts.session;
   const current = await paymentRepo.findById(merchantId, paymentId, session);
   if (!current) throw notFound('Payment not found');
   assertTransition(/** @type {PaymentStatus} */ (current.status), to);

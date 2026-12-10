@@ -68,13 +68,11 @@ export function createInvestigationsRouter(config, aiClient) {
     async (req, res) => {
       const b = /** @type {z.infer<typeof decisionSchema>} */ (getValidated(req, 'body'));
       const p = getPrincipal(req);
-      const doc = await service.decide(
-        p.merchantId,
-        String(req.params.id),
-        b.decision,
-        String(p.userId ?? ''),
-        b.note,
-      );
+      const doc = await service.decide(p.merchantId, String(req.params.id), {
+        decision: b.decision,
+        userId: String(p.userId ?? ''),
+        note: b.note,
+      });
       if (!doc) throw notFound('No open proposal with that id');
       res.json(ok(view(doc)));
     },

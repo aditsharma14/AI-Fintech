@@ -15,7 +15,7 @@ function runAsOwner(res, next, { merchantId, key, owner }) {
     const settle =
       res.statusCode >= 500
         ? repo.release(merchantId, key, owner) // server errors are not cached: the client may retry safely
-        : repo.complete(merchantId, key, owner, res.statusCode, body);
+        : repo.complete(merchantId, key, owner, { status: res.statusCode, body });
     settle.then(
       () => send(body),
       (err) => next(err),

@@ -19,7 +19,7 @@ export async function reserveRefund(merchantId, paymentId, amount, reason) {
     /** @type {Awaited<ReturnType<typeof refundRepo.create>> | undefined} */
     let refund;
     await withCountedTransaction(session, 'refund_reserve', async () => {
-      refund = await reserveRefundIn(session, merchantId, paymentId, amount, reason);
+      refund = await reserveRefundIn(session, merchantId, paymentId, { amount, reason });
     });
     if (!refund) throw new Error('refund reservation produced no refund');
     return refund;
@@ -31,9 +31,9 @@ export async function reserveRefund(merchantId, paymentId, amount, reason) {
 /**
  * The reservation steps, run inside a transaction the caller owns (so a webhook can capture and reserve atomically).
  * @param {import('mongoose').ClientSession} session
- * @param {string} merchantId @param {string} paymentId @param {number} amount @param {string} [reason]
+ * @param {string} merchantId @param {string} paymentId @param {{ amount: number, reason?: string }} refund
  */
-export async function reserveRefundIn(session, merchantId, paymentId, amount, reason) {
+export async function reserveRefundIn(session, merchantId, paymentId, { amount, reason }) {
   const reserved = await paymentRepo.reserveRefundCapacity(merchantId, paymentId, amount, session);
   if (!reserved) {
     const payment = await paymentRepo.findById(merchantId, paymentId, session);

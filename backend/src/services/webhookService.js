@@ -159,9 +159,11 @@ async function onRefundProcessed(data, payment, session) {
   }
   const result = await settlement.applyRefundProcessed(
     payment,
-    String(refund._id),
-    refund.amount,
-    String(data.refundId),
+    {
+      refundId: String(refund._id),
+      amount: refund.amount,
+      gatewayRefundId: String(data.refundId),
+    },
     session,
   );
   return {

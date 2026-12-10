@@ -46,8 +46,8 @@ export async function takeOver(merchantId, key, requestHash) {
 export const find = (merchantId, key) => IdempotencyKey.findOne({ merchantId, key }).lean();
 
 /** Only the current owner may finish: a slow original whose lease was taken over must not overwrite the new outcome. */
-/** @param {string} merchantId @param {string} key @param {string} token @param {number} status @param {unknown} body */
-export const complete = (merchantId, key, token, status, body) =>
+/** @param {string} merchantId @param {string} key @param {string} token @param {{ status: number, body: unknown }} response */
+export const complete = (merchantId, key, token, { status, body }) =>
   IdempotencyKey.updateOne(
     { merchantId, key, lockToken: token },
     { $set: { state: 'completed', responseStatus: status, responseBody: body } },

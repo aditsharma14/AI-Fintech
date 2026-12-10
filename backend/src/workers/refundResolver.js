@@ -78,9 +78,7 @@ async function applyProcessed(refundId, gatewayRefundId) {
       applied =
         (await settlement.applyRefundProcessed(
           payment,
-          refundId,
-          refund.amount,
-          gatewayRefundId,
+          { refundId, amount: refund.amount, gatewayRefundId },
           session,
         )) === 'applied';
     });

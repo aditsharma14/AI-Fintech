@@ -51,10 +51,10 @@ export const close = (p, to, reason, session) =>
 
 /**
  * Applies a gateway-confirmed refund: settles the refund, moves the payment, posts Dr refunds_payable / Cr gateway_receivable.
- * @param {PaymentDoc} p @param {string} refundId @param {number} amount @param {string} gatewayRefundId @param {Session} session
+ * @param {PaymentDoc} p @param {{ refundId: string, amount: number, gatewayRefundId: string }} refund @param {Session} session
  * @returns {Promise<'applied' | 'already_settled'>}
  */
-export async function applyRefundProcessed(p, refundId, amount, gatewayRefundId, session) {
+export async function applyRefundProcessed(p, { refundId, amount, gatewayRefundId }, session) {
   const settled = await refundRepo.settle(refundId, 'processed', session, { gatewayRefundId });
   if (!settled) return 'already_settled';
   if (settled.orphan) {

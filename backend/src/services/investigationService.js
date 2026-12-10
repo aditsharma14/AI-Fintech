@@ -145,8 +145,8 @@ export async function investigate(aiClient, merchantId, subjectType, subjectId) 
 export const list = (merchantId) =>
   Investigation.find({ merchantId }).sort({ _id: -1 }).limit(50).lean();
 
-/** Records a human's decision on a proposal. It never executes anything. @param {string} merchantId @param {string} id @param {'approved'|'rejected'} decision @param {string} userId @param {string} [note] */
-export async function decide(merchantId, id, decision, userId, note) {
+/** Records a human's decision on a proposal. It never executes anything. @param {string} merchantId @param {string} id @param {{ decision: 'approved'|'rejected', userId: string, note?: string }} verdict */
+export async function decide(merchantId, id, { decision, userId, note }) {
   if (!mongoose.isValidObjectId(id)) return null;
   return Investigation.findOneAndUpdate(
     { _id: id, merchantId, status: 'proposed' },
