@@ -1,4 +1,5 @@
 // Payment detail: status timeline, ledger entries, risk score and the refund form (owner/developer only).
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
@@ -11,6 +12,9 @@ import { formatPaise } from '../lib/money.js';
 export function PaymentDetailPage() {
   const { id } = useParams();
   const { canWrite } = useAuth();
+  // Once a refund was accepted the form stays mounted: live updates can flip the payment to "refunded" within a second,
+  // and the confirmation must not vanish with it.
+  const [refundAccepted, setRefundAccepted] = useState(false);
   const {
     data: p,
     error,
@@ -98,10 +102,14 @@ export function PaymentDetailPage() {
         </>
       )}
 
-      {canWrite && refundable && (
+      {canWrite && (refundable || refundAccepted) && (
         <>
           <h2 className="mb-2 font-medium">Refund</h2>
-          <RefundForm payment={p} refundPendingPaise={reserved} />
+          <RefundForm
+            payment={p}
+            refundPendingPaise={reserved}
+            onDone={() => setRefundAccepted(true)}
+          />
         </>
       )}
     </Page>
