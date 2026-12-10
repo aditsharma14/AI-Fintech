@@ -73,8 +73,21 @@ ${e}`,
     .click();
   await expect(page.getByRole('heading', { name: 'Ledger entries' })).toBeVisible();
   await expectAccessible(page, 'payment detail');
+  const refundDiag = /** @type {string[]} */ ([]);
+  page.on('console', (m) => refundDiag.push(`console ${m.type()}: ${m.text().slice(0, 200)}`));
+  page.on('pageerror', (e) => refundDiag.push(`pageerror: ${e.message.slice(0, 200)}`));
+  page.on('crash', () => refundDiag.push('CRASH'));
+  page.on('response', (r) => {
+    if (r.url().includes('/api/'))
+      refundDiag.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+  });
   await page.getByRole('button', { name: 'Refund', exact: true }).click();
-  await expect(page.getByText('Refund accepted')).toBeVisible();
+  try {
+    await expect(page.getByText('Refund accepted')).toBeVisible();
+  } catch (e) {
+    throw new Error(`refund confirmation missing; page saw: ${refundDiag.join(' | ')}
+${e}`);
+  }
   await expect(async () => {
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Refunds' })).toBeVisible({ timeout: 2000 });
