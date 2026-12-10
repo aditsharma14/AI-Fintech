@@ -1,8 +1,9 @@
 // Reconciliation of refunds (negative settlement lines), chargebacks, partial settlement and unknown items (S4).
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import fc from 'fast-check';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
+import { resetReconciliationState } from './helpers/reconReset.js';
 import { postWebhook, event, capturedEvent, pendingPayment } from './helpers/webhooks.js';
 import { Payment } from '../src/models/payment.js';
 import { Refund } from '../src/models/refund.js';
@@ -19,6 +20,7 @@ beforeAll(async () => {
   ({ app } = await startTestApp());
 });
 afterAll(stopTestApp);
+beforeEach(resetReconciliationState);
 
 const dayAfter = (/** @type {number} */ n) =>
   new Date(Date.now() + n * 24 * 3600_000).toISOString().slice(0, 10);

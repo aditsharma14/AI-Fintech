@@ -172,4 +172,9 @@ test('every page is free of serious axe violations', async ({ page }, info) => {
     await expect(page.getByText(/^Loading/)).toHaveCount(0); // the live stream never idles the network
     await expectAccessible(page, path);
   }
+  // The chargeback evidence panel is opened on demand; it must be accessible once open too.
+  await page.goto(`/payments/${paymentId}`);
+  await page.getByRole('button', { name: 'Prepare chargeback evidence' }).click();
+  await expect(page.getByLabel('Dispute reason')).toBeVisible();
+  await expectAccessible(page, 'payment detail with the evidence panel open');
 });

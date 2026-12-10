@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import fc from 'fast-check';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
+import { resetReconciliationState } from './helpers/reconReset.js';
 import { postWebhook, capturedEvent, pendingPayment } from './helpers/webhooks.js';
 import { Payment } from '../src/models/payment.js';
 import { ReconException } from '../src/models/reconException.js';
@@ -17,12 +18,7 @@ beforeAll(async () => {
   ({ app } = await startTestApp());
 });
 afterAll(stopTestApp);
-// reconcile() looks at every captured, unsettled payment of the gateway, so what one test leaves behind would show up as an
-// exception in another when the order changes (--sequence.shuffle). Each test starts with nothing pending.
-beforeEach(async () => {
-  await Payment.updateMany({ settledAt: { $exists: false } }, { $set: { settledAt: new Date() } });
-  await ReconException.deleteMany({});
-});
+beforeEach(resetReconciliationState);
 
 const tomorrow = () => new Date(Date.now() + 24 * 3600_000).toISOString().slice(0, 10);
 const auth = (/** @type {string} */ t) => ({ Authorization: `Bearer ${t}` });

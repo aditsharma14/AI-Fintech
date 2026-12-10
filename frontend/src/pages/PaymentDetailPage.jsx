@@ -6,7 +6,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { EvidencePack } from '../components/EvidencePack.jsx';
 import { RefundForm } from '../components/RefundForm.jsx';
-import { Badge, ErrorState, Loading, Page } from '../components/ui.jsx';
+import { Badge, ErrorState, Loading, Page, buttonClass } from '../components/ui.jsx';
 import { formatDateTime } from '../lib/format.js';
 import { formatPaise } from '../lib/money.js';
 
@@ -16,6 +16,7 @@ export function PaymentDetailPage() {
   // Once a refund was accepted the form stays mounted: live updates can flip the payment to "refunded" within a second,
   // and the confirmation must not vanish with it.
   const [refundAccepted, setRefundAccepted] = useState(false);
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
   const {
     data: p,
     error,
@@ -113,7 +114,19 @@ export function PaymentDetailPage() {
           />
         </>
       )}
-      {canWrite && <EvidencePack paymentId={p.id} />}
+      {canWrite && (
+        <div className="mt-6">
+          <button
+            className={buttonClass}
+            aria-expanded={evidenceOpen}
+            aria-controls="evidence-panel"
+            onClick={() => setEvidenceOpen(!evidenceOpen)}
+          >
+            Prepare chargeback evidence
+          </button>
+          <div id="evidence-panel">{evidenceOpen && <EvidencePack paymentId={p.id} />}</div>
+        </div>
+      )}
     </Page>
   );
 }

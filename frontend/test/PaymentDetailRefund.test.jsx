@@ -60,4 +60,28 @@ describe('payment detail refund', () => {
     expect(await screen.findByText('Nothing left to refund.')).toBeInTheDocument();
     expect(screen.getByText(/Refund accepted/)).toBeInTheDocument();
   });
+
+  it('does not mount the evidence panel until the operator asks for it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply({ ...base, status: 'captured', refundedAmount: 0 })),
+    );
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={['/payments/aaaaaaaaaaaaaaaaaaaaaaaa']}>
+          <Routes>
+            <Route path="/payments/:id" element={<PaymentDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const open = await screen.findByRole('button', { name: 'Prepare chargeback evidence' });
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Dispute reason')).toBeNull();
+    await userEvent.click(open);
+    expect(open).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Dispute reason')).toBeInTheDocument();
+  });
 });
