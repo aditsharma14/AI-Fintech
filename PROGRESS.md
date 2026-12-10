@@ -51,7 +51,7 @@
 
 ## Quality round (B1-B5, F1-F6, A1-A8)
 
-Next step: A4 (grounded evidence pack), A4, A6-A8, B5, B4.
+Next step: A4 (grounded evidence pack), A6-A8, B5, B4.
 
 - [x] B1 flake not reproduced (20-run proofs, D42); root cause NOT found, left open
 - [x] B2 durable gateway-command log, crash injection at each step (D43)
