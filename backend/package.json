@@ -11,6 +11,7 @@
     "start:worker": "node src/workers/runWorker.js",
     "start:mockgw": "node mockgw/server.js",
     "test": "vitest run",
+    "test:cov": "vitest run --coverage",
     "smoke": "node scripts/e2e-smoke.js",
     "check:ledger": "node scripts/check-ledger-invariants.js"
   },
@@ -32,6 +33,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.19.4",
     "@types/supertest": "^6.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "fast-check": "^3.0.0",

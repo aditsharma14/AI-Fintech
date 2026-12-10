@@ -77,8 +77,8 @@ Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B
 ## Finish round (Q0-Q12), supersedes the open A6-A8, B4, B5 above
 
 - [x] Q0 green main: Firefox refund e2e (page crash after Refund), then 10x full e2e across 3 browsers with zero failures; remove diagnostics (e2e-stability run 48630382895: 10x x 3 browsers, 0 failures; diagnostics removed in c2d7423)
-- [ ] Q1 zero-flake: root-cause vitest "failed to find the current suite"; CI job running backend+frontend 5x shuffled
-- [ ] Q2 quality gates: ESLint complexity/depth/params/lines/cycles, jscpd <= 2%, ts-check strict on all backend, ruff + mypy --strict, coverage gates, knip + vulture
+- [x] Q1 zero-flake: flake-guard CI job (backend+frontend 5x shuffled) passed in CI; local flake narrowed to the cold-cache first run (D58 update), never seen on Linux
+- [~] Q2 quality gates (D58): DONE and enforced: ESLint complexity/depth/params/lines/cycles, jscpd, knip, ruff, vulture, frontend coverage 90%, ai coverage 95%. OPEN (ratcheted, not met): explicit `any` 32 -> 0; backend coverage 94.4/82.8 -> 98/90; `mypy --strict` on ai/ (326 errors) not yet a gate
 - [ ] Q3 mutation testing (was B4), scoped, incremental, >= 90%, CI gate
 - [ ] Q4 security (was B5): key scopes + rotation, webhook secret rotation, audit log, nonce CSP, gitleaks
 - [ ] Q5 AI finish (A6 red team, A7 traces/metrics, A8 eval gates + local Ollama runs, README numbers)

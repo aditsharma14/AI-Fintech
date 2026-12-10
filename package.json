@@ -13,6 +13,7 @@
     "format:check": "prettier --check .",
     "dup": "jscpd",
     "dead": "knip",
+    "check:any": "node scripts/check-no-any.mjs",
     "test": "npm --prefix backend test && npm --prefix frontend test && node scripts/test-ai.mjs",
     "install:all": "npm install && npm --prefix backend install && npm --prefix frontend install"
   },

@@ -9,5 +9,8 @@ if (!hasTests) {
   process.exit(0);
 }
 const py = process.platform === 'win32' ? 'python' : 'python3';
-const r = spawnSync(py, ['-m', 'pytest', '-q'], { cwd: 'ai', stdio: 'inherit' });
+const r = spawnSync(py, ['-m', 'pytest', '-q', '--cov=.', '--cov-config=.coveragerc'], {
+  cwd: 'ai',
+  stdio: 'inherit',
+});
 process.exit(r.status ?? 1);

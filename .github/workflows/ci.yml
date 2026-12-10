@@ -21,8 +21,12 @@ jobs:
         run: npm run dup
       - name: Dead code (knip)
         run: npm run dead
-      - run: npm --prefix backend test
-      - run: npm --prefix frontend test
+      - name: Explicit any ratchet
+        run: npm run check:any
+      - name: Backend tests with coverage gate
+        run: npm --prefix backend run test:cov
+      - name: Frontend tests with coverage gate
+        run: npm --prefix frontend run test:cov
       # F6: the public demo (MSW + seed data) must never ship in the normal build.
       - run: npm --prefix frontend run build
       - run: node scripts/check-no-demo.mjs frontend/dist
