@@ -116,8 +116,10 @@ async function retryDeferredFor(justProcessedEventId) {
 const ALREADY = 'already_applied';
 
 /** @typedef {import('mongoose').ClientSession} Session */
+/** @typedef {NonNullable<Awaited<ReturnType<typeof paymentRepo.findByGatewayId>>>} PaymentDoc */
+/** @typedef {{ amount?: number, reference?: unknown, refundId?: unknown, gatewayPaymentId?: string }} HookData */
 
-/** @param {any} data @param {any} payment @param {Session} session @returns {Promise<Outcome>} */
+/** @param {HookData} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
 async function onCaptured(data, payment, session) {
   const merchantId = payment.merchantId;
   if (data.amount !== payment.amount)
@@ -139,7 +141,7 @@ async function onCaptured(data, payment, session) {
   return { status: 'ignored', note: ALREADY, merchantId };
 }
 
-/** @param {any} payment @param {Session} session @returns {Promise<Outcome>} */
+/** @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
 async function onFailed(payment, session) {
   const merchantId = payment.merchantId;
   if (payment.status !== 'pending') return { status: 'ignored', note: ALREADY, merchantId };
@@ -147,7 +149,7 @@ async function onFailed(payment, session) {
   return { status: 'processed', merchantId };
 }
 
-/** @param {any} data @param {any} payment @param {Session} session @returns {Promise<Outcome>} */
+/** @param {HookData} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
 async function onRefundProcessed(data, payment, session) {
   const merchantId = payment.merchantId;
   // Refund before capture: keep it and retry once the capture lands (never lost).

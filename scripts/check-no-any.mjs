@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const BASELINE = 27;
+const BASELINE = 22;
 const roots = ['backend/src', 'backend/mockgw'];
 const ANY = /\{any\}|\{any\[\]\}|<any>|\(any\)|: any\b|Record<string, any>|any\[\]/g;
 const SUPPRESS = /@ts-(ignore|nocheck|expect-error)/;
