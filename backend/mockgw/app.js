@@ -16,36 +16,69 @@ import { createWebhookSender } from './webhookSender.js';
  */
 
 /**
- * @param {{
+ * @typedef {{
  *   apiUrl?: string, secrets?: Record<string, string>, chaos?: boolean, chaosMaxDelayMs?: number,
  *   publicUrl?: string, healthy?: boolean, random?: () => number, chaosRandom?: () => number, fetchImpl?: typeof fetch,
  *   upiDelayMs?: [number, number], expireAfterMs?: number, hangMs?: number, now?: () => number,
  *   sleep?: (ms: number) => Promise<void>,
- * }} [options]
+ * }} MockOptions
+ * @typedef {ReturnType<typeof createEngine>} Engine
  */
-export function createMockGateways(options = {}) {
+
+const BAD_REQUEST = { error: 'bad request' };
+const NOT_FOUND = { error: 'not found' };
+
+/** @param {MockOptions} options @param {() => number} random */
+function senderOptions(options, random) {
+  return {
+    apiUrl: options.apiUrl ?? 'http://localhost:3000',
+    chaos: options.chaos ?? false,
+    chaosMaxDelayMs: options.chaosMaxDelayMs ?? 30000,
+    random: options.chaosRandom ?? random,
+    fetchImpl: options.fetchImpl ?? fetch,
+  };
+}
+
+/** Defaults for every option. @param {MockOptions} options */
+function resolveOptions(options) {
   const random = options.random ?? Math.random;
-  // healthy: a gateway with no bad days (every payment captures, nothing times out or hangs), so browser tests are deterministic.
-  const healthy = options.healthy ?? false;
-  const now = options.now ?? Date.now;
-  const sleep =
-    options.sleep ?? ((/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms).unref()));
-  const publicUrl = options.publicUrl ?? 'http://localhost:4000';
-  const upiDelay = options.upiDelayMs ?? [5000, 60000];
-  const expireAfterMs = options.expireAfterMs ?? 15 * 60 * 1000;
   const secrets =
     options.secrets ??
     Object.fromEntries(Object.keys(PERSONALITIES).map((g) => [g, `whsec_dev_${g}`]));
-  const sender = createWebhookSender({
-    apiUrl: options.apiUrl ?? 'http://localhost:3000',
+  return {
+    random,
     secrets,
-    chaos: options.chaos ?? false,
-    chaosMaxDelayMs: options.chaosMaxDelayMs ?? 30000,
-    sleep,
-    random: options.chaosRandom ?? random,
-    fetchImpl: options.fetchImpl ?? fetch,
-  });
+    // healthy: a gateway with no bad days (every payment captures, nothing times out or hangs), so browser tests are deterministic.
+    healthy: options.healthy ?? false,
+    now: options.now ?? Date.now,
+    sleep:
+      options.sleep ??
+      ((/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms).unref())),
+    publicUrl: options.publicUrl ?? 'http://localhost:4000',
+    upiDelay: options.upiDelayMs ?? [5000, 60000],
+    expireAfterMs: options.expireAfterMs ?? 15 * 60 * 1000,
+    hangMs: options.hangMs ?? 30000,
+    sender: senderOptions(options, random),
+  };
+}
 
+/** A create call may hang or fail like a real gateway on a bad day. @param {{ healthy: boolean, random: () => number, sleep: (ms: number) => Promise<void>, hangMs: number }} o @param {{ createTimeoutRate: number, createFailureRate: number }} personality @returns {Promise<{ status: number, body: object } | null>} */
+async function badDay(o, personality) {
+  if (o.healthy) return null;
+  if (o.random() < personality.createTimeoutRate) {
+    await o.sleep(o.hangMs);
+    return { status: 504, body: { error: 'timeout' } };
+  }
+  if (o.random() < personality.createFailureRate)
+    return { status: 503, body: { error: 'gateway unavailable' } };
+  return null;
+}
+
+/** The gateway's state and behaviour (payments, expiry, completion), shared by every route group. @param {MockOptions} options */
+function createEngine(options) {
+  const o = resolveOptions(options);
+  const { random, healthy, now, sleep, upiDelay, expireAfterMs, secrets } = o;
+  const sender = createWebhookSender({ ...o.sender, secrets, sleep });
   /** @type {Map<string, GwPayment>} */
   const payments = new Map();
   /** @type {Map<string, GwPayment>} */
@@ -55,8 +88,7 @@ export function createMockGateways(options = {}) {
   /** @type {Set<Promise<void>>} */
   const timers = new Set();
 
-  /** Lazy expiry: a pending payment older than the window reports `expired`, like a real UPI collect request. */
-  /** @param {GwPayment} p */
+  /** Lazy expiry: a pending payment older than the window reports `expired`, like a real UPI collect request. @param {GwPayment} p */
   function refreshExpiry(p) {
     if (p.status === 'pending' && now() - p.createdAt >= expireAfterMs) p.status = 'expired';
     return p;
@@ -91,65 +123,97 @@ export function createMockGateways(options = {}) {
     t.finally(() => timers.delete(t));
   }
 
-  const app = express();
-  app.use(tracing());
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: false }));
-  app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+  /** Waits for in-flight webhooks and scheduled completions (tests and shutdown). */
+  async function drain() {
+    while (timers.size > 0) await Promise.all([...timers]);
+    await sender.drain();
+  }
 
-  // A webhook sink for the browser e2e: accepts any POST under /sink/:name (2xx) and reports how many it has seen.
-  /** @type {Map<string, number>} */
-  const sink = new Map();
-  app.post('/sink/:name', (req, res) => {
-    sink.set(req.params.name, (sink.get(req.params.name) ?? 0) + 1);
-    res.json({ received: true });
-  });
-  app.get('/sink/:name', (req, res) => res.json({ received: sink.get(req.params.name) ?? 0 }));
+  return {
+    publicUrl: o.publicUrl,
+    secrets,
+    sender,
+    payments,
+    paymentsByReference,
+    refundsByReference,
+    now,
+    refreshExpiry,
+    settle,
+    payRequested,
+    badDay: (/** @type {Parameters<typeof badDay>[1]} */ personality) => badDay(o, personality),
+    drain,
+  };
+}
 
+const validDate = (/** @type {unknown} */ d) =>
+  typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+/** Settlement files, bank statements and the test/demo anomaly control. @param {express.Express} app @param {Engine} e */
+function settlementRoutes(app, e) {
   /** @type {import('./settlement.js').Anomalies} */
   let anomalies = {};
   const settlementFor = (/** @type {string} */ gateway, /** @type {string} */ date) =>
     buildSettlementFile({
-      payments: [...payments.values()].map((p) => ({ ...p, reference: p.reference })),
+      payments: [...e.payments.values()].map((p) => ({ ...p, reference: p.reference })),
       gateway,
       date,
       anomalies,
     });
-  const validDate = (/** @type {unknown} */ d) =>
-    typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
-
-  app.get('/gateways/:gw/settlement', (req, res) => {
-    if (!PERSONALITIES[String(req.params.gw)] || !validDate(req.query.date)) {
-      res.status(400).json({ error: 'bad request' });
-      return;
-    }
-    const { rows } = settlementFor(String(req.params.gw), String(req.query.date));
-    res.json({ gateway: req.params.gw, date: req.query.date, rows });
-  });
-  app.get('/gateways/:gw/bank-statement', (req, res) => {
-    if (!PERSONALITIES[String(req.params.gw)] || !validDate(req.query.date)) {
-      res.status(400).json({ error: 'bad request' });
-      return;
-    }
-    res.json(buildBankStatement(settlementFor(String(req.params.gw), String(req.query.date))));
-  });
+  /** @param {(file: ReturnType<typeof settlementFor>) => object} shape */
+  const handler =
+    (shape) => (/** @type {express.Request} */ req, /** @type {express.Response} */ res) => {
+      if (!PERSONALITIES[String(req.params.gw)] || !validDate(req.query.date)) {
+        res.status(400).json(BAD_REQUEST);
+        return;
+      }
+      res.json(shape(settlementFor(String(req.params.gw), String(req.query.date))));
+    };
+  app.get(
+    '/gateways/:gw/settlement',
+    handler(({ gateway, date, rows }) => ({ gateway, date, rows })),
+  );
+  app.get('/gateways/:gw/bank-statement', handler(buildBankStatement));
   // Test/demo control: inject missing, duplicate and amount-mismatch rows into settlement files.
   app.put('/admin/settlement-anomalies', (req, res) => {
     anomalies = req.body ?? {};
     res.json({ ok: true });
   });
+}
 
+/** @param {Engine} e @param {GwPayment} p */
+const createdBody = (e, p) => ({
+  gatewayPaymentId: p.id,
+  checkoutUrl: `${e.publicUrl}/checkout/${p.id}`,
+});
+
+/** @param {Engine} e @param {string} gw @param {{ reference: string, amount: number, currency?: string }} req @returns {GwPayment} */
+function addPayment(e, gw, { reference, amount, currency }) {
+  const id = `${gw}_${randomUUID()}`;
+  /** @type {GwPayment} */
+  const p = {
+    id,
+    gateway: gw,
+    reference,
+    amount,
+    currency: currency ?? 'INR',
+    status: 'pending',
+    refunded: 0,
+    createdAt: e.now(),
+  };
+  e.payments.set(id, p);
+  e.paymentsByReference.set(`${gw}:${reference}`, p);
+  return p;
+}
+
+/** Creating payments and asking about them. @param {express.Express} app @param {Engine} e */
+function paymentRoutes(app, e) {
   app.get('/gateways/:gw/payments/by-reference/:reference', (req, res) => {
-    const p = paymentsByReference.get(`${req.params.gw}:${req.params.reference}`);
+    const p = e.paymentsByReference.get(`${req.params.gw}:${req.params.reference}`);
     if (!p) {
-      res.status(404).json({ error: 'not found' });
+      res.status(404).json(NOT_FOUND);
       return;
     }
-    res.json({
-      gatewayPaymentId: p.id,
-      checkoutUrl: `${publicUrl}/checkout/${p.id}`,
-      status: refreshExpiry(p).status,
-    });
+    res.json({ ...createdBody(e, p), status: e.refreshExpiry(p).status });
   });
 
   app.post('/gateways/:gw/payments', async (req, res) => {
@@ -157,64 +221,47 @@ export function createMockGateways(options = {}) {
     const personality = PERSONALITIES[gw];
     const { reference, amount, currency } = req.body ?? {};
     if (!personality || typeof reference !== 'string' || !Number.isSafeInteger(amount)) {
-      res.status(400).json({ error: 'bad request' });
+      res.status(400).json(BAD_REQUEST);
       return;
     }
-    if (!healthy && random() < personality.createTimeoutRate) {
-      await sleep(options.hangMs ?? 30000);
-      res.status(504).json({ error: 'timeout' });
-      return;
-    }
-    if (!healthy && random() < personality.createFailureRate) {
-      res.status(503).json({ error: 'gateway unavailable' });
+    const failure = await e.badDay(personality);
+    if (failure) {
+      res.status(failure.status).json(failure.body);
       return;
     }
     // Idempotent by our reference (the API's payment id): a retry returns the payment created the first time.
-    const known = paymentsByReference.get(`${gw}:${reference}`);
-    if (known) {
-      res
-        .status(201)
-        .json({ gatewayPaymentId: known.id, checkoutUrl: `${publicUrl}/checkout/${known.id}` });
-      return;
-    }
-    const id = `${gw}_${randomUUID()}`;
-    payments.set(id, {
-      id,
-      gateway: gw,
-      reference,
-      amount,
-      currency: currency ?? 'INR',
-      status: 'pending',
-      refunded: 0,
-      createdAt: now(),
-    });
-    paymentsByReference.set(`${gw}:${reference}`, /** @type {GwPayment} */ (payments.get(id)));
-    res.status(201).json({ gatewayPaymentId: id, checkoutUrl: `${publicUrl}/checkout/${id}` });
+    const p =
+      e.paymentsByReference.get(`${gw}:${reference}`) ??
+      addPayment(e, gw, { reference, amount, currency });
+    res.status(201).json(createdBody(e, p));
   });
 
   /** @param {express.Request} req @param {express.Response} res */
   const status = (req, res) => {
-    const p = payments.get(String(req.params.id));
+    const p = e.payments.get(String(req.params.id));
     if (!p) {
-      res.status(404).json({ error: 'not found' });
+      res.status(404).json(NOT_FOUND);
       return;
     }
-    res.json({ status: refreshExpiry(p).status, amount: p.amount, refunded: p.refunded });
+    res.json({ status: e.refreshExpiry(p).status, amount: p.amount, refunded: p.refunded });
   };
   app.get('/gateways/:gw/status/:id', status);
   app.get('/status/:id', status);
+}
 
+/** The hosted checkout page and its buttons. @param {express.Express} app @param {Engine} e */
+function checkoutRoutes(app, e) {
   app.get('/checkout/:id', (req, res) => {
-    const p = payments.get(String(req.params.id));
+    const p = e.payments.get(String(req.params.id));
     if (!p) {
       res.status(404).send('Unknown payment');
       return;
     }
-    res.type('html').send(checkoutPage({ ...refreshExpiry(p) }));
+    res.type('html').send(checkoutPage({ ...e.refreshExpiry(p) }));
   });
 
   app.post('/checkout/:id/action', (req, res) => {
-    const p = payments.get(String(req.params.id));
+    const p = e.payments.get(String(req.params.id));
     if (!p) {
       res.status(404).send('Unknown payment');
       return;
@@ -222,17 +269,20 @@ export function createMockGateways(options = {}) {
     const action = req.body?.action;
     if (action === 'pay') {
       p.token = `tok_${randomBytes(12).toString('hex')}`; // the only "card" artefact that ever exists
-      payRequested(p);
+      e.payRequested(p);
     } else if (action === 'fail') {
-      settle(p, 'failed');
+      e.settle(p, 'failed');
     } // "pending" intentionally does nothing
     res.redirect(303, `/checkout/${p.id}`);
   });
+}
 
+/** Idempotent by our reference: a retried request returns the original refund instead of refunding twice. @param {express.Express} app @param {Engine} e */
+function refundRoutes(app, e) {
   app.get('/gateways/:gw/refunds/:reference', (req, res) => {
-    const r = refundsByReference.get(String(req.params.reference));
+    const r = e.refundsByReference.get(String(req.params.reference));
     if (!r) {
-      res.status(404).json({ error: 'not found' });
+      res.status(404).json(NOT_FOUND);
       return;
     }
     res.json({ status: 'processed', refundId: r.refundId, amount: r.amount });
@@ -240,13 +290,12 @@ export function createMockGateways(options = {}) {
 
   app.post('/gateways/:gw/refunds', (req, res) => {
     const { gatewayPaymentId, amount, reference } = req.body ?? {};
-    const p = payments.get(String(gatewayPaymentId));
+    const p = e.payments.get(String(gatewayPaymentId));
     if (!p || p.gateway !== req.params.gw || !Number.isSafeInteger(amount) || amount <= 0) {
       res.status(400).json({ error: 'bad refund request' });
       return;
     }
-    // Idempotent by our reference: a retried request returns the original refund instead of refunding twice.
-    const existing = refundsByReference.get(String(reference));
+    const existing = e.refundsByReference.get(String(reference));
     if (existing) {
       res.status(201).json({ refundId: existing.refundId, status: 'processed' });
       return;
@@ -257,8 +306,8 @@ export function createMockGateways(options = {}) {
     }
     p.refunded += amount;
     const refundId = `rf_${randomUUID()}`;
-    refundsByReference.set(String(reference), { refundId, amount });
-    sender.send(p.gateway, 'refund.processed', {
+    e.refundsByReference.set(String(reference), { refundId, amount });
+    e.sender.send(p.gateway, 'refund.processed', {
       gatewayPaymentId: p.id,
       refundId,
       reference,
@@ -267,12 +316,31 @@ export function createMockGateways(options = {}) {
     });
     res.status(201).json({ refundId, status: 'processed' });
   });
+}
 
-  /** Waits for in-flight webhooks and scheduled completions (tests and shutdown). */
-  async function drain() {
-    while (timers.size > 0) await Promise.all([...timers]);
-    await sender.drain();
-  }
+/** A webhook sink for the browser e2e: accepts any POST under /sink/:name (2xx) and reports how many it has seen. @param {express.Express} app */
+function sinkRoutes(app) {
+  /** @type {Map<string, number>} */
+  const sink = new Map();
+  app.post('/sink/:name', (req, res) => {
+    sink.set(req.params.name, (sink.get(req.params.name) ?? 0) + 1);
+    res.json({ received: true });
+  });
+  app.get('/sink/:name', (req, res) => res.json({ received: sink.get(req.params.name) ?? 0 }));
+}
 
-  return { app, drain, payments, secrets };
+/** @param {MockOptions} [options] */
+export function createMockGateways(options = {}) {
+  const e = createEngine(options);
+  const app = express();
+  app.use(tracing());
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: false }));
+  app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+  sinkRoutes(app);
+  settlementRoutes(app, e);
+  paymentRoutes(app, e);
+  checkoutRoutes(app, e);
+  refundRoutes(app, e);
+  return { app, drain: e.drain, payments: e.payments, secrets: e.secrets };
 }
