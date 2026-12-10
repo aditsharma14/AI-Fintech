@@ -18,15 +18,24 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
   const watch = await context.newPage();
   const diag = /** @type {string[]} */ ([]);
   watch.on('console', (m) => diag.push(`console ${m.type()}: ${m.text()}`));
+  watch.on('pageerror', (e) => diag.push(`pageerror: ${e.message}`));
+  watch.on('requestfailed', (r) => diag.push(`failed ${r.url()} ${r.failure()?.errorText}`));
   watch.on('response', (r) => {
-    if (/\/api\/v1\/(payments\/stream|auth\/refresh)/.test(r.url()))
-      diag.push(`${r.status()} ${r.url()} ${r.headers()['content-type'] ?? ''}`);
+    if (r.url().includes('/api/')) diag.push(`${r.status()} ${r.url()}`);
   });
   await watch.goto('/payments');
-  await expect(
-    watch.getByRole('status').filter({ hasText: 'Live' }),
-    `live indicator never showed; the watching tab saw: ${diag.join(' | ')}`,
-  ).toBeVisible();
+  try {
+    await expect(watch.getByRole('status').filter({ hasText: 'Live' })).toBeVisible();
+  } catch (e) {
+    const body = await watch
+      .locator('body')
+      .innerText()
+      .catch(() => '?');
+    throw new Error(
+      `live indicator never showed. url=${watch.url()} body=${JSON.stringify(body.slice(0, 300))} seen=${diag.join(' | ')}
+${e}`,
+    );
+  }
 
   // Create an order and a payment, then pay on the mock hosted checkout (opens in a new tab).
   await page.getByRole('link', { name: 'Test checkout', exact: true }).click();

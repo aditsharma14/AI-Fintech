@@ -94,7 +94,7 @@ test('webhooks: configure the endpoint, then redeliver a dead-lettered event unt
   // The worker picks the event up and delivers it to the sink; the list shows it delivered and the sink saw one POST.
   await expect(async () => {
     await page.reload();
-    await expect(page.getByText('delivered', { exact: true }).first()).toBeVisible({
+    await expect(page.locator('li').getByText('delivered', { exact: true }).first()).toBeVisible({
       timeout: 2000,
     });
   }).toPass({ timeout: 90000 });
