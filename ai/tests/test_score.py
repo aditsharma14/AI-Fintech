@@ -1,6 +1,5 @@
 """Contract tests for the Flask service: auth, validation, response shape, and model vs heuristic scoring."""
 import joblib
-import numpy as np
 import pytest
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline

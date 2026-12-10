@@ -5,7 +5,7 @@ import pytest
 
 from app import create_app
 from fraud import merchant
-from fraud.evaluate import cost_threshold, evaluate, make_models, split
+from fraud.evaluate import cost_threshold, evaluate
 from fraud.scoring import ModelScorer
 
 TOKEN = "t"

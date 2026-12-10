@@ -2,7 +2,6 @@
 import json
 import os
 
-from rag.bm25 import tokenize
 from rag.copilot import IDK, _support
 
 EVAL_PATH = os.path.join(os.path.dirname(__file__), "eval_set.json")

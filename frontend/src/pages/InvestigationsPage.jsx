@@ -90,18 +90,62 @@ function Card({ item, onDecide, deciding }) {
   );
 }
 
-export function InvestigationsPage() {
-  const qc = useQueryClient();
+/** The form that opens an investigation. @param {{ run: any, decideError: unknown }} props */
+function InvestigateForm({ run, decideError }) {
   const [subjectType, setSubjectType] = useState('payment');
   const [subjectId, setSubjectId] = useState('');
+  const id = subjectId.trim();
+  return (
+    <form
+      className="mb-4 flex flex-col gap-2 sm:max-w-xl"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (id) run.mutate({ subjectType, subjectId: id });
+      }}
+    >
+      <Field label="Type">
+        {(props) => (
+          <select
+            {...props}
+            className={inputClass}
+            value={subjectType}
+            onChange={(e) => setSubjectType(e.target.value)}
+          >
+            <option value="payment">Payment</option>
+            <option value="refund">Refund</option>
+          </select>
+        )}
+      </Field>
+      <Field label="Payment or refund id">
+        {(props) => (
+          <input
+            {...props}
+            className={inputClass}
+            value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}
+          />
+        )}
+      </Field>
+      <button type="submit" className={buttonClass} disabled={run.isPending || !id}>
+        {run.isPending ? 'Investigating…' : 'Investigate'}
+      </button>
+      <ErrorText error={run.error ?? decideError} />
+    </form>
+  );
+}
+
+export function InvestigationsPage() {
+  const qc = useQueryClient();
   const list = useQuery({ queryKey: ['investigations'], queryFn: () => api('/investigations') });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['investigations'] });
   const run = useMutation({
-    mutationFn: () => mutate('/investigations', { subjectType, subjectId: subjectId.trim() }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['investigations'] }),
+    mutationFn: (/** @type {{ subjectType: string, subjectId: string }} */ subject) =>
+      mutate('/investigations', subject),
+    onSuccess: refresh,
   });
   const decide = useMutation({
     mutationFn: ({ id, decision }) => mutate(`/investigations/${id}/decision`, { decision }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['investigations'] }),
+    onSuccess: refresh,
   });
   const items = list.data ?? [];
   const shown = run.data && !items.some((i) => i.id === run.data.id) ? [run.data, ...items] : items;
@@ -112,41 +156,7 @@ export function InvestigationsPage() {
         ids it relied on. It cannot change anything; it can only propose an action for you to
         approve.
       </p>
-      <form
-        className="mb-4 flex flex-col gap-2 sm:max-w-xl"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (subjectId.trim()) run.mutate();
-        }}
-      >
-        <Field label="Type">
-          {(props) => (
-            <select
-              {...props}
-              className={inputClass}
-              value={subjectType}
-              onChange={(e) => setSubjectType(e.target.value)}
-            >
-              <option value="payment">Payment</option>
-              <option value="refund">Refund</option>
-            </select>
-          )}
-        </Field>
-        <Field label="Payment or refund id">
-          {(props) => (
-            <input
-              {...props}
-              className={inputClass}
-              value={subjectId}
-              onChange={(e) => setSubjectId(e.target.value)}
-            />
-          )}
-        </Field>
-        <button type="submit" className={buttonClass} disabled={run.isPending || !subjectId.trim()}>
-          {run.isPending ? 'Investigating…' : 'Investigate'}
-        </button>
-        <ErrorText error={run.error ?? decide.error} />
-      </form>
+      <InvestigateForm run={run} decideError={decide.error} />
       {list.isLoading ? <Loading /> : null}
       {list.error ? <ErrorState error={list.error} onRetry={list.refetch} /> : null}
       {!list.isLoading && !list.error && shown.length === 0 ? (

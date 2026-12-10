@@ -12,10 +12,6 @@ import { JournalEntry } from '../models/journalEntry.js';
 export const createAccounts = (accounts, session) =>
   Account.create(accounts, { session, ordered: true });
 
-/** @param {string} merchantId @param {string[]} codes */
-export const countAccounts = (merchantId, codes) =>
-  Account.countDocuments({ merchantId, code: { $in: codes } });
-
 /** @param {string} merchantId */
 export const listAccounts = (merchantId) => Account.find({ merchantId }).lean();
 

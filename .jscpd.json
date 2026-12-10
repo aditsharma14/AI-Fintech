@@ -1,0 +1,18 @@
+{
+  "threshold": 2,
+  "minLines": 5,
+  "minTokens": 50,
+  "format": ["javascript", "jsx", "python"],
+  "path": ["backend/src", "backend/mockgw", "frontend/src", "ai"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/tests/**",
+    "**/test/**",
+    "**/__pycache__/**",
+    "**/.venv/**",
+    "**/data/**"
+  ],
+  "reporters": ["console"],
+  "gitignore": true
+}

@@ -3,6 +3,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
+import importPlugin from 'eslint-plugin-import';
 
 export default [
   {
@@ -43,6 +44,12 @@ export default [
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
     },
+  },
+  // No import cycles anywhere (a cycle is a design smell and a source of load-order bugs).
+  {
+    files: ['**/*.{js,jsx,mjs}'],
+    plugins: { import: importPlugin },
+    rules: { 'import/no-cycle': 'error' },
   },
   // Quality gates (Q2, D58): logic stays small. Complexity, nesting and parameter count apply everywhere.
   {

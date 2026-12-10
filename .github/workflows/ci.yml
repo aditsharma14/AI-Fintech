@@ -17,6 +17,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run format:check
+      - name: Duplication (jscpd, threshold 2%)
+        run: npm run dup
+      - name: Dead code (knip)
+        run: npm run dead
       - run: npm --prefix backend test
       - run: npm --prefix frontend test
       # F6: the public demo (MSW + seed data) must never ship in the normal build.
@@ -50,7 +54,12 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
-      - run: pip install -r ai/requirements-dev.txt
+      - run: pip install -r ai/requirements-dev.txt ruff vulture
+      - name: Python lint (ruff) and dead code (vulture)
+        run: |
+          cd ai
+          ruff check . --exclude notebooks
+          vulture . --exclude notebooks,tests --min-confidence 80
       - run: node scripts/test-ai.mjs
       - run: pip install pip-audit && pip-audit -r ai/requirements.txt
   docker:

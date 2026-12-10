@@ -104,13 +104,13 @@ def test_psi_gauge_is_low_for_training_like_traffic_and_high_for_drifted_traffic
     for r in train.itertuples(index=False):
         res = c.post("/score", json=_payload(amount=int(r.amount_rupees * 100), hourOfDay=int(r.hour), amountToMedianRatio=float(r.amount_to_median), merchantVelocity1h=int(r.merchant_velocity), tokenVelocity1h=int(r.token_velocity), ipVelocity1h=int(r.ip_velocity), newDevice=bool(r.new_device)), headers={"X-Internal-Token": TOKEN})
         assert res.status_code == 200
-    calm = {l.split()[0]: float(l.split()[1]) for l in _scrape(c).splitlines() if l.startswith("aegis_ai_feature_psi{")}
+    calm = {line.split()[0]: float(line.split()[1]) for line in _scrape(c).splitlines() if line.startswith("aegis_ai_feature_psi{")}
     assert calm and max(calm.values()) < 0.25
 
     drifted = _client(trained)
     for _ in range(400):
         drifted.post("/score", json=_payload(amount=9_000_000, hourOfDay=3, amountToMedianRatio=40.0, merchantVelocity1h=30, tokenVelocity1h=12, ipVelocity1h=12, newDevice=True), headers={"X-Internal-Token": TOKEN})
-    hot = {l.split()[0]: float(l.split()[1]) for l in _scrape(drifted).splitlines() if l.startswith("aegis_ai_feature_psi{")}
+    hot = {line.split()[0]: float(line.split()[1]) for line in _scrape(drifted).splitlines() if line.startswith("aegis_ai_feature_psi{")}
     assert max(hot.values()) > 0.25
     text = _scrape(drifted)
     assert "aegis_ai_scored_total 400" in text and 'aegis_ai_model_info{version="' in text

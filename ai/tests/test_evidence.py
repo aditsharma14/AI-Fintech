@@ -2,8 +2,7 @@
 import json
 
 from app import create_app
-from evidence.pack import REASONS, Claim, Draft, build_pack, facts_of, make_packer, validate
-from llm.client import LLMClient
+from evidence.pack import REASONS, Claim, Draft, facts_of, make_packer, validate
 from llm.provider import FakeProvider
 
 PID = "a" * 24

@@ -5,6 +5,62 @@ import { formatPaise } from '../lib/money.js';
 import { formatDateTime } from '../lib/format.js';
 import { EmptyState, ErrorState, Loading, Page, ResponsiveTable } from '../components/ui.jsx';
 
+/** @param {{ balances: any, entries: any }} props */
+function LedgerStatus({ balances, entries }) {
+  if (balances.error || entries.error)
+    return (
+      <ErrorState
+        error={balances.error ?? entries.error}
+        onRetry={() => {
+          balances.refetch();
+          entries.refetch();
+        }}
+      />
+    );
+  return balances.isPending || entries.isPending ? <Loading label="Loading ledger…" /> : null;
+}
+
+/** @param {{ entries: any }} props */
+function EntryList({ entries }) {
+  const rows = entries.data?.pages.flatMap((/** @type {any} */ p) => p.items) ?? [];
+  return (
+    <>
+      <h2 className="mb-2 font-medium">Entries</h2>
+      {entries.data && rows.length === 0 && (
+        <EmptyState
+          title="No ledger entries yet."
+          hint="Entries appear when a payment is captured."
+        />
+      )}
+      <ul className="space-y-1 text-sm">
+        {rows.map((/** @type {any} */ e) => (
+          <li key={e.id} className="rounded bg-surface p-2 shadow">
+            <span className="text-muted">
+              {formatDateTime(e.createdAt)} · payment {String(e.reference).slice(-8)}
+              {e.reversalOf ? ' · reversal' : ''}
+            </span>
+            <div>
+              {e.lines.map((/** @type {any} */ l, /** @type {number} */ i) => (
+                <span key={i} className="mr-3 inline-block">
+                  {l.side === 'debit' ? 'Dr' : 'Cr'} {l.account} {formatPaise(l.amount)}
+                </span>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {entries.hasNextPage && (
+        <button
+          className="mt-3 rounded border px-3 py-1.5 text-sm"
+          onClick={() => entries.fetchNextPage()}
+        >
+          Load more
+        </button>
+      )}
+    </>
+  );
+}
+
 export function LedgerPage() {
   const balances = useQuery({
     queryKey: ['ledger-balances'],
@@ -20,17 +76,7 @@ export function LedgerPage() {
   const b = balances.data;
   return (
     <Page title="Ledger">
-      {balances.error || entries.error ? (
-        <ErrorState
-          error={balances.error ?? entries.error}
-          onRetry={() => {
-            balances.refetch();
-            entries.refetch();
-          }}
-        />
-      ) : balances.isPending || entries.isPending ? (
-        <Loading label="Loading ledger…" />
-      ) : null}
+      <LedgerStatus balances={balances} entries={entries} />
       {b && (
         <div className="mb-8">
           <ResponsiveTable
@@ -59,40 +105,7 @@ export function LedgerPage() {
           />
         </div>
       )}
-      <h2 className="mb-2 font-medium">Entries</h2>
-      {entries.data && entries.data.pages.every((p) => p.items.length === 0) && (
-        <EmptyState
-          title="No ledger entries yet."
-          hint="Entries appear when a payment is captured."
-        />
-      )}
-      <ul className="space-y-1 text-sm">
-        {entries.data?.pages
-          .flatMap((p) => p.items)
-          .map((e) => (
-            <li key={e.id} className="rounded bg-surface p-2 shadow">
-              <span className="text-muted">
-                {formatDateTime(e.createdAt)} · payment {String(e.reference).slice(-8)}
-                {e.reversalOf ? ' · reversal' : ''}
-              </span>
-              <div>
-                {e.lines.map((l, i) => (
-                  <span key={i} className="mr-3 inline-block">
-                    {l.side === 'debit' ? 'Dr' : 'Cr'} {l.account} {formatPaise(l.amount)}
-                  </span>
-                ))}
-              </div>
-            </li>
-          ))}
-      </ul>
-      {entries.hasNextPage && (
-        <button
-          className="mt-3 rounded border px-3 py-1.5 text-sm"
-          onClick={() => entries.fetchNextPage()}
-        >
-          Load more
-        </button>
-      )}
+      <EntryList entries={entries} />
     </Page>
   );
 }

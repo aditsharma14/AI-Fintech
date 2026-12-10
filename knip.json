@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": ["tailwindcss"],
+  "workspaces": {
+    ".": { "entry": ["scripts/*.mjs"], "project": ["scripts/**/*.mjs"] },
+    "backend": {
+      "entry": ["scripts/*.js", "test/**/*.js"],
+      "project": ["src/**/*.js", "mockgw/**/*.js", "scripts/**/*.js", "test/**/*.js"]
+    },
+    "frontend": {
+      "entry": ["src/main.jsx", "src/demo/**/*.js", "scripts/*.mjs", "test/**/*.{js,jsx}"],
+      "project": ["src/**/*.{js,jsx}", "test/**/*.{js,jsx}", "scripts/**/*.mjs"]
+    },
+    "e2e": { "entry": ["*.js", "support/*.js"], "project": ["**/*.js"] }
+  }
+}
