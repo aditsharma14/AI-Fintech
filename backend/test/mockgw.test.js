@@ -39,6 +39,25 @@ const create = (
     .post(`/gateways/${gateway}/payments`)
     .send({ reference, amount: 12345, currency: 'INR' });
 
+describe('healthy mode (the deterministic e2e gateway)', () => {
+  it('never fails, times out or hangs, whatever the random source says, on every gateway', async () => {
+    const s = setup({ healthy: true, random: seq([0.999999]) }); // worst case for every roll
+    for (const gateway of ['swiftpay', 'flakypay', 'upislow']) {
+      const created = await create(s, gateway);
+      expect(created.status).toBe(201);
+      const path = new URL(created.body.checkoutUrl).pathname;
+      await request(s.gw.app)
+        .post(`${path}/action`)
+        .type('form')
+        .send({ action: 'pay' })
+        .expect(303);
+      await s.gw.drain();
+      const st = await request(s.gw.app).get(`/status/${created.body.gatewayPaymentId}`);
+      expect(st.body.status, gateway).toBe('captured');
+    }
+  });
+});
+
 describe('swiftpay', () => {
   it('creates a payment and serves a checkout page with no card inputs', async () => {
     const s = setup();

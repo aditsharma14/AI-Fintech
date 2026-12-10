@@ -91,6 +91,7 @@ services:
     environment:
       API_URL: http://api:3000
       CHAOS: ${CHAOS:-false}
+      MOCKGW_HEALTHY: ${MOCKGW_HEALTHY:-false} # true: no random gateway failures (browser e2e)
       WEBHOOK_SECRET_SWIFTPAY: ${WEBHOOK_SECRET_SWIFTPAY:-whsec_dev_swiftpay}
       WEBHOOK_SECRET_FLAKYPAY: ${WEBHOOK_SECRET_FLAKYPAY:-whsec_dev_flakypay}
       WEBHOOK_SECRET_UPISLOW: ${WEBHOOK_SECRET_UPISLOW:-whsec_dev_upislow}

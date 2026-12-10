@@ -30,6 +30,20 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm --prefix backend audit --audit-level=high
       - run: npm --prefix frontend audit --audit-level=high
+  # Q1: order-dependence and flakiness guard. Both JS suites, five times each, files and tests in random order.
+  flake-guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm --prefix backend ci
+      - run: npm --prefix frontend install
+      - name: Backend x5, shuffled
+        run: for i in 1 2 3 4 5; do npm --prefix backend test -- --sequence.shuffle || exit 1; done
+      - name: Frontend x5, shuffled
+        run: for i in 1 2 3 4 5; do npm --prefix frontend test -- --sequence.shuffle || exit 1; done
   ai:
     runs-on: ubuntu-24.04
     steps:
@@ -106,6 +120,8 @@ jobs:
           for name in MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD JWT_SECRET AI_INTERNAL_TOKEN; do
             echo "$name=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           done
+          # The mock gateway fails 3% of swiftpay payments on purpose; browser tests need it healthy.
+          echo "MOCKGW_HEALTHY=true" >> "$GITHUB_ENV"
           # Three browsers register many merchants from one IP: lift the per-IP auth limits for the run.
           echo "RL_REGISTER_IP_LIMIT=500" >> "$GITHUB_ENV"
           echo "RL_LOGIN_IP_LIMIT=500" >> "$GITHUB_ENV"

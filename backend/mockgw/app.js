@@ -18,13 +18,15 @@ import { createWebhookSender } from './webhookSender.js';
 /**
  * @param {{
  *   apiUrl?: string, secrets?: Record<string, string>, chaos?: boolean, chaosMaxDelayMs?: number,
- *   publicUrl?: string, random?: () => number, chaosRandom?: () => number, fetchImpl?: typeof fetch,
+ *   publicUrl?: string, healthy?: boolean, random?: () => number, chaosRandom?: () => number, fetchImpl?: typeof fetch,
  *   upiDelayMs?: [number, number], expireAfterMs?: number, hangMs?: number, now?: () => number,
  *   sleep?: (ms: number) => Promise<void>,
  * }} [options]
  */
 export function createMockGateways(options = {}) {
   const random = options.random ?? Math.random;
+  // healthy: a gateway with no bad days (every payment captures, nothing times out or hangs), so browser tests are deterministic.
+  const healthy = options.healthy ?? false;
   const now = options.now ?? Date.now;
   const sleep =
     options.sleep ?? ((/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms).unref()));
@@ -76,9 +78,9 @@ export function createMockGateways(options = {}) {
   /** @param {GwPayment} p */
   function payRequested(p) {
     const personality = PERSONALITIES[p.gateway];
-    const outcome = random() < personality.successRate ? 'captured' : 'failed';
+    const outcome = healthy || random() < personality.successRate ? 'captured' : 'failed';
     if (personality.completion === 'immediate') return settle(p, outcome);
-    if (random() < UPI_NEVER_COMPLETES_RATE || p.scheduled) {
+    if ((!healthy && random() < UPI_NEVER_COMPLETES_RATE) || p.scheduled) {
       p.scheduled = true; // stays pending forever; the API poller must expire it
       return;
     }
@@ -158,12 +160,12 @@ export function createMockGateways(options = {}) {
       res.status(400).json({ error: 'bad request' });
       return;
     }
-    if (random() < personality.createTimeoutRate) {
+    if (!healthy && random() < personality.createTimeoutRate) {
       await sleep(options.hangMs ?? 30000);
       res.status(504).json({ error: 'timeout' });
       return;
     }
-    if (random() < personality.createFailureRate) {
+    if (!healthy && random() < personality.createFailureRate) {
       res.status(503).json({ error: 'gateway unavailable' });
       return;
     }

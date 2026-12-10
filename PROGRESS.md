@@ -91,6 +91,7 @@ Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B
 - [ ] Q12 wrap up and final report
 
 ### Needs owner
+
 - Q6: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET (test mode) in .env
 - Q7: hosting account and Atlas M0 connection strings as GitHub secrets
 - Pages is still not enabled on the repository (demo link not live)

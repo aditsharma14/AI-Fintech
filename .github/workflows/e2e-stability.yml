@@ -18,6 +18,7 @@ jobs:
           for name in MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD JWT_SECRET AI_INTERNAL_TOKEN; do
             echo "$name=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           done
+          echo "MOCKGW_HEALTHY=true" >> "$GITHUB_ENV"
           echo "RL_REGISTER_IP_LIMIT=5000" >> "$GITHUB_ENV"
           echo "RL_LOGIN_IP_LIMIT=5000" >> "$GITHUB_ENV"
           for gw in SWIFTPAY FLAKYPAY UPISLOW; do
