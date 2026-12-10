@@ -43,7 +43,7 @@ def _run(scorer, req):
     )
 
 
-def create_app(token=None, model_path=None, shadow_model_path=None, metrics_token=None, copilot=None, investigator=None):
+def create_app(token=None, model_path=None, shadow_model_path=None, metrics_token=None, copilot=None, investigator=None, packer=None):
     app = Flask(__name__)
     token = token if token is not None else os.environ.get("AI_INTERNAL_TOKEN")
     if not token:
@@ -70,6 +70,10 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
         copilot = make_copilot(docs_dir)
 
     log = logging.getLogger("aegis.ai")
+    if packer is None:
+        from evidence.pack import make_packer
+
+        packer = make_packer()
     if investigator is None and copilot is not None:
         from agent.service import make_investigator
 
@@ -107,6 +111,22 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
         except Exception as e:  # LLM timeout or invalid output: the copilot is advisory, so say so rather than guess
             log.warning("copilot failed: %s", e)
             return jsonify({"error": {"code": "COPILOT_FAILED", "message": "the assistant could not answer"}}), 502
+
+    @app.post("/evidence-pack")
+    def evidence_pack_route():
+        if not hmac.compare_digest(request.headers.get("X-Internal-Token", "").encode(), token.encode()):
+            return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid token"}}), 401
+        from evidence.pack import REASONS
+
+        body = request.get_json(silent=True) or {}
+        bundle, reason = body.get("bundle"), body.get("reason")
+        if not isinstance(bundle, dict) or not isinstance(bundle.get("payment"), dict) or reason not in REASONS:
+            return jsonify({"error": {"code": "VALIDATION_ERROR", "message": f"bundle.payment and reason ({', '.join(REASONS)}) are required"}}), 400
+        try:
+            return jsonify(packer(bundle, reason))
+        except Exception as e:  # advisory: a failed draft is reported, never guessed
+            log.warning("evidence pack failed: %s", e)
+            return jsonify({"error": {"code": "EVIDENCE_FAILED", "message": "the evidence pack could not be drafted"}}), 502
 
     @app.post("/investigate")
     def investigate_route():
