@@ -113,3 +113,8 @@ def test_investigate_endpoint_runs_the_agent_and_requires_the_token():
     assert c.post("/investigate", json={"bundle": {}}, headers={"X-Internal-Token": "t"}).status_code == 400
     r = c.post("/investigate", json={"bundle": b}, headers={"X-Internal-Token": "t"})
     assert r.status_code == 200 and r.json["report"]["rootCause"] == "merchant_endpoint_failing"
+
+
+def test_agent_eval_counts_an_unusable_model_as_failures_not_a_crash():
+    r = run_agent_eval(client(responder=lambda s, p: "not json"))
+    assert r["root_cause_accuracy"] == 0.0 and r["unusable_replies"] == r["scenarios"]
