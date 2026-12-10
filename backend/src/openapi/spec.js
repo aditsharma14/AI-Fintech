@@ -408,12 +408,8 @@ export const OPERATIONS = [
   },
 ];
 
-/** @param {Operation} op */
-function buildOperation(op) {
-  const envelope = s.okEnvelope(
-    op.list ? z.array(op.data) : op.data,
-    op.list ? s.pageMeta : undefined,
-  );
+/** @param {Operation} op @returns {object[]} unique by name and location */
+function operationParameters(op) {
   /** @type {object[]} */
   const parameters = (op.pathParams ?? []).map((n) => idParam(n));
   if (op.path.includes('{gateway}'))
@@ -427,6 +423,26 @@ function buildOperation(op) {
       schema: { type: 'string' },
     });
   }
+  const id = (/** @type {object} */ p) => {
+    const { name, in: where } = /** @type {{ name: string, in: string }} */ (p);
+    return `${where}:${name}`;
+  };
+  return parameters.filter((p, i, all) => all.findIndex((q) => id(q) === id(p)) === i);
+}
+
+/** @param {Operation} op */
+function operationDescription(op) {
+  if (!op.notes && !op.permission) return {};
+  const permission = op.permission ? `Requires permission \`${op.permission}\`.` : '';
+  return { description: [op.notes, permission].filter(Boolean).join(' ') };
+}
+
+/** @param {Operation} op */
+function buildOperation(op) {
+  const envelope = s.okEnvelope(
+    op.list ? z.array(op.data) : op.data,
+    op.list ? s.pageMeta : undefined,
+  );
   const error = {
     description: 'Error',
     content: { 'application/json': { schema: msg(s.errorEnvelope) } },
@@ -435,23 +451,9 @@ function buildOperation(op) {
     operationId: op.id,
     tags: [op.tag],
     summary: op.summary,
-    ...(op.notes || op.permission
-      ? {
-          description: [op.notes, op.permission ? `Requires permission \`${op.permission}\`.` : '']
-            .filter(Boolean)
-            .join(' '),
-        }
-      : {}),
+    ...operationDescription(op),
     ...(op.public ? { security: [] } : {}),
-    parameters: parameters.filter(
-      (p, i, a) =>
-        a.findIndex(
-          (q) =>
-            /** @type {{name: string, in: string}} */ (q).name ===
-              /** @type {{name: string, in: string}} */ (p).name &&
-            /** @type {{in: string}} */ (q).in === /** @type {{in: string}} */ (p).in,
-        ) === i,
-    ),
+    parameters: operationParameters(op),
     ...(op.body
       ? {
           requestBody: {

@@ -22,6 +22,66 @@ function decode(id) {
   }
 }
 
+/** The SSE frame for a change-stream event, or null when it is not a status change. @param {any} c @returns {string | null} */
+function frameFor(c) {
+  const status = c.fullDocument?.status;
+  const touchesStatus = 'status' in (c.updateDescription?.updatedFields ?? {});
+  if (!status || (c.operationType === 'update' && !touchesStatus)) return null;
+  const data = JSON.stringify({
+    id: String(c.fullDocument._id),
+    status,
+    version: c.fullDocument.version ?? 0,
+  });
+  return `id: ${encode(c._id)}\nevent: payment\ndata: ${data}\n\n`;
+}
+
+/**
+ * Streams status changes for one merchant until the client leaves or the stream ages out.
+ * @param {import('../config.js').Config} config @param {import('express').Request} req @param {import('express').Response} res @param {string} merchantId
+ */
+function serveStream(config, req, res, merchantId) {
+  const resumeAfter = decode(req.header('last-event-id'));
+  /** @type {any} Mongoose bundles its own mongodb typings, so the stream type is not nameable here. */
+  let stream;
+  let closed = false;
+  const timers = /** @type {NodeJS.Timeout[]} */ ([]);
+  const write = (/** @type {string} */ chunk) => {
+    if (!closed) res.write(chunk);
+  };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    timers.forEach(clearTimeout);
+    timers.forEach(clearInterval);
+    void stream?.close().catch(() => {});
+    open.set(merchantId, Math.max(0, openStreams(merchantId) - 1));
+    res.end();
+  };
+  res.on('close', close);
+
+  /** @param {unknown} token */
+  const start = (token) => {
+    stream = paymentRepo.watchStatusChanges(merchantId, token);
+    stream.on('change', (/** @type {any} */ c) => {
+      const frame = frameFor(c);
+      if (frame) write(frame);
+    });
+    stream.on('error', () => {
+      // A resume token that fell out of the oplog: carry on live and tell the client to refetch what it may have missed.
+      if (token) {
+        void stream?.close().catch(() => {});
+        write('event: reset\ndata: {}\n\n');
+        start(undefined);
+      } else close();
+    });
+  };
+  start(resumeAfter);
+  write(`event: ready\ndata: ${JSON.stringify({ resumed: Boolean(resumeAfter) })}\n\n`);
+  timers.push(setInterval(() => write(': hb\n\n'), config.SSE_HEARTBEAT_MS));
+  // Access tokens expire, so a stream does not outlive its welcome: the client reconnects with a fresh token and Last-Event-ID.
+  timers.push(setTimeout(close, config.SSE_MAX_AGE_MS));
+}
+
 /** @param {import('../config.js').Config} config */
 export function createPaymentStreamRouter(config) {
   const router = Router();
@@ -32,7 +92,6 @@ export function createPaymentStreamRouter(config) {
     if (openStreams(merchantId) >= config.SSE_MAX_STREAMS_PER_MERCHANT)
       throw new AppError(429, 'TOO_MANY_STREAMS', 'Too many open live streams for this merchant');
     open.set(merchantId, openStreams(merchantId) + 1);
-
     res.status(200).set({
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-store, no-transform',
@@ -40,55 +99,7 @@ export function createPaymentStreamRouter(config) {
       'x-accel-buffering': 'no', // nginx must not buffer the stream
     });
     res.flushHeaders();
-
-    const resumeAfter = decode(req.header('last-event-id'));
-    /** @type {any} Mongoose bundles its own mongodb typings, so the stream type is not nameable here. */
-    let stream;
-    let closed = false;
-    const timers = /** @type {NodeJS.Timeout[]} */ ([]);
-    const write = (/** @type {string} */ chunk) => {
-      if (!closed) res.write(chunk);
-    };
-    const close = () => {
-      if (closed) return;
-      closed = true;
-      timers.forEach(clearTimeout);
-      timers.forEach(clearInterval);
-      void stream?.close().catch(() => {});
-      open.set(merchantId, Math.max(0, openStreams(merchantId) - 1));
-      res.end();
-    };
-    res.on('close', close);
-
-    /** @param {unknown} token */
-    const start = (token) => {
-      stream = paymentRepo.watchStatusChanges(merchantId, token);
-      stream.on('change', (/** @type {any} */ c) => {
-        const status = c.fullDocument?.status;
-        if (
-          c.operationType === 'update' &&
-          !('status' in (c.updateDescription?.updatedFields ?? {}))
-        )
-          return;
-        if (!status) return;
-        write(
-          `id: ${encode(c._id)}\nevent: payment\ndata: ${JSON.stringify({ id: String(c.fullDocument._id), status, version: c.fullDocument.version ?? 0 })}\n\n`,
-        );
-      });
-      stream.on('error', () => {
-        // A resume token that fell out of the oplog: carry on live and tell the client to refetch what it may have missed.
-        if (token) {
-          void stream?.close().catch(() => {});
-          write('event: reset\ndata: {}\n\n');
-          start(undefined);
-        } else close();
-      });
-    };
-    start(resumeAfter);
-    write(`event: ready\ndata: ${JSON.stringify({ resumed: Boolean(resumeAfter) })}\n\n`);
-    timers.push(setInterval(() => write(': hb\n\n'), config.SSE_HEARTBEAT_MS));
-    // Access tokens expire, so a stream does not outlive its welcome: the client reconnects with a fresh token and Last-Event-ID.
-    timers.push(setTimeout(close, config.SSE_MAX_AGE_MS));
+    serveStream(config, req, res, merchantId);
   });
   return router;
 }
