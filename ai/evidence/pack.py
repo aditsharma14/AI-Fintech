@@ -6,6 +6,7 @@ import re
 from pydantic import BaseModel, Field
 
 from llm.client import LLMClient
+from llm.sanitize import defang
 from llm.provider import FakeProvider, provider_from_env
 
 REASONS = ("general", "fraudulent", "product_not_received", "duplicate", "amount_incorrect")
@@ -80,7 +81,7 @@ def validate(draft, facts):
 
 
 def build_prompt(facts, reason):
-    body = "\n".join(f'<fact id="{f["id"]}" kind="{f["kind"]}">{f["text"]}</fact>' for f in facts)
+    body = "\n".join(f'<fact id="{defang(f["id"])}" kind="{defang(f["kind"])}">{defang(f["text"])}</fact>' for f in facts)
     return f"Dispute reason: {reason}\nFacts:\n{body}"
 
 

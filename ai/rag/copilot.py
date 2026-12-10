@@ -3,6 +3,7 @@ import re
 
 from pydantic import BaseModel, Field
 
+from llm.sanitize import defang
 from rag.bm25 import tokenize
 
 IDK = "I don't know: the runbooks and docs I can search do not answer that."
@@ -28,8 +29,8 @@ class Draft(BaseModel):
 
 
 def build_prompt(question, chunks):
-    ctx = "\n\n".join(f"<chunk id=\"{c.id}\">\n{c.text}\n</chunk>" for c in chunks)
-    return f"Context chunks:\n{ctx}\n\nQuestion: {question}"
+    ctx = "\n\n".join(f"<chunk id=\"{defang(c.id)}\">\n{defang(c.text)}\n</chunk>" for c in chunks)
+    return f"Context chunks:\n{ctx}\n\nQuestion: {defang(question)}"
 
 
 def _support(sentence, chunk_text):
