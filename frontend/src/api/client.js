@@ -22,19 +22,19 @@ export class ApiError extends Error {
   }
 }
 
-/** @param {string} path @param {RequestInit & { idempotent?: boolean }} [init] @param {boolean} [retried] */
-async function request(path, init = {}, retried = false) {
+/** @param {RequestInit & { idempotent?: boolean }} init */
+function buildHeaders(init) {
   const headers = new Headers(init.headers);
   if (init.body) headers.set('content-type', 'application/json');
   if (accessToken) headers.set('authorization', `Bearer ${accessToken}`);
   // Mutations always carry an Idempotency-Key so a double click or retry cannot create two payments/refunds.
   if (init.idempotent && !headers.has('idempotency-key'))
     headers.set('idempotency-key', crypto.randomUUID());
-  const res = await fetch(`/api/v1${path}`, { ...init, headers, credentials: 'include' });
-  if (res.status === 401 && !retried && !path.startsWith('/auth/')) {
-    if (await refreshSession()) return request(path, init, true);
-    onAuthLost?.();
-  }
+  return headers;
+}
+
+/** @param {Response} res @returns {Promise<any>} */
+async function readEnvelope(res) {
   const body = await res.json().catch(() => null);
   if (!res.ok || !body?.success) {
     throw new ApiError(
@@ -44,6 +44,20 @@ async function request(path, init = {}, retried = false) {
     );
   }
   return body;
+}
+
+/** @param {string} path @param {RequestInit & { idempotent?: boolean }} [init] @param {boolean} [retried] */
+async function request(path, init = {}, retried = false) {
+  const res = await fetch(`/api/v1${path}`, {
+    ...init,
+    headers: buildHeaders(init),
+    credentials: 'include',
+  });
+  if (res.status === 401 && !retried && !path.startsWith('/auth/')) {
+    if (await refreshSession()) return request(path, init, true);
+    onAuthLost?.();
+  }
+  return readEnvelope(res);
 }
 
 /** @returns {Promise<{ user: { id: string, email: string, role: string, merchantId: string } } | null>} */
