@@ -27,14 +27,35 @@ export function buildSettlementFile({
   anomalies = {},
 }) {
   const to = dayStart(date);
-  const from = to - DAY_MS;
+  const window = { gateway, from: to - DAY_MS, to };
+  const trueRows = [
+    ...paymentRows(payments, window),
+    ...refundRows(refunds, window),
+    ...chargebackRows(chargebacks, window),
+  ];
+  // A partial payout is real (the bank pays less now), not a file error, so it is part of the true rows.
+  for (const r of trueRows) {
+    const paidNet = anomalies.partial?.find((m) => m.reference === r.reference)?.paidNet;
+    if (paidNet !== undefined) r.paidNet = paidNet;
+  }
+  return { gateway, date, rows: fileRows(trueRows, anomalies), trueRows };
+}
+
+/** @typedef {{ gateway: string, from: number, to: number }} Window */
+
+/** @param {number} at @param {Window} w */
+const inWindow = (at, w) => at >= w.from && at < w.to;
+
+/** @param {Iterable<{ id: string, gateway: string, reference: string, amount: number, status: string, capturedAt?: number }>} payments @param {Window} w @returns {SettlementRow[]} */
+function paymentRows(payments, w) {
   /** @type {SettlementRow[]} */
-  const trueRows = [];
+  const rows = [];
   for (const p of payments) {
-    if (p.gateway !== gateway || p.status !== 'captured' || p.capturedAt === undefined) continue;
-    if (p.capturedAt < from || p.capturedAt >= to) continue;
+    const captured = p.status === 'captured' && p.capturedAt !== undefined;
+    if (p.gateway !== w.gateway || !captured || !inWindow(/** @type {number} */ (p.capturedAt), w))
+      continue;
     const { fee, gst } = computeFees(p.amount);
-    trueRows.push({
+    rows.push({
       kind: 'payment',
       gatewayPaymentId: p.id,
       reference: p.reference,
@@ -44,36 +65,34 @@ export function buildSettlementFile({
       netAmount: p.amount - fee - gst,
     });
   }
-  // Negative lines: refunds the gateway processed in the window, and chargebacks it raised itself.
-  for (const r of refunds) {
-    if (r.gateway !== gateway || r.processedAt < from || r.processedAt >= to) continue;
-    trueRows.push({
-      kind: 'refund',
-      gatewayPaymentId: r.gatewayPaymentId,
-      reference: r.reference,
-      grossAmount: -r.amount,
-      fee: 0,
-      gst: 0,
-      netAmount: -r.amount,
-    });
-  }
-  for (const c of chargebacks) {
-    if (c.gateway !== gateway || c.at < from || c.at >= to) continue;
-    trueRows.push({
-      kind: 'chargeback',
-      gatewayPaymentId: c.gatewayPaymentId,
-      reference: c.id,
-      grossAmount: -c.amount,
-      fee: 0,
-      gst: 0,
-      netAmount: -c.amount,
-    });
-  }
-  // A partial payout is real (the bank pays less now), not a file error, so it is part of the true rows.
-  for (const r of trueRows) {
-    const paidNet = anomalies.partial?.find((m) => m.reference === r.reference)?.paidNet;
-    if (paidNet !== undefined) r.paidNet = paidNet;
-  }
+  return rows;
+}
+
+/** A negative line: money taken back from the payout. @param {'refund' | 'chargeback'} kind @param {string} gatewayPaymentId @param {string} reference @param {number} amount @returns {SettlementRow} */
+const negativeRow = (kind, gatewayPaymentId, reference, amount) => ({
+  kind,
+  gatewayPaymentId,
+  reference,
+  grossAmount: -amount,
+  fee: 0,
+  gst: 0,
+  netAmount: -amount,
+});
+
+/** Refunds the gateway processed in the window. @param {Array<{ gateway: string, gatewayPaymentId: string, reference: string, amount: number, processedAt: number }>} refunds @param {Window} w */
+const refundRows = (refunds, w) =>
+  refunds
+    .filter((r) => r.gateway === w.gateway && inWindow(r.processedAt, w))
+    .map((r) => negativeRow('refund', r.gatewayPaymentId, r.reference, r.amount));
+
+/** Chargebacks the gateway raised itself. @param {Array<{ gateway: string, gatewayPaymentId: string, id: string, amount: number, at: number }>} chargebacks @param {Window} w */
+const chargebackRows = (chargebacks, w) =>
+  chargebacks
+    .filter((c) => c.gateway === w.gateway && inWindow(c.at, w))
+    .map((c) => negativeRow('chargeback', c.gatewayPaymentId, c.id, c.amount));
+
+/** What the FILE says: the true rows with injected missing, mismatched and duplicated lines. @param {SettlementRow[]} trueRows @param {Anomalies} anomalies */
+function fileRows(trueRows, anomalies) {
   /** @type {SettlementRow[]} */
   const rows = [];
   for (const r of trueRows) {
@@ -83,7 +102,7 @@ export function buildSettlementFile({
     rows.push(row);
     if (anomalies.duplicate?.includes(r.reference)) rows.push({ ...row });
   }
-  return { gateway, date, rows, trueRows };
+  return rows;
 }
 
 /** The bank credits one batch per gateway per day: the true net total, whatever the file says. */
