@@ -13,8 +13,8 @@ const REASONS = [
   ['amount_incorrect', 'Amount incorrect'],
 ];
 
-/** @param {{ paymentId: string }} props */
-export function EvidencePack({ paymentId }) {
+/** State and server calls of one pack: draft, edit and export. @param {string} paymentId */
+function useEvidencePack(paymentId) {
   const [reason, setReason] = useState('general');
   const [pack, setPack] = useState(/** @type {any} */ (null));
   const [claims, setClaims] = useState(/** @type {{ text: string, cites: string[] }[]} */ ([]));
@@ -44,8 +44,102 @@ export function EvidencePack({ paymentId }) {
       setMarkdown(p.markdown);
     },
   });
-  const frozen = pack?.status === 'exported';
+  return { reason, setReason, pack, claims, setClaims, markdown, draft, save, exportPack };
+}
+
+/** @param {{ claims: { text: string, cites: string[] }[], setClaims: (c: { text: string, cites: string[] }[]) => void, frozen: boolean }} props */
+function ClaimList({ claims, setClaims, frozen }) {
+  return (
+    <ol className="space-y-3">
+      {claims.map((c, i) => (
+        <li key={i} className="rounded bg-surface p-3 shadow">
+          <Field label={`Claim ${i + 1}`}>
+            {(p) => (
+              <textarea
+                {...p}
+                className={`${inputClass} w-full`}
+                rows={2}
+                maxLength={600}
+                readOnly={frozen}
+                value={c.text}
+                onChange={(e) =>
+                  setClaims(claims.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))
+                }
+              />
+            )}
+          </Field>
+          <p className="mt-1 break-all text-xs text-muted">
+            Cites: {c.cites.map((id) => id.slice(-8)).join(', ')}
+          </p>
+          {!frozen && (
+            <button
+              className="mt-1 min-h-6 min-w-6 px-1 text-sm underline"
+              aria-label={`Remove claim ${i + 1}`}
+              onClick={() => setClaims(claims.filter((_, j) => j !== i))}
+            >
+              Remove
+            </button>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** @param {{ markdown: string, paymentId: string }} props */
+function ExportedMarkdown({ markdown, paymentId }) {
   const download = `data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`;
+  return (
+    <div className="mt-3">
+      <pre className="overflow-x-auto whitespace-pre-wrap rounded bg-surface p-3 text-xs shadow">
+        {markdown}
+      </pre>
+      <a
+        className="mt-2 inline-block underline"
+        href={download}
+        download={`evidence-${paymentId}.md`}
+      >
+        Download markdown
+      </a>
+    </div>
+  );
+}
+
+/** The drafted claims with their actions. @param {{ pack: any, claims: { text: string, cites: string[] }[], setClaims: (c: { text: string, cites: string[] }[]) => void, frozen: boolean, save: { isPending: boolean, mutate: () => void }, exportPack: { isPending: boolean, mutate: () => void } }} props */
+function PackEditor({ pack, claims, setClaims, frozen, save, exportPack }) {
+  return (
+    <div className="space-y-3">
+      {pack.dropped > 0 && (
+        <p role="status" className="text-sm text-warn">
+          {pack.dropped} drafted claims were dropped because they cited nothing in this
+          payment&apos;s records.
+        </p>
+      )}
+      {claims.length === 0 && <p className="text-sm text-muted">No claims left.</p>}
+      <ClaimList claims={claims} setClaims={setClaims} frozen={frozen} />
+      {!frozen && (
+        <div className="flex gap-2">
+          <button className={buttonClass} disabled={save.isPending} onClick={() => save.mutate()}>
+            Save edits
+          </button>
+          <button
+            className={buttonClass}
+            disabled={exportPack.isPending || claims.length === 0}
+            onClick={() => exportPack.mutate()}
+          >
+            Export
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** @param {{ paymentId: string }} props */
+export function EvidencePack({ paymentId }) {
+  const { reason, setReason, pack, claims, setClaims, markdown, draft, save, exportPack } =
+    useEvidencePack(paymentId);
+  const frozen = pack?.status === 'exported';
   // A plain div, not <section aria-labelledby>: that landmark crashed Firefox's accessibility engine under axe (D57).
   return (
     <div className="mt-6">
@@ -77,84 +171,8 @@ export function EvidencePack({ paymentId }) {
         </button>
       </div>
       <ErrorText error={draft.error ?? save.error ?? exportPack.error} />
-      {pack && (
-        <div className="space-y-3">
-          {pack.dropped > 0 && (
-            <p role="status" className="text-sm text-warn">
-              {pack.dropped} drafted claims were dropped because they cited nothing in this
-              payment&apos;s records.
-            </p>
-          )}
-          {claims.length === 0 && <p className="text-sm text-muted">No claims left.</p>}
-          <ol className="space-y-3">
-            {claims.map((c, i) => (
-              <li key={i} className="rounded bg-surface p-3 shadow">
-                <Field label={`Claim ${i + 1}`}>
-                  {(p) => (
-                    <textarea
-                      {...p}
-                      className={`${inputClass} w-full`}
-                      rows={2}
-                      maxLength={600}
-                      readOnly={frozen}
-                      value={c.text}
-                      onChange={(e) =>
-                        setClaims(
-                          claims.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)),
-                        )
-                      }
-                    />
-                  )}
-                </Field>
-                <p className="mt-1 break-all text-xs text-muted">
-                  Cites: {c.cites.map((id) => id.slice(-8)).join(', ')}
-                </p>
-                {!frozen && (
-                  <button
-                    className="mt-1 min-h-6 min-w-6 px-1 text-sm underline"
-                    aria-label={`Remove claim ${i + 1}`}
-                    onClick={() => setClaims(claims.filter((_, j) => j !== i))}
-                  >
-                    Remove
-                  </button>
-                )}
-              </li>
-            ))}
-          </ol>
-          {!frozen && (
-            <div className="flex gap-2">
-              <button
-                className={buttonClass}
-                disabled={save.isPending}
-                onClick={() => save.mutate()}
-              >
-                Save edits
-              </button>
-              <button
-                className={buttonClass}
-                disabled={exportPack.isPending || claims.length === 0}
-                onClick={() => exportPack.mutate()}
-              >
-                Export
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-      {markdown && (
-        <div className="mt-3">
-          <pre className="overflow-x-auto whitespace-pre-wrap rounded bg-surface p-3 text-xs shadow">
-            {markdown}
-          </pre>
-          <a
-            className="mt-2 inline-block underline"
-            href={download}
-            download={`evidence-${paymentId}.md`}
-          >
-            Download markdown
-          </a>
-        </div>
-      )}
+      {pack && <PackEditor pack={pack} {...{ claims, setClaims, frozen, save, exportPack }} />}
+      {markdown && <ExportedMarkdown markdown={markdown} paymentId={paymentId} />}
     </div>
   );
 }
