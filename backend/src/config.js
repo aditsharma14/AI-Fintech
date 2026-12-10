@@ -66,16 +66,39 @@ function applyTestDefaults(config, env) {
   for (const k of TEST_LIMITS) if (env[k] === undefined) config[k] = 1_000_000;
 }
 
+/** What the schema fills in for an empty environment: the dev defaults production must never run with. */
+const DEV_DEFAULTS = /** @type {Record<string, unknown>} */ (schema.parse({}));
+
+/** Secrets are the schema keys with a default whose name says SECRET or TOKEN, so a new one is covered automatically. */
+const SECRET_KEYS = Object.keys(schema.shape).filter(
+  (k) => /SECRET|TOKEN/.test(k) && !k.endsWith('_PREVIOUS') && DEV_DEFAULTS[k] !== undefined,
+);
+
+/** The schema default, or anything that reads like a placeholder (also catches the docker-compose fallbacks). */
+const DEV_LOOKING = /(^|[_-])dev([_-]|$)/i;
+
+/** One message per problem, so a misconfigured deploy shows everything wrong at once. @param {Record<string, unknown>} config @returns {string[]} */
+function productionProblems(config) {
+  const problems = [];
+  for (const key of SECRET_KEYS) {
+    const value = String(config[key]);
+    if (value === DEV_DEFAULTS[key] || DEV_LOOKING.test(value))
+      problems.push(`${key} must be set to a real secret in production`);
+    const previous = config[`${key}_PREVIOUS`];
+    if (previous !== undefined && previous === config[key])
+      problems.push(
+        `${key}_PREVIOUS must differ from ${key} (a rotation overlap needs the old value)`,
+      );
+  }
+  return problems;
+}
+
 /** Production refuses dev defaults. @param {z.infer<typeof schema>} config @param {Record<string, string | undefined>} env */
 function hardenForProduction(config, env) {
   // Private/internal webhook targets are only convenient in dev; production blocks them unless explicitly allowed.
   if (env.ALLOW_PRIVATE_WEBHOOK_URLS === undefined) config.ALLOW_PRIVATE_WEBHOOK_URLS = 'false';
-  if (config.JWT_SECRET === 'dev-only-secret-change-me') {
-    throw new Error('JWT_SECRET must be set in production');
-  }
-  if (config.WEBHOOK_SECRET_SWIFTPAY.startsWith('whsec_dev_')) {
-    throw new Error('webhook secrets must be set in production');
-  }
+  const problems = productionProblems(config);
+  if (problems.length > 0) throw new Error(`Unsafe production config:\n- ${problems.join('\n- ')}`);
 }
 
 /**
