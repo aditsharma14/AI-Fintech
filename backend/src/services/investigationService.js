@@ -13,20 +13,8 @@ import { AppError, notFound } from '../lib/errors.js';
 const age = (/** @type {Date | undefined} */ d) =>
   d ? Math.max(0, Math.round((Date.now() - d.getTime()) / 1000)) : 0;
 
-/**
- * Everything the agent may see about one payment, all loaded with the caller's merchantId. Identifiers are our own ids; no raw
- * IPs, cards or emails, and webhook bodies are never included (only type, status and the handling note).
- * @param {string} merchantId @param {'payment'|'refund'} subjectType @param {string} subjectId
- */
-export async function buildBundle(merchantId, subjectType, subjectId) {
-  let paymentId = subjectId;
-  if (subjectType === 'refund') {
-    const refund = await refundRepo.findById(subjectId);
-    if (!refund || String(refund.merchantId) !== merchantId) throw notFound('Refund not found');
-    paymentId = String(refund.paymentId);
-  }
-  const payment = await paymentRepo.findById(merchantId, paymentId);
-  if (!payment) throw notFound('Payment not found');
+/** @param {string} merchantId @param {string} paymentId @param {NonNullable<Awaited<ReturnType<typeof paymentRepo.findById>>>} payment */
+async function loadRelated(merchantId, paymentId, payment) {
   const refunds = await refundRepo.listForPayment(merchantId, paymentId);
   const [entries, hooks, deliveries, recon, commands] = await Promise.all([
     ledgerRepo.listByReference(merchantId, paymentId),
@@ -48,8 +36,14 @@ export async function buildBundle(merchantId, subjectType, subjectId) {
       aggregateId: { $in: [payment._id, ...refunds.map((r) => r._id)] },
     }).lean(),
   ]);
+  return { refunds, entries, hooks, deliveries, recon, commands };
+}
+
+/** @param {{ type: string, id: string }} subject @param {string} paymentId @param {NonNullable<Awaited<ReturnType<typeof paymentRepo.findById>>>} payment @param {Awaited<ReturnType<typeof loadRelated>>} rel */
+function shapeBundle(subject, paymentId, payment, rel) {
+  const { refunds, entries, hooks, deliveries, recon, commands } = rel;
   return {
-    subject: { type: subjectType, id: subjectId },
+    subject,
     payment: {
       id: paymentId,
       status: payment.status,
@@ -98,6 +92,24 @@ export async function buildBundle(merchantId, subjectType, subjectId) {
       ageSeconds: age(/** @type {any} */ (c).updatedAt),
     })),
   };
+}
+
+/**
+ * Everything the agent may see about one payment, all loaded with the caller's merchantId. Identifiers are our own ids; no raw
+ * IPs, cards or emails, and webhook bodies are never included (only type, status and the handling note).
+ * @param {string} merchantId @param {'payment'|'refund'} subjectType @param {string} subjectId
+ */
+export async function buildBundle(merchantId, subjectType, subjectId) {
+  let paymentId = subjectId;
+  if (subjectType === 'refund') {
+    const refund = await refundRepo.findById(subjectId);
+    if (!refund || String(refund.merchantId) !== merchantId) throw notFound('Refund not found');
+    paymentId = String(refund.paymentId);
+  }
+  const payment = await paymentRepo.findById(merchantId, paymentId);
+  if (!payment) throw notFound('Payment not found');
+  const rel = await loadRelated(merchantId, paymentId, payment);
+  return shapeBundle({ type: subjectType, id: subjectId }, paymentId, payment, rel);
 }
 
 /** Every id the agent could legitimately cite or target for this bundle. @param {Awaited<ReturnType<typeof buildBundle>>} b */

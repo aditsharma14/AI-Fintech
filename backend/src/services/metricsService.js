@@ -41,8 +41,14 @@ async function unfoldedDeltas() {
   return { count, age };
 }
 
-/** @returns {Promise<import('../lib/metrics.js').Family[]>} */
-export async function collectMetrics() {
+/** @param {string} name @param {string} help @param {import('../lib/metrics.js').Family['samples']} samples @returns {import('../lib/metrics.js').Family} */
+const gauge = (name, help, samples) => ({ name, help, type: 'gauge', samples });
+
+/** A label-less single sample. @param {number} value */
+const one = (value) => [{ labels: {}, value }];
+
+/** Every database read the metrics need, in parallel. */
+async function loadFacts() {
   const [
     payments,
     webhooks,
@@ -68,78 +74,89 @@ export async function collectMetrics() {
     countsBy(GatewayCommand, ['type', 'status']),
     oldestAge(GatewayCommand, { status: { $in: ['intent', 'sent', 'unknown'] } }, 'updatedAt'),
   ]);
+  return {
+    payments,
+    webhooks,
+    outbox,
+    refunds,
+    recon,
+    deferredAge,
+    outboxAge,
+    refundAge,
+    deltas,
+    commands,
+    commandAge,
+  };
+}
+
+/** @param {Awaited<ReturnType<typeof loadFacts>>} f @returns {import('../lib/metrics.js').Family[]} */
+function gatewayAndWebhookGauges(f) {
+  const { payments, webhooks, deferredAge, commands, commandAge } = f;
   return [
-    {
-      name: 'aegis_gateway_commands_by_status',
-      help: 'Outbound gateway commands by type and status (intent = call may not have completed).',
-      type: 'gauge',
-      samples: commands,
-    },
-    {
-      name: 'aegis_gateway_command_oldest_open_age_seconds',
-      help: 'Age of the oldest gateway command that is not settled (crash recovery lag).',
-      type: 'gauge',
-      samples: [{ labels: {}, value: commandAge }],
-    },
-    {
-      name: 'aegis_payments_by_status',
-      help: 'Payments by gateway and status (outcomes by gateway).',
-      type: 'gauge',
-      samples: payments,
-    },
-    {
-      name: 'aegis_webhook_events_by_status',
-      help: 'Inbound gateway webhook events by processing status.',
-      type: 'gauge',
-      samples: webhooks,
-    },
-    {
-      name: 'aegis_webhook_oldest_deferred_age_seconds',
-      help: 'Age of the oldest deferred webhook (webhook backlog lag).',
-      type: 'gauge',
-      samples: [{ labels: {}, value: deferredAge }],
-    },
-    {
-      name: 'aegis_outbox_events_by_status',
-      help: 'Outbox events by status (dead = dead letters).',
-      type: 'gauge',
-      samples: outbox,
-    },
-    {
-      name: 'aegis_outbox_oldest_pending_age_seconds',
-      help: 'Age of the oldest undelivered outbox event (outbox backlog).',
-      type: 'gauge',
-      samples: [{ labels: {}, value: outboxAge }],
-    },
-    {
-      name: 'aegis_refunds_by_status',
-      help: 'Refunds by status (unknown = awaiting resolution).',
-      type: 'gauge',
-      samples: refunds,
-    },
-    {
-      name: 'aegis_refund_oldest_unsettled_age_seconds',
-      help: 'Age of the oldest pending or unknown refund (stuck refunds).',
-      type: 'gauge',
-      samples: [{ labels: {}, value: refundAge }],
-    },
-    {
-      name: 'aegis_recon_open_exceptions',
-      help: 'Open reconciliation exceptions by reason.',
-      type: 'gauge',
-      samples: recon,
-    },
-    {
-      name: 'aegis_balance_unfolded_deltas',
-      help: 'Balance deltas not yet folded into snapshots (checkpoint backlog).',
-      type: 'gauge',
-      samples: [{ labels: {}, value: deltas.count }],
-    },
-    {
-      name: 'aegis_balance_oldest_unfolded_age_seconds',
-      help: 'Age of the oldest unfolded balance delta (checkpoint lag).',
-      type: 'gauge',
-      samples: [{ labels: {}, value: deltas.age }],
-    },
+    gauge(
+      'aegis_gateway_commands_by_status',
+      'Outbound gateway commands by type and status (intent = call may not have completed).',
+      commands,
+    ),
+    gauge(
+      'aegis_gateway_command_oldest_open_age_seconds',
+      'Age of the oldest gateway command that is not settled (crash recovery lag).',
+      one(commandAge),
+    ),
+    gauge(
+      'aegis_payments_by_status',
+      'Payments by gateway and status (outcomes by gateway).',
+      payments,
+    ),
+    gauge(
+      'aegis_webhook_events_by_status',
+      'Inbound gateway webhook events by processing status.',
+      webhooks,
+    ),
+    gauge(
+      'aegis_webhook_oldest_deferred_age_seconds',
+      'Age of the oldest deferred webhook (webhook backlog lag).',
+      one(deferredAge),
+    ),
   ];
+}
+
+/** @param {Awaited<ReturnType<typeof loadFacts>>} f @returns {import('../lib/metrics.js').Family[]} */
+function outboxAndLedgerGauges(f) {
+  const { outbox, refunds, recon, outboxAge, refundAge, deltas } = f;
+  return [
+    gauge(
+      'aegis_outbox_events_by_status',
+      'Outbox events by status (dead = dead letters).',
+      outbox,
+    ),
+    gauge(
+      'aegis_outbox_oldest_pending_age_seconds',
+      'Age of the oldest undelivered outbox event (outbox backlog).',
+      one(outboxAge),
+    ),
+    gauge('aegis_refunds_by_status', 'Refunds by status (unknown = awaiting resolution).', refunds),
+    gauge(
+      'aegis_refund_oldest_unsettled_age_seconds',
+      'Age of the oldest pending or unknown refund (stuck refunds).',
+      one(refundAge),
+    ),
+    gauge('aegis_recon_open_exceptions', 'Open reconciliation exceptions by reason.', recon),
+    gauge(
+      'aegis_balance_unfolded_deltas',
+      'Balance deltas not yet folded into snapshots (checkpoint backlog).',
+      one(deltas.count),
+    ),
+    gauge(
+      'aegis_balance_oldest_unfolded_age_seconds',
+      'Age of the oldest unfolded balance delta (checkpoint lag).',
+      one(deltas.age),
+    ),
+  ];
+}
+
+/** @returns {Promise<import('../lib/metrics.js').Family[]>} */
+export async function collectMetrics() {
+  const f = await loadFacts();
+  return [...gatewayAndWebhookGauges(f), ...outboxAndLedgerGauges(f)];
 }
