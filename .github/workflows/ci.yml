@@ -114,6 +114,8 @@ jobs:
           done
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: npm --prefix e2e ci
+      # The runner's apt index can be stale; the browsers' system packages are resolved from it.
+      - run: sudo apt-get update
       - run: npx --prefix e2e playwright install --with-deps chromium firefox webkit
       - run: npm --prefix e2e test
       - name: Compose logs
