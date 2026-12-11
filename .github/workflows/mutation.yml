@@ -20,6 +20,9 @@ jobs:
           path: backend/reports/stryker-incremental.json
           key: stryker-${{ github.run_id }}
           restore-keys: stryker-
+      - name: Tests the mutants will run against (fails early with a readable error)
+        working-directory: backend
+        run: npx vitest run -c vitest.stryker.config.js --reporter=dot
       - name: Stryker
         working-directory: backend
         shell: bash
