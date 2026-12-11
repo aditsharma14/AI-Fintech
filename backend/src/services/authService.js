@@ -14,11 +14,15 @@ import * as ledgerService from './ledgerService.js';
 /** `fid` is the refresh-token family (the session), so revoking the session can reject this token before it expires.
  * @param {Config} config @param {{ _id: unknown, merchantId: unknown, role: string }} user @param {string} familyId */
 function signAccessToken(config, user, familyId) {
-  return jwt.sign({ mid: String(user.merchantId), role: user.role, fid: familyId }, config.JWT_SECRET, {
-    subject: String(user._id),
-    expiresIn: config.ACCESS_TOKEN_TTL_SECONDS,
-    algorithm: 'HS256',
-  });
+  return jwt.sign(
+    { mid: String(user.merchantId), role: user.role, fid: familyId },
+    config.JWT_SECRET,
+    {
+      subject: String(user._id),
+      expiresIn: config.ACCESS_TOKEN_TTL_SECONDS,
+      algorithm: 'HS256',
+    },
+  );
 }
 
 /** @param {Config} config @param {{ _id: string | import('mongoose').Types.ObjectId, merchantId: string | import('mongoose').Types.ObjectId, role: string }} user @param {string} familyId */

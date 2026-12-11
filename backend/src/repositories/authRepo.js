@@ -52,4 +52,5 @@ export async function revokeFamily(familyId, accessTtlSeconds) {
 }
 
 /** @param {string} familyId */
-export const isFamilyRevoked = async (familyId) => (await RevokedSession.exists({ familyId })) !== null;
+export const isFamilyRevoked = async (familyId) =>
+  (await RevokedSession.exists({ familyId })) !== null;
