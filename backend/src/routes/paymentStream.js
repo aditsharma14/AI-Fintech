@@ -39,7 +39,7 @@ function frameFor(c) {
  * Streams status changes for one merchant until the client leaves or the stream ages out.
  * @param {import('../config.js').Config} config @param {import('express').Request} req @param {import('express').Response} res @param {string} merchantId
  */
-function serveStream(config, req, res, merchantId) {
+async function serveStream(config, req, res, merchantId) {
   const resumeAfter = decode(req.header('last-event-id'));
   /** @type {any} Mongoose bundles its own mongodb typings, so the stream type is not nameable here. */
   let stream;
@@ -59,9 +59,15 @@ function serveStream(config, req, res, merchantId) {
   };
   res.on('close', close);
 
-  /** @param {unknown} token */
-  const start = (token) => {
-    stream = paymentRepo.watchStatusChanges(merchantId, token);
+  // Taken before "ready" goes out, so nothing written after the client is told it is live can be missed.
+  const startAt = resumeAfter
+    ? undefined
+    : await paymentRepo.currentOperationTime().catch(() => undefined); // best effort: without it the stream starts when its cursor does
+  if (closed) return;
+
+  /** @param {unknown} token @param {import('mongodb').Timestamp} [at] */
+  const start = (token, at) => {
+    stream = paymentRepo.watchStatusChanges(merchantId, token, at);
     stream.on('change', (/** @type {any} */ c) => {
       const frame = frameFor(c);
       if (frame) write(frame);
@@ -71,11 +77,11 @@ function serveStream(config, req, res, merchantId) {
       if (token) {
         void stream?.close().catch(() => {});
         write('event: reset\ndata: {}\n\n');
-        start(undefined);
+        start(undefined, undefined);
       } else close();
     });
   };
-  start(resumeAfter);
+  start(resumeAfter, startAt);
   write(`event: ready\ndata: ${JSON.stringify({ resumed: Boolean(resumeAfter) })}\n\n`);
   timers.push(setInterval(() => write(': hb\n\n'), config.SSE_HEARTBEAT_MS));
   // Access tokens expire, so a stream does not outlive its welcome: the client reconnects with a fresh token and Last-Event-ID.
@@ -99,7 +105,7 @@ export function createPaymentStreamRouter(config) {
       'x-accel-buffering': 'no', // nginx must not buffer the stream
     });
     res.flushHeaders();
-    serveStream(config, req, res, merchantId);
+    await serveStream(config, req, res, merchantId);
   });
   return router;
 }

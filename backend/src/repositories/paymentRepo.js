@@ -173,9 +173,12 @@ export const recentAmounts = async (merchantId, beforeId, limit) =>
 /**
  * A change stream of status changes (and inserts) for one merchant's payments, so every process that writes payments is seen.
  * Each change carries Mongo's resume token as `_id`, which the SSE route hands out as the event id.
- * @param {string} merchantId @param {unknown} [resumeAfter]
+ * A change stream only exists on the server once its first aggregate has run, which is asynchronous, so a write made right
+ * after the caller announced "ready" could be missed. Pass `startAtOperationTime` (from `currentOperationTime`, taken
+ * before announcing) to make the start point exact; it cannot be combined with `resumeAfter`.
+ * @param {string} merchantId @param {unknown} [resumeAfter] @param {import('mongodb').Timestamp} [startAtOperationTime]
  */
-export function watchStatusChanges(merchantId, resumeAfter) {
+export function watchStatusChanges(merchantId, resumeAfter, startAtOperationTime) {
   return Payment.watch(
     [
       {
@@ -185,6 +188,17 @@ export function watchStatusChanges(merchantId, resumeAfter) {
         },
       },
     ],
-    { fullDocument: 'updateLookup', ...(resumeAfter ? { resumeAfter } : {}) },
+    {
+      fullDocument: 'updateLookup',
+      ...(resumeAfter ? { resumeAfter } : startAtOperationTime ? { startAtOperationTime } : {}),
+    },
   );
+}
+
+/** The server's current operation time: every write acknowledged after this call is at or after it. */
+export async function currentOperationTime() {
+  const hello = await mongoose.connection.db?.admin().command({ hello: 1 });
+  /** @type {import('mongodb').Timestamp | undefined} */
+  const t = hello?.operationTime ?? hello?.$clusterTime?.clusterTime;
+  return t;
 }

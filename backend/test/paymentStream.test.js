@@ -122,6 +122,37 @@ describe('GET /api/v1/payments/stream', () => {
     s.close();
   });
 
+  it('never misses a change made right after ready, even when the change stream attaches late', async () => {
+    // The driver opens the server-side cursor asynchronously, after the first listener is added. Delaying the
+    // listeners reproduces a slow CI box: without a pinned start time the update below happens before the cursor exists.
+    const realWatch = Payment.watch.bind(Payment);
+    const spy = vi.spyOn(Payment, 'watch').mockImplementation((...args) => {
+      const cs = realWatch(...args);
+      const on = cs.on.bind(cs);
+      /** @type {any} */ (cs).on = (
+        /** @type {string} */ ev,
+        /** @type {(...a: any[]) => void} */ fn,
+      ) => {
+        setTimeout(() => on(ev, fn), 400);
+        return cs;
+      };
+      return cs;
+    });
+    try {
+      const mine = await merchantWithPayment();
+      const s = await openStream(mine.m.token);
+      await s.nextEvent(); // ready
+      await Payment.updateOne(
+        { _id: mine.paymentId },
+        { $set: { status: 'captured' }, $inc: { version: 1 } },
+      );
+      expect((await s.nextEvent())?.data.status).toBe('captured');
+      s.close();
+    } finally {
+      spy.mockRestore();
+    }
+  }, 5000);
+
   it('ignores changes that are not status changes', async () => {
     const mine = await merchantWithPayment();
     const s = await openStream(mine.m.token);
