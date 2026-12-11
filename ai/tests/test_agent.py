@@ -118,3 +118,16 @@ def test_investigate_endpoint_runs_the_agent_and_requires_the_token():
 def test_agent_eval_counts_an_unusable_model_as_failures_not_a_crash():
     r = run_agent_eval(client(responder=lambda s, p: "not json"))
     assert r["root_cause_accuracy"] == 0.0 and r["unusable_replies"] == r["scenarios"]
+
+
+def test_the_prompt_tells_the_model_how_many_steps_are_left_and_forces_a_final_on_the_last():
+    seen = []
+
+    def spy(system, prompt):
+        seen.append(prompt)
+        return tool_call("get_payment", paymentId=bundle("outbox-dead")["payment"]["id"])
+
+    investigate(client(responder=spy), bundle("outbox-dead"), max_steps=3)
+    assert "STEPS LEFT: 3" in seen[0] and "STEPS LEFT: 1" in seen[2]
+    assert "final" in seen[2].split("STEPS LEFT: 1")[1].lower() and "must" in seen[2].split("STEPS LEFT: 1")[1].lower()
+    assert "must" not in seen[0].split("STEPS LEFT: 3")[1].lower()

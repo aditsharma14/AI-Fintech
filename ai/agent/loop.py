@@ -37,10 +37,13 @@ class Step(BaseModel):
     report: Optional[Report] = None
 
 
-def _prompt(subject, history):
+def _prompt(subject, history, left=MAX_STEPS):
     lines = [f"SUBJECT: {json.dumps(subject)}", "TOOLS:", tool_descriptions(), "HISTORY:"]
     for h in history:
         lines.append("OBS " + json.dumps(h, default=str))
+    lines.append(f"STEPS LEFT: {left}. Call only the tools you need and reply with action final as soon as the observations support a diagnosis.")
+    if left <= 1:
+        lines.append("This is your last step: you must reply with action final now, using what you have observed.")
     return "\n".join(lines)
 
 
@@ -49,7 +52,7 @@ def investigate(llm, bundle, retriever=None, max_steps=MAX_STEPS):
     subject = {"type": bundle["subject"]["type"], "id": bundle["subject"]["id"], "paymentId": bundle["payment"]["id"]}
     history, trace, observed, invalid = [], [], set(), 0
     for step_no in range(1, max_steps + 1):
-        step = llm.generate("investigate", SYSTEM, _prompt(subject, history), Step).value
+        step = llm.generate("investigate", SYSTEM, _prompt(subject, history, max_steps - step_no + 1), Step).value
         if step.action == "final":
             if step.report is None:
                 history.append({"tool": None, "error": "final without a report"})
