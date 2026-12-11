@@ -84,7 +84,7 @@ Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B
 - [~] Q5 AI finish: A6, A7 done; A8 gate + eval-ollama.py done, local Ollama run (llama3.1, qwen2.5 not installed) in progress; README numbers + retriever D-entry open
 - [ ] Q6 Razorpay test-mode adapter (needs owner: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET)
 - [ ] Q7 deployment (needs owner: hosting + Atlas M0 secrets)
-- [ ] Q8 load and capacity at realistic scale
+- [x] Q8 load levels + next bottleneck measured (docs/scaling.md); MongoDB is next, API replicas option added
 - [ ] Q9 game day + postmortem
 - [x] Q10 docs/DESIGN.md (claims link to code and tests), CI link check scripts/check-doc-links.mjs
 - [ ] Q11 refactor pass
