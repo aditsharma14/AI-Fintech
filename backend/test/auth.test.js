@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcrypt';
 import { startTestApp, stopTestApp, registerMerchant, setCookies } from './helpers/testApp.js';
+import { vi } from 'vitest';
 import { User } from '../src/models/user.js';
 
 /** @type {import('express').Express} */
@@ -14,6 +15,38 @@ afterAll(stopTestApp);
 
 const cookieOf = (/** @type {{headers: Record<string, unknown>}} */ res) =>
   setCookies(res)[0].split(';')[0];
+
+describe('login timing', () => {
+  it('an unknown email costs one bcrypt compare, with the same response as a wrong password', async () => {
+    const m = await registerMerchant(app, 'known@example.com');
+    const spy = vi.spyOn(bcrypt, 'compare');
+    try {
+      const wrong = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: m.email, password: 'wrong-password' });
+      expect(spy).toHaveBeenCalledTimes(1);
+      spy.mockClear();
+      const unknown = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: 'nobody-here@example.com', password: 'wrong-password' });
+      expect(spy).toHaveBeenCalledTimes(1);
+      const hash = String(spy.mock.calls[0][1]);
+      expect(hash).toMatch(/^\$2[aby]\$\d\d\$/); // a real hash at a real cost, not a short-circuit
+      expect(unknown.status).toBe(401);
+      expect(unknown.status).toBe(wrong.status);
+      expect(unknown.body.error).toEqual(wrong.body.error);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('a correct password for an unknown email still fails, and the dummy never matches', async () => {
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'ghost@example.com', password: 'correct-horse-1' });
+    expect(res.status).toBe(401);
+  });
+});
 
 describe('register / login', () => {
   it('registers a merchant + owner and sets an httpOnly refresh cookie', async () => {

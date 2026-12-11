@@ -75,11 +75,25 @@ export async function register(config, input) {
   }
 }
 
+/** Hash of a random throwaway password at the configured cost, made once per cost: no real password ever matches it. @type {Map<number, Promise<string>>} */
+const dummyHashes = new Map();
+/** @param {number} cost */
+function dummyHash(cost) {
+  let hash = dummyHashes.get(cost);
+  if (!hash) {
+    hash = bcrypt.hash(randomToken(), cost);
+    dummyHashes.set(cost, hash);
+  }
+  return hash;
+}
+
 /** @param {Config} config @param {{ email: string, password: string }} input */
 export async function login(config, input) {
   const user = await repo.findUserByEmail(input.email);
-  // Same message for unknown email and wrong password so accounts cannot be enumerated.
-  const valid = user ? await bcrypt.compare(input.password, user.passwordHash) : false;
+  // Same message AND same cost for unknown email and wrong password: skipping the compare would let response time
+  // reveal which emails are registered.
+  const hash = user ? user.passwordHash : await dummyHash(config.BCRYPT_COST);
+  const valid = (await bcrypt.compare(input.password, hash)) && Boolean(user);
   if (!user || !valid) throw unauthorized('Invalid email or password');
   const tokens = await issueTokens(config, user, randomToken(16));
   return { ...tokens, user: publicUser(user) };
