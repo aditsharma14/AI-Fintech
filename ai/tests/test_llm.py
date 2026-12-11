@@ -177,3 +177,37 @@ def test_provider_from_env_defaults_to_the_free_deterministic_fake(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "openai")
     with pytest.raises(ValueError):
         provider_from_env()  # no paid providers exist here
+
+
+def test_ollama_retries_a_transient_server_error_and_reports_the_body_when_it_persists(monkeypatch):
+    import io
+    import urllib.error
+
+    from llm.provider import LLMProviderError, OllamaProvider
+
+    calls = []
+
+    class Ok:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"message": {"content": "{}"}, "prompt_eval_count": 1, "eval_count": 1}'
+
+    def flaky(req, timeout):
+        calls.append(1)
+        if len(calls) < 3:
+            raise urllib.error.HTTPError(req.full_url, 500, "boom", {}, io.BytesIO(b'{"error":"model runner stopped"}'))
+        return Ok()
+
+    monkeypatch.setattr("urllib.request.urlopen", flaky)
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    assert OllamaProvider().complete("s", "p").text == "{}" and len(calls) == 3
+
+    calls.clear()
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout: (_ for _ in ()).throw(urllib.error.HTTPError(req.full_url, 500, "boom", {}, io.BytesIO(b'{"error":"model runner stopped"}'))))
+    with pytest.raises(LLMProviderError, match="model runner stopped"):
+        OllamaProvider().complete("s", "p")

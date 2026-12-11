@@ -5,6 +5,7 @@ import math
 import os
 import re
 import socket
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -68,6 +69,10 @@ class FakeProvider:
         return out
 
 
+class _ServerError(Exception):
+    """An HTTP 5xx from Ollama (retried)."""
+
+
 class OllamaProvider:
     """A local Ollama server (default model qwen2.5:7b-instruct, embeddings nomic-embed-text). Free, runs on the developer's machine."""
 
@@ -81,10 +86,23 @@ class OllamaProvider:
         self.timeout = timeout
 
     def _post(self, path, payload):
+        for attempt in range(3):  # a local Ollama can answer 500 while it swaps models; retry before giving up
+            try:
+                return self._post_once(path, payload)
+            except _ServerError as e:
+                if attempt == 2:
+                    raise LLMProviderError(f"ollama server error {e.args[0]}: {e.args[1]}") from e
+                time.sleep(5)
+
+    def _post_once(self, path, payload):
         req = urllib.request.Request(self.base_url + path, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as res:
                 return json.loads(res.read())
+        except urllib.error.HTTPError as e:
+            if e.code >= 500:
+                raise _ServerError(e.code, e.read()[:300].decode("utf-8", "replace")) from e
+            raise LLMProviderError(f"ollama rejected the request: HTTP {e.code}") from e
         except (socket.timeout, TimeoutError) as e:
             raise LLMTimeout(f"ollama did not answer within {self.timeout}s") from e
         except urllib.error.URLError as e:
