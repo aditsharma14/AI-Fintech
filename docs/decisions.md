@@ -33,10 +33,11 @@ also throws on update/delete hooks. `ledger.immutability.test.js` proves update/
 code 13 on a real auth-enabled replica set. Limitation: an admin can still change data; the nightly
 invariant script (`scripts/check-ledger-invariants.js`) recomputes balances and reports mismatches.
 
-## D5. bcryptjs instead of native bcrypt
+## D5. bcryptjs instead of native bcrypt (superseded by D61)
 
-Context: native `bcrypt` needs build tooling on Windows. Decision: `bcryptjs` (same algorithm, pure JS).
+Context: native `bcrypt` needed build tooling on Windows. Decision at the time: `bcryptjs` (same algorithm, pure JS).
 Why: installs everywhere; cost factor is configurable (4 in tests, 10 by default).
+Superseded: bcrypt 6 ships prebuilt win32, darwin, glibc and musl binaries, so the reason is gone (D61).
 
 ## D6. Reversals are one-shot and not themselves reversible
 
@@ -413,3 +414,10 @@ Context: keys were all-powerful developers, a leaked key or secret could not be 
 **Context.** The AI paths had validation guards but no per-call visibility and no adversarial test.
 **Decision.** (A7) `ai/llm/observability.py` records one trace per LLM call (task, provider, model, prompt/completion tokens, latency, cache hit, validity, attempts, caller trace id) into a bounded buffer and Prometheus counters/histogram on `/metrics`; `GET /llm/traces` is token-protected. (A6) `ai/tests/test_redteam.py` runs in CI with a scripted hostile model and proves the guards hold when the model obeys an injection: unknown tools, other-merchant payment ids, extra arguments, unseen evidence/targets, fabricated citations and numbers are all rejected. The suite found two real gaps (untrusted text could close the `<fact>`/`<chunk>` prompt tags), fixed by `llm/sanitize.defang`.
 **Trade-off.** The red team uses a scripted model, so it proves the deterministic guards, not that a real model resists injection; that is measured separately by the Ollama evals. Defanging replaces `<`/`>` in prompt text only; validation still uses the original text.
+
+## D61: Native bcrypt, HS256 kept, access tokens revocable per session (P0 review)
+
+**Context.** The due-diligence review flagged pure-JS bcrypt, a symmetric JWT key, and access tokens that survive logout.
+**bcrypt.** Replaced `bcryptjs` with native `bcrypt` 6, cost 10 (`bench/bcrypt-bench.mjs`, node 24, win32, 20 runs). One hash or verify is about 70 ms with either library, so latency did not change. The event loop did: four concurrent hashes took 410 ms with a 368 ms worst loop stall on bcryptjs, and 100 ms with an 11 ms stall on bcrypt, because bcryptjs runs on the main thread and bcrypt on the libuv pool. That is a login-burst availability gain, not a speed gain. Prebuilt musl binaries mean the alpine image still needs no toolchain (to be confirmed by the CI `docker` job; no local Docker).
+**HS256 vs asymmetric keys.** Kept HS256. Only this API signs and verifies access tokens, so a shared secret has no extra exposure, and asymmetric keys (RS256/EdDSA) pay off when other services must verify tokens without being able to mint them. The algorithm is pinned on verify. Revisit when a second service needs to verify tokens, or when key rotation without logging everyone out is required (then add a `kid` and a JWKS-style key set). Not done: key rotation for `JWT_SECRET` itself.
+**Revocation.** Each access token carries `fid`, the id of its refresh-token family (the session). Logout and refresh-token reuse detection insert the family into `revokedsessions`, and `authenticate` rejects any token whose `fid` is there; tokens without `fid` are refused, so tokens issued before the deploy fail once and the client's refresh flow replaces them. Entries expire by a TTL index after the longest remaining token life. Cost: one indexed point read per user-authenticated request; API-key requests are unaffected. Trade-off: a Mongo outage now also stops JWT authentication, which was already true for almost everything else. Not covered: revoking all sessions of a user on password change or role change (there is no such endpoint yet). Tests: `auth.test.js > refresh rotation`.
