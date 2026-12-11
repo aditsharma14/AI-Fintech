@@ -6,6 +6,9 @@ on:
       snapshots:
         description: 'BALANCE_SNAPSHOTS for the stack: on (default) or off (isolates the cost of balance bookkeeping)'
         default: 'on'
+      api_replicas:
+        description: 'API replicas behind nginx (1 = the default stack)'
+        default: '1'
 jobs:
   bench:
     runs-on: ubuntu-24.04
@@ -24,14 +27,20 @@ jobs:
           echo "WEBHOOK_SECRET_UPISLOW=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           echo "RL_WEBHOOK_GATEWAY_LIMIT=100000000" >> "$GITHUB_ENV"
           echo "BALANCE_SNAPSHOTS=${{ inputs.snapshots }}" >> "$GITHUB_ENV"
-      - run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Start the stack
+        run: |
+          if [ '${{ inputs.api_replicas }}' != '1' ]; then
+            docker compose -f docker-compose.yml -f docker/compose.scale-api.yml up -d --build --wait --wait-timeout 300 --scale api=${{ inputs.api_replicas }}
+          else
+            docker compose up -d --build --wait --wait-timeout 300
+          fi
       - run: npm --prefix bench ci
       - name: Three load levels (8, 32, 128 connections) against the same stack
         run: |
           for c in 8 32 128; do
             (while true; do docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} mem={{.MemUsage}}' >> bench/results/docker-stats-c$c.txt; sleep 2; done) &
             sampler=$!
-            BENCH_CONNECTIONS=$c BENCH_LABEL=github-actions-snapshots-${{ inputs.snapshots }}-c$c npm --prefix bench run bench
+            BENCH_CONNECTIONS=$c BENCH_LABEL=github-actions-snapshots-${{ inputs.snapshots }}-api${{ inputs.api_replicas }}-c$c npm --prefix bench run bench
             kill $sampler
           done
         env:

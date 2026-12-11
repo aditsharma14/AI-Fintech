@@ -1,0 +1,5 @@
+# Bench-only override: several API replicas behind nginx (which resolves `api` to every replica at start).
+# The published :3000 port is dropped because replicas cannot share a host port.
+services:
+  api:
+    ports: !reset []
