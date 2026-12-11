@@ -39,6 +39,14 @@ def pick_model(want, have):
     raise SystemExit(f"none of {[want, *PREFERRED]} is installed; have {sorted(have)}")
 
 
+def save(out, only):
+    name = f"ollama_{out['date']}_{out['model'].replace(':', '-')}{'_' + only if only else ''}.json"
+    path = os.path.join(os.path.dirname(__file__), "..", "reports", name)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, indent=2, default=str)
+    return path
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", choices=("agent", "rag", "evidence"))
@@ -52,9 +60,11 @@ def main():
     if args.only in (None, "agent"):
         out["agent"] = run_agent_eval(llm)
         print("agent", {k: v for k, v in out["agent"].items() if k != "rows"}, flush=True)
+        save(out, args.only)
     if args.only in (None, "evidence"):
         out["evidence"] = run_evidence_eval(llm)
         print("evidence", {k: v for k, v in out["evidence"].items() if k != "rows"}, flush=True)
+        save(out, args.only)
     if args.only in (None, "rag"):
         chunks = load_chunks(DOCS)
         retriever = Retriever(chunks, provider.embed([c.heading + "\n" + c.text for c in chunks]), provider)
@@ -65,9 +75,7 @@ def main():
         out["rag"]["questions"] = len(data["answerable"]) + len(data["unanswerable"])
         print("rag", json.dumps(out["rag"]), flush=True)
     out["accounting"] = vars(llm.accounting) | {"latencies_ms": None}
-    path = os.path.join(os.path.dirname(__file__), "..", "reports", f"ollama_{out['date']}_{model.replace(':', '-')}{'_' + args.only if args.only else ''}.json")
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(out, fh, indent=2, default=str)
+    path = save(out, args.only)
     print("wrote", os.path.normpath(path))
 
 

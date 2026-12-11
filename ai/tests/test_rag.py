@@ -155,3 +155,14 @@ def test_endpoint_unavailable_without_docs(monkeypatch):
     monkeypatch.setenv("DOCS_DIR", "/nonexistent")
     r = create_app(token="t").test_client().post("/copilot/ask", json={"question": "hello there"}, headers={"X-Internal-Token": "t"})
     assert r.status_code == 503
+
+
+def test_eval_counts_model_timeouts_as_failures_not_a_crash(retriever):
+    from llm.client import LLMTimeout
+
+    def boom(system, prompt):
+        raise LLMTimeout("slow")
+
+    out = run_eval(retriever, copilot_with(retriever, responder=boom), {"answerable": load_eval()["answerable"][:3], "unanswerable": load_eval()["unanswerable"][:2]})
+    a = out["answers"]
+    assert a["answer_rate"] == 0.0 and a["model_failures"] >= 3  # unanswerable questions can be refused before the model is called

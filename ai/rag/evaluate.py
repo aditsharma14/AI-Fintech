@@ -2,6 +2,7 @@
 import json
 import os
 
+from llm.client import LLMTimeout, LLMValidationError
 from rag.copilot import IDK, _support
 
 EVAL_PATH = os.path.join(os.path.dirname(__file__), "eval_set.json")
@@ -24,26 +25,37 @@ def retrieval_metrics(retriever, items, mode, k=5, depth=10):
     return {"recall@5": round(hits / n, 3), "mrr": round(rr / n, 3)}
 
 
+def _ask(copilot, question, failures):
+    """A model that times out or cannot produce valid output is a measured failure (counted, not answered, not a refusal)."""
+    try:
+        return copilot.ask(question)
+    except (LLMTimeout, LLMValidationError):
+        failures.append(question)
+        return {"answerable": False, "answer": "", "sentences": [], "retrieved": []}
+
+
 def answer_metrics(copilot, data):
     """groundedness: of all sentences emitted, the share that cite a retrieved chunk and are supported by its text.
     idk_accuracy: unanswerable questions refused. answer_rate: answerable questions that got an answer."""
     by_id = {c.id: c for c in copilot.retriever.chunks}
     sentences = grounded = 0
+    failures = []
     answered = 0
     for it in data["answerable"]:
-        res = copilot.ask(it["q"])
+        res = _ask(copilot, it["q"], failures)
         answered += res["answerable"]
         for s in res["sentences"]:
             sentences += 1
             ok = s["cites"] and all(c in res["retrieved"] for c in s["cites"])
             ok = ok and all(_support(s["text"], by_id[c].text) >= SUPPORT_MIN for c in s["cites"])
             grounded += bool(ok)
-    refused = sum(copilot.ask(it["q"])["answer"] == IDK for it in data["unanswerable"])
+    refused = sum(_ask(copilot, it["q"], failures)["answer"] == IDK for it in data["unanswerable"])
     return {
         "groundedness": round(grounded / sentences, 3) if sentences else 0.0,
         "answer_rate": round(answered / len(data["answerable"]), 3),
         "idk_accuracy": round(refused / len(data["unanswerable"]), 3),
         "questions": len(data["answerable"]) + len(data["unanswerable"]),
+        "model_failures": len(failures),
     }
 
 
