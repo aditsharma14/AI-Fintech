@@ -1,0 +1,31 @@
+# Mutation testing (Stryker) on the money-critical modules. Too slow for every push (the run is long, and very slow on Windows),
+# so it runs weekly and on demand, incrementally: only mutants whose code or tests changed are re-run.
+# The job fails when the score drops under thresholds.break in backend/stryker.config.json.
+name: mutation
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+jobs:
+  stryker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm --prefix backend ci
+      - uses: actions/cache@v5
+        with:
+          path: backend/reports/stryker-incremental.json
+          key: stryker-${{ github.run_id }}
+          restore-keys: stryker-
+      - name: Stryker
+        working-directory: backend
+        run: npx stryker run 2>&1 | tee ../.stryker-ci.log
+      - name: Score summary
+        if: always()
+        run: grep -E "All files|ledgerService|paymentStateMachine|refundService|settlementService|webhookService|idempotency|rateLimit|ssrf" .stryker-ci.log | tail -20 >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: stryker-report, path: backend/reports/ }
