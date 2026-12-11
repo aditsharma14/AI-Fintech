@@ -1,6 +1,6 @@
 // Chargeback evidence packs (A4): merchant-scoped bundle, citations re-validated, operator edits, export only of a non-empty draft.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
 import { fakeGateway } from './helpers/fakeGateway.js';

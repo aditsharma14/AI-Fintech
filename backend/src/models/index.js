@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 import './merchant.js';
 import './user.js';
 import './refreshToken.js';
-import './revokedSession.js';
 import './apiKey.js';
 import './auditEntry.js';
 import './account.js';

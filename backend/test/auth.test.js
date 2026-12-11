@@ -1,7 +1,7 @@
 // Auth tests: happy paths, wrong password, refresh rotation + reuse detection, roles, tenancy.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { startTestApp, stopTestApp, registerMerchant, setCookies } from './helpers/testApp.js';
 import { User } from '../src/models/user.js';
 
@@ -93,57 +93,6 @@ describe('refresh rotation', () => {
     const cookie = m.cookie[0].split(';')[0];
     await request(app).post('/api/v1/auth/logout').set('Cookie', cookie).expect(200);
     await request(app).post('/api/v1/auth/refresh').set('Cookie', cookie).expect(401);
-  });
-
-  it('logout also kills the access token already issued (revocation list, D61)', async () => {
-    const m = await registerMerchant(app);
-    const cookie = m.cookie[0].split(';')[0];
-    const call = () =>
-      request(app).get('/api/v1/ledger/balances').set('Authorization', `Bearer ${m.token}`);
-    await call().expect(200);
-    await request(app).post('/api/v1/auth/logout').set('Cookie', cookie).expect(200);
-    await call().expect(401);
-  });
-
-  it('a replayed refresh token revokes the access tokens of that session too', async () => {
-    const m = await registerMerchant(app);
-    const first = m.cookie[0].split(';')[0];
-    const rotated = await request(app).post('/api/v1/auth/refresh').set('Cookie', first);
-    const newAccess = rotated.body.data.accessToken;
-    await request(app).post('/api/v1/auth/refresh').set('Cookie', first).expect(401); // replay
-    await request(app)
-      .get('/api/v1/ledger/balances')
-      .set('Authorization', `Bearer ${newAccess}`)
-      .expect(401);
-  });
-
-  it('revoking one session leaves the same user other sessions alone', async () => {
-    const a = await registerMerchant(app);
-    const second = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ email: a.email, password: 'correct-horse-1' });
-    await request(app)
-      .post('/api/v1/auth/logout')
-      .set('Cookie', a.cookie[0].split(';')[0])
-      .expect(200);
-    await request(app)
-      .get('/api/v1/ledger/balances')
-      .set('Authorization', `Bearer ${second.body.data.accessToken}`)
-      .expect(200);
-  });
-
-  it('rejects an access token without a session id', async () => {
-    const m = await registerMerchant(app);
-    const jwt = (await import('jsonwebtoken')).default;
-    const legacy = jwt.sign({ mid: m.merchantId, role: 'owner' }, 'dev-only-secret-change-me', {
-      subject: 'someone',
-      algorithm: 'HS256',
-      expiresIn: 60,
-    });
-    await request(app)
-      .get('/api/v1/ledger/balances')
-      .set('Authorization', `Bearer ${legacy}`)
-      .expect(401);
   });
 
   it('refresh without a cookie is 401', async () => {

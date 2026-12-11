@@ -77,7 +77,7 @@ export function createAuthRouter(config) {
   });
 
   router.post('/logout', async (req, res) => {
-    await authService.logout(config, req.cookies?.[COOKIE]);
+    await authService.logout(req.cookies?.[COOKIE]);
     res.clearCookie(COOKIE, { path: '/api/v1/auth' });
     res.json(ok({ loggedOut: true }));
   });

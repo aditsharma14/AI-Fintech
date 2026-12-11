@@ -1,7 +1,7 @@
 // Refund API: partial/full flows, over-refund, idempotency, roles, gateway failure, and 50-way concurrency.
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import request from 'supertest';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
 import { fakeGateway } from './helpers/fakeGateway.js';
 import { postWebhook, event, capturedEvent, pendingPayment } from './helpers/webhooks.js';

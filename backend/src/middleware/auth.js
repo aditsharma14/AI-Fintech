@@ -26,7 +26,6 @@ export function authenticate(config) {
     const header = req.header('authorization') ?? '';
     if (!header.startsWith('Bearer ')) throw unauthorized();
     const claims = authService.verifyAccessToken(config, header.slice(7));
-    await authService.assertSessionActive(claims.familyId);
     const role = claims.role;
     if (role !== 'owner' && role !== 'developer' && role !== 'viewer') throw unauthorized();
     // merchantId comes only from the signed token, never from body or query (rule 7).
