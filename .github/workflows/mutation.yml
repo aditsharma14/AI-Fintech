@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm --prefix backend ci
-      - uses: actions/cache@v5
+      - uses: actions/cache@v4
         with:
           path: backend/reports/stryker-incremental.json
           key: stryker-${{ github.run_id }}
@@ -26,6 +26,6 @@ jobs:
       - name: Score summary
         if: always()
         run: grep -E "All files|ledgerService|paymentStateMachine|refundService|settlementService|webhookService|idempotency|rateLimit|ssrf" .stryker-ci.log | tail -20 >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v4
         if: always()
         with: { name: stryker-report, path: backend/reports/ }

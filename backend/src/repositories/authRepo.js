@@ -2,6 +2,7 @@
 import { Merchant } from '../models/merchant.js';
 import { User } from '../models/user.js';
 import { RefreshToken } from '../models/refreshToken.js';
+import { RevokedSession } from '../models/revokedSession.js';
 
 /** @typedef {import('mongoose').ClientSession} Session */
 
@@ -37,6 +38,18 @@ export function claimRefreshToken(/** @type {string} */ tokenHash) {
   );
 }
 
+/**
+ * Kills the refresh chain and records the session as revoked so its access tokens are refused too.
+ * @param {string} familyId @param {number} accessTtlSeconds how long an already-issued access token can still live
+ */
+export async function revokeFamily(familyId, accessTtlSeconds) {
+  await RevokedSession.updateOne(
+    { familyId },
+    { $setOnInsert: { expiresAt: new Date(Date.now() + (accessTtlSeconds + 60) * 1000) } },
+    { upsert: true },
+  );
+  await RefreshToken.updateMany({ familyId, revokedAt: null }, { $set: { revokedAt: new Date() } });
+}
+
 /** @param {string} familyId */
-export const revokeFamily = (familyId) =>
-  RefreshToken.updateMany({ familyId, revokedAt: null }, { $set: { revokedAt: new Date() } });
+export const isFamilyRevoked = async (familyId) => (await RevokedSession.exists({ familyId })) !== null;
