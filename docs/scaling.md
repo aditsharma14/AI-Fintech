@@ -14,17 +14,18 @@ Same stack and VM as above (4 vCPU shared by the stack and the load generator), 
 
 | API replicas | Connections | payment_create req/s | webhook capture req/s | balances read req/s |
 | -----------: | ----------: | -------------------: | --------------------: | ------------------: |
-|            1 |           8 |                  143 |                   105 |                 571 |
-|            1 |          32 |                  167 |                   118 |                 517 |
-|            1 |         128 |                  154 |                   133 |                 653 |
+|            1 |           8 |                  118 |                    69 |                 379 |
+|            1 |          32 |                  133 |                    83 |                 402 |
+|            1 |         128 |                  133 |                    83 |                 425 |
 |            3 |           8 |                  167 |                   105 |                 592 |
 |            3 |          32 |                  222 |                   125 |                 592 |
 |            3 |         128 |                  250 |                   133 |                 531 |
 
-No errors and no non-2xx at any level.
+Errors plus non-2xx across all six cells: 0.
 
-- With one replica, throughput is flat from 8 to 128 connections: the system is saturated, not contended. The CPU samples (mean over the run, 128 connections) show MongoDB at about 170 % of a core, the API process at about 82 % (Node is single-threaded), the AI service at about 54 % (risk scoring by the worker).
-- Three API replicas raised payment creation by about 60 % at 128 connections (154 to 250 req/s), which confirms the API process was a bottleneck for that path. Webhook capture (133 req/s) and balance reads did not move, and MongoDB rose to about 185 % of a core: **MongoDB is the next bottleneck**, because capture is a multi-document transaction and the VM has only 4 vCPUs for everything.
+- With one replica, throughput is flat from 32 to 128 connections (133 / 83 req/s): the system is saturated, not contended. The CPU samples (mean over the run, 128 connections) show MongoDB at about 170 % of a core, the API process at about 82 % (Node is single-threaded), the AI service at about 54 % (risk scoring by the worker).
+- Three API replicas at 128 connections: payment creation 133 to 250 req/s (+88 %), webhook capture 83 to 133 (+60 %), balance reads 425 to 531 (+25 %), no errors. The API process was therefore the first bottleneck. With three replicas the API containers sit at about 43 % each and MongoDB at about 185 % of a core: **MongoDB is the next bottleneck**, because capture is a multi-document transaction and the VM has only 4 vCPUs for everything.
+- Run 1 (one replica) and run 2 (three replicas) both had the CPU sampler running, so the comparison is like for like; the sampler costs some throughput, which is why the one-replica row is lower than the 2026-12-09 run in the first table.
 - Not measured: the same test with MongoDB on its own machine, so how far the capture path scales beyond this VM is unknown. One run per cell, on a shared runner, so differences under about 10 % are noise.
 - What changed in the repo: `docker/compose.scale-api.yml` and the bench workflow's `api_replicas` input run several API replicas behind nginx. The default stack still runs one replica. Next step for capture: give MongoDB its own resources, then re-measure before changing the write path.
 
