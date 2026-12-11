@@ -1,6 +1,6 @@
 // Auth rules: register, login, refresh rotation with reuse detection, logout.
 import { isDuplicateKey } from '../lib/mongoErrors.js';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { withCountedTransaction } from '../db/transaction.js';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
@@ -11,9 +11,10 @@ import * as ledgerService from './ledgerService.js';
 
 /** @typedef {import('../config.js').Config} Config */
 
-/** @param {Config} config @param {{ _id: unknown, merchantId: unknown, role: string }} user */
-function signAccessToken(config, user) {
-  return jwt.sign({ mid: String(user.merchantId), role: user.role }, config.JWT_SECRET, {
+/** `fid` is the refresh-token family (the session), so revoking the session can reject this token before it expires.
+ * @param {Config} config @param {{ _id: unknown, merchantId: unknown, role: string }} user @param {string} familyId */
+function signAccessToken(config, user, familyId) {
+  return jwt.sign({ mid: String(user.merchantId), role: user.role, fid: familyId }, config.JWT_SECRET, {
     subject: String(user._id),
     expiresIn: config.ACCESS_TOKEN_TTL_SECONDS,
     algorithm: 'HS256',
@@ -30,7 +31,7 @@ async function issueTokens(config, user, familyId) {
     familyId,
     expiresAt: new Date(Date.now() + config.REFRESH_TOKEN_TTL_SECONDS * 1000),
   });
-  return { accessToken: signAccessToken(config, user), refreshToken };
+  return { accessToken: signAccessToken(config, user, familyId), refreshToken };
 }
 
 /** @param {{ _id: unknown, email: string, role: string, merchantId: unknown }} user */
@@ -88,7 +89,7 @@ export async function refresh(config, rawToken) {
   if (!claimed) {
     // A rotated token being presented again means it may have been stolen: kill the whole family.
     const existing = await repo.findRefreshToken(tokenHash);
-    if (existing) await repo.revokeFamily(existing.familyId);
+    if (existing) await repo.revokeFamily(existing.familyId, config.ACCESS_TOKEN_TTL_SECONDS);
     throw unauthorized('Invalid refresh token');
   }
   const user = await repo.findUserById(String(claimed.userId));
@@ -97,19 +98,31 @@ export async function refresh(config, rawToken) {
   return { ...tokens, user: publicUser(user) };
 }
 
-/** @param {string | undefined} rawToken */
-export async function logout(rawToken) {
+/** @param {Config} config @param {string | undefined} rawToken */
+export async function logout(config, rawToken) {
   if (!rawToken) return;
   const existing = await repo.findRefreshToken(sha256(rawToken));
-  if (existing) await repo.revokeFamily(existing.familyId);
+  if (existing) await repo.revokeFamily(existing.familyId, config.ACCESS_TOKEN_TTL_SECONDS);
+}
+
+/** One indexed point read per authenticated request; this is what makes logout take effect immediately (D61).
+ * @param {string} familyId */
+export async function assertSessionActive(familyId) {
+  if (await repo.isFamilyRevoked(familyId)) throw unauthorized('Session has ended');
 }
 
 /** @param {Config} config @param {string} token */
 export function verifyAccessToken(config, token) {
   try {
     const payload = jwt.verify(token, config.JWT_SECRET, { algorithms: ['HS256'] });
-    if (typeof payload === 'string' || !payload.sub) throw new Error('bad payload');
-    return { userId: payload.sub, merchantId: String(payload.mid), role: String(payload.role) };
+    if (typeof payload === 'string' || !payload.sub || typeof payload.fid !== 'string')
+      throw new Error('bad payload');
+    return {
+      userId: payload.sub,
+      merchantId: String(payload.mid),
+      role: String(payload.role),
+      familyId: payload.fid,
+    };
   } catch {
     throw unauthorized('Invalid or expired access token');
   }

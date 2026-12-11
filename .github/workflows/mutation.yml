@@ -22,6 +22,7 @@ jobs:
           restore-keys: stryker-
       - name: Stryker
         working-directory: backend
+        shell: bash
         run: npx stryker run 2>&1 | tee ../.stryker-ci.log
       - name: Score summary
         if: always()

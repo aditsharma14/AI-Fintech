@@ -12,6 +12,7 @@ export default mergeConfig(
         '.stryker-tmp/**',
         'test/demoApi.test.js',
         'test/alertRules.test.js',
+        'test/docLinks.test.js',
       ],
     },
   }),
