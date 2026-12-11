@@ -29,7 +29,10 @@ jobs:
       - name: Three load levels (8, 32, 128 connections) against the same stack
         run: |
           for c in 8 32 128; do
+            (while true; do docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} mem={{.MemUsage}}' >> bench/results/docker-stats-c$c.txt; sleep 2; done) &
+            sampler=$!
             BENCH_CONNECTIONS=$c BENCH_LABEL=github-actions-snapshots-${{ inputs.snapshots }}-c$c npm --prefix bench run bench
+            kill $sampler
           done
         env:
           BENCH_NOTE: GitHub-hosted ubuntu runner; docker compose stack (mongo, api, worker, mockgw, ai, nginx) and the load generator share the same VM
@@ -37,7 +40,9 @@ jobs:
         if: always()
         with:
           name: bench-results
-          path: bench/results/*.json
+          path: |
+            bench/results/*.json
+            bench/results/docker-stats-*.txt
       - name: Compose logs
         if: failure()
         run: docker compose logs --no-color | tail -300
