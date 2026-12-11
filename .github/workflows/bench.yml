@@ -9,7 +9,7 @@ on:
 jobs:
   bench:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -26,10 +26,13 @@ jobs:
           echo "BALANCE_SNAPSHOTS=${{ inputs.snapshots }}" >> "$GITHUB_ENV"
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: npm --prefix bench ci
-      - run: npm --prefix bench run bench
+      - name: Three load levels (8, 32, 128 connections) against the same stack
+        run: |
+          for c in 8 32 128; do
+            BENCH_CONNECTIONS=$c BENCH_LABEL=github-actions-snapshots-${{ inputs.snapshots }}-c$c npm --prefix bench run bench
+          done
         env:
-          BENCH_LABEL: github-actions-snapshots-${{ inputs.snapshots }}
-          BENCH_NOTE: GitHub-hosted ubuntu-latest runner; docker compose stack (mongo, api, worker, mockgw, ai, nginx) and the load generator share the same VM
+          BENCH_NOTE: GitHub-hosted ubuntu runner; docker compose stack (mongo, api, worker, mockgw, ai, nginx) and the load generator share the same VM
       - uses: actions/upload-artifact@v4
         if: always()
         with:
