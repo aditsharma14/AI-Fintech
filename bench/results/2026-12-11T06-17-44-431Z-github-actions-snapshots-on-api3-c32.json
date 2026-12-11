@@ -1,0 +1,80 @@
+{
+  "label": "github-actions-snapshots-on-api3-c32",
+  "takenAt": "2026-12-11T06:17:44.431Z",
+  "target": "http://localhost:8080",
+  "machine": {
+    "platform": "linux 7.0.0-1018-aws",
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
+    "logicalCpus": 4,
+    "memoryGiB": 15.3,
+    "node": "v24.22.3",
+    "note": "GitHub-hosted ubuntu runner; docker compose stack (mongo, api, worker, mockgw, ai, nginx) and the load generator share the same VM"
+  },
+  "config": {
+    "connections": 32,
+    "requestsPerWrite": 2000
+  },
+  "results": [
+    {
+      "name": "payment_create",
+      "connections": 32,
+      "durationSeconds": 9.02,
+      "requests": 2000,
+      "throughputRps": 222.23,
+      "latencyMs": {
+        "mean": 125.8,
+        "p50": 119,
+        "p90": 171,
+        "p97_5": 245,
+        "p99": 288,
+        "max": 411
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0
+    },
+    {
+      "name": "webhook_ingest_capture",
+      "connections": 32,
+      "durationSeconds": 16.02,
+      "requests": 2000,
+      "throughputRps": 125,
+      "latencyMs": {
+        "mean": 235.84,
+        "p50": 224,
+        "p90": 344,
+        "p97_5": 456,
+        "p99": 525,
+        "max": 682
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0
+    },
+    {
+      "name": "ledger_balances_read",
+      "connections": 32,
+      "durationSeconds": 10.01,
+      "requests": 5915,
+      "throughputRps": 591.5,
+      "latencyMs": {
+        "mean": 53.35,
+        "p50": 48,
+        "p90": 84,
+        "p97_5": 120,
+        "p99": 144,
+        "max": 246
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0
+    }
+  ],
+  "postRunChecks": {
+    "ledgerBalanced": true,
+    "paymentsListedMeta": {
+      "nextCursor": "6b1b956de4dd0f3ec663df68",
+      "limit": 1
+    }
+  }
+}

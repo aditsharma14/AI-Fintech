@@ -8,6 +8,26 @@ Only measurement available: `bench/results/2026-12-09T07-57-36-365Z-github-actio
 | webhook_ingest_capture |    24 | 6281 ms | 8 errors (timeouts) |
 | ledger_balances_read   |   896 |   31 ms | reads snapshots     |
 
+## Load levels and the next bottleneck (Q8, measured 2026-12-11)
+
+Same stack and VM as above (4 vCPU shared by the stack and the load generator), balance snapshots on, 2000 requests per write scenario, 3 connection levels. Raw data: `bench/results/*-c8.json`, `-c32.json`, `-c128.json` (one API replica) and `*-api3-*` (three replicas), per-container CPU in `bench/results/docker-stats-*.txt`.
+
+| API replicas | Connections | payment_create req/s | webhook capture req/s | balances read req/s |
+| -----------: | ----------: | -------------------: | --------------------: | ------------------: |
+|            1 |           8 |                  143 |                   105 |                 571 |
+|            1 |          32 |                  167 |                   118 |                 517 |
+|            1 |         128 |                  154 |                   133 |                 653 |
+|            3 |           8 |                  167 |                   105 |                 592 |
+|            3 |          32 |                  222 |                   125 |                 592 |
+|            3 |         128 |                  250 |                   133 |                 531 |
+
+No errors and no non-2xx at any level.
+
+- With one replica, throughput is flat from 8 to 128 connections: the system is saturated, not contended. The CPU samples (mean over the run, 128 connections) show MongoDB at about 170 % of a core, the API process at about 82 % (Node is single-threaded), the AI service at about 54 % (risk scoring by the worker).
+- Three API replicas raised payment creation by about 60 % at 128 connections (154 to 250 req/s), which confirms the API process was a bottleneck for that path. Webhook capture (133 req/s) and balance reads did not move, and MongoDB rose to about 185 % of a core: **MongoDB is the next bottleneck**, because capture is a multi-document transaction and the VM has only 4 vCPUs for everything.
+- Not measured: the same test with MongoDB on its own machine, so how far the capture path scales beyond this VM is unknown. One run per cell, on a shared runner, so differences under about 10 % are noise.
+- What changed in the repo: `docker/compose.scale-api.yml` and the bench workflow's `api_replicas` input run several API replicas behind nginx. The default stack still runs one replica. Next step for capture: give MongoDB its own resources, then re-measure before changing the write path.
+
 ## 1. Webhook capture for one hot merchant (breaks first, measured)
 
 The capture transaction updates the payment, order, journal, the merchant's balance snapshots and an outbox row. With all load on one merchant, every transaction writes the same snapshot documents, so Mongo serialises them and retries write conflicts. Cause is **hypothesised, not isolated**. At 10x (240 req/s for one merchant) this does not hold even before CPU is the limit; at 100x it fails outright.
