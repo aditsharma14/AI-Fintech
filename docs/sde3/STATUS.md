@@ -6,7 +6,7 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 ## Checklist (S0..S14)
 
 - [x] **S0**: Proposals for known bugs (`P001` fixed in local `38e800d`, `P002` fixed in local `c58b330`, ahead of `origin/main`; verified 3x shuffled `paymentStream.test.js` [8/8] and `auth.test.js` [20/20] pass)
-- [ ] **S1**: RFCs (`RFC-001` Mongo sharding, `RFC-002` multi-gateway routing, `RFC-003` zero-downtime migrations)
+- [x] **S1**: RFCs (`RFC-001` Mongo write scaling, `RFC-002` multi-gateway routing, `RFC-003` zero-downtime migrations in `docs/rfcs/`)
 - [ ] **S2**: SLOs, error budgets, recording rules, burn-rate alerts, `promtool` CI workflow
 - [ ] **S3**: Runbooks per alert (`docs/runbooks/<alert>.md`) + completeness check script & CI job
 - [x] **S4**: Game day (`scripts/gameday/`, `docker-compose.gameday.yml`, 6/6 scenarios passed locally, postmortem [2026-12-game-day-1.md](../postmortems/2026-12-game-day-1.md))
