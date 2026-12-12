@@ -9,7 +9,7 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 - [ ] **S1**: RFCs (`RFC-001` Mongo sharding, `RFC-002` multi-gateway routing, `RFC-003` zero-downtime migrations)
 - [ ] **S2**: SLOs, error budgets, recording rules, burn-rate alerts, `promtool` CI workflow
 - [ ] **S3**: Runbooks per alert (`docs/runbooks/<alert>.md`) + completeness check script & CI job
-- [ ] **S4**: Game day (`scripts/gameday/`, `docker-compose.gameday.yml`, postmortem `docs/postmortems/2026-12-game-day-1.md`)
+- [x] **S4**: Game day (`scripts/gameday/`, `docker-compose.gameday.yml`, 6/6 scenarios passed locally, postmortem [2026-12-game-day-1.md](../postmortems/2026-12-game-day-1.md))
 - [ ] **S5**: Model-based testing (fast-check commands for state machine + refunds + ledger)
 - [ ] **S6**: Linearizability / concurrency proofs (2-worker concurrent ops + history checker + `docs/sde3/concurrency-proofs.md`)
 - [ ] **S7**: Mutation-test killers (Stryker surviving mutants >= 90% or documented equivalent)
@@ -29,3 +29,4 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 
 - `P001` (`paymentStream.test.js` shuffle timeout): already committed locally in `38e800d` (`startAtOperationTime` pinned before `ready` + deterministic late-attach regression test).
 - `P002` (`login()` timing leak): already committed locally in `c58b330` (fixed dummy bcrypt hash compare on unknown email + `bcrypt.compare` spy test).
+- `P003` (`proposals/003-webhook-rejection-metric.patch`, priority P1): emit `aegis_webhook_signature_rejected_total{gateway,reason}` on invalid/clock-skewed webhooks (discovered in S4 Scenario 6).

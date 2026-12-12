@@ -1,0 +1,129 @@
+{
+  "ranAt": "2026-12-12T16:43:48.697Z",
+  "failed": 0,
+  "results": [
+    {
+      "scenario": "01-kill-mongo-primary",
+      "ok": true,
+      "durationMs": 7733,
+      "details": {
+        "primaryBefore": "127.0.0.1:61005",
+        "primaryAfter": "127.0.0.1:61007",
+        "payments": 6,
+        "txnAttemptsCapture": 0,
+        "txnRetriesCapture": 0,
+        "alertsSnapshot": {
+          "OutboxDeadLetters": false,
+          "OutboxBacklog": false,
+          "WebhookBacklog": false,
+          "RefundsUnknown": false,
+          "StuckRefunds": false
+        }
+      }
+    },
+    {
+      "scenario": "02-gateway-latency-blackhole",
+      "ok": true,
+      "durationMs": 1384,
+      "details": {
+        "proxiedRequests": 6,
+        "faultedRequests": 2,
+        "alertsDuringFault": {
+          "OutboxDeadLetters": false,
+          "OutboxBacklog": false,
+          "WebhookBacklog": false,
+          "RefundsUnknown": true,
+          "StuckRefunds": true
+        },
+        "alertsAfterRecovery": {
+          "OutboxDeadLetters": false,
+          "OutboxBacklog": false,
+          "WebhookBacklog": false,
+          "RefundsUnknown": false,
+          "StuckRefunds": false
+        }
+      }
+    },
+    {
+      "scenario": "03-webhook-flood-dup-ooo",
+      "ok": true,
+      "durationMs": 895,
+      "details": {
+        "duplicateRequestsSent": 12,
+        "alertsDuringDeferred": {
+          "OutboxDeadLetters": false,
+          "OutboxBacklog": false,
+          "WebhookBacklog": true,
+          "RefundsUnknown": false,
+          "StuckRefunds": false
+        },
+        "p2FinalStatus": "captured"
+      }
+    },
+    {
+      "scenario": "04-ai-service-down",
+      "ok": true,
+      "durationMs": 1022,
+      "details": {
+        "degradedDecisions": ["review", "review"],
+        "recoveredDecision": "allow",
+        "aiRequestsAttempted": 3,
+        "alertsSnapshot": {
+          "OutboxDeadLetters": false,
+          "OutboxBacklog": false,
+          "WebhookBacklog": false,
+          "RefundsUnknown": false,
+          "StuckRefunds": false
+        }
+      }
+    },
+    {
+      "scenario": "05-outbox-backlog",
+      "ok": true,
+      "durationMs": 1657,
+      "details": {
+        "deadEventsRedelivered": 8,
+        "deliveredTotal": 24,
+        "backlogAlerts": {
+          "OutboxDeadLetters": false,
+          "OutboxBacklog": true,
+          "WebhookBacklog": false,
+          "RefundsUnknown": false,
+          "StuckRefunds": false
+        },
+        "deadAlerts": {
+          "OutboxDeadLetters": true,
+          "OutboxBacklog": false,
+          "WebhookBacklog": false,
+          "RefundsUnknown": false,
+          "StuckRefunds": false
+        },
+        "afterAlerts": {
+          "OutboxDeadLetters": false,
+          "OutboxBacklog": false,
+          "WebhookBacklog": false,
+          "RefundsUnknown": false,
+          "StuckRefunds": false
+        }
+      }
+    },
+    {
+      "scenario": "06-clock-skew-webhooks",
+      "ok": true,
+      "durationMs": 412,
+      "details": {
+        "pastSkewStatus": 401,
+        "futureSkewStatus": 401,
+        "withinWindowStatus": 200,
+        "dedicatedSkewAlertMetricPresent": false,
+        "alertsSnapshot": {
+          "OutboxDeadLetters": false,
+          "OutboxBacklog": false,
+          "WebhookBacklog": false,
+          "RefundsUnknown": false,
+          "StuckRefunds": false
+        }
+      }
+    }
+  ]
+}
