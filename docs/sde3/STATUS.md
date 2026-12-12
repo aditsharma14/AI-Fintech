@@ -1,0 +1,31 @@
+# SDE-3 Evidence Status
+
+Baseline tracked files: 405 (`git ls-files` captured before starting).
+Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files. All fixes/wiring go into `proposals/`.
+
+## Checklist (S0..S14)
+
+- [x] **S0**: Proposals for known bugs (`P001` fixed in local `38e800d`, `P002` fixed in local `c58b330`, ahead of `origin/main`; verified 3x shuffled `paymentStream.test.js` [8/8] and `auth.test.js` [20/20] pass)
+- [ ] **S1**: RFCs (`RFC-001` Mongo sharding, `RFC-002` multi-gateway routing, `RFC-003` zero-downtime migrations)
+- [ ] **S2**: SLOs, error budgets, recording rules, burn-rate alerts, `promtool` CI workflow
+- [ ] **S3**: Runbooks per alert (`docs/runbooks/<alert>.md`) + completeness check script & CI job
+- [ ] **S4**: Game day (`scripts/gameday/`, `docker-compose.gameday.yml`, postmortem `docs/postmortems/2026-12-game-day-1.md`)
+- [ ] **S5**: Model-based testing (fast-check commands for state machine + refunds + ledger)
+- [ ] **S6**: Linearizability / concurrency proofs (2-worker concurrent ops + history checker + `docs/sde3/concurrency-proofs.md`)
+- [ ] **S7**: Mutation-test killers (Stryker surviving mutants >= 90% or documented equivalent)
+- [ ] **S8**: Razorpay test-mode adapter + contract tests + wiring proposal (+ optional live e2e if keys present)
+- [ ] **S9**: Deployment as code (`render.yaml`/`fly.toml`, `.github/workflows/deploy.yml`, `docs/deploy.md`, uptime workflow)
+- [ ] **S10**: Multi-merchant load (1k merchants Zipf-skewed, 3 load levels, per-container CPU, compare single-merchant)
+- [ ] **S11**: Observability: request correlation (`traceparent` module + design note + S-entry + wiring proposal)
+- [ ] **S12**: Security review pack (`docs/security/review-2026-12.md`, proof test files, semgrep CI workflow)
+- [ ] **S13**: Ownership and defence pack (`docs/sde3/defence.md`, 40 staff-level Q&A)
+- [ ] **S14**: Wrap up (`docs/sde3/STATUS.md` final, `docs/sde3/README.md`, green CI, push)
+
+## Needs owner
+
+- Existing working tree has pre-existing uncommitted edits on `.github/workflows/{bench,ci,mutation}.yml` and untracked `.mut-blocks.json`, `backend/test/idempotencyUnit.test.js`, `backend/test/rateLimitUnit.test.js` (left untouched per ADD ONLY rule).
+
+## Proposals
+
+- `P001` (`paymentStream.test.js` shuffle timeout): already committed locally in `38e800d` (`startAtOperationTime` pinned before `ready` + deterministic late-attach regression test).
+- `P002` (`login()` timing leak): already committed locally in `c58b330` (fixed dummy bcrypt hash compare on unknown email + `bcrypt.compare` spy test).
