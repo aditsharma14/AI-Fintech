@@ -18,7 +18,7 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 - [ ] **S10**: Multi-merchant load (1k merchants Zipf-skewed, 3 load levels, per-container CPU, compare single-merchant)
 - [ ] **S11**: Observability: request correlation (`traceparent` module + design note + S-entry + wiring proposal)
 - [ ] **S12**: Security review pack (`docs/security/review-2026-12.md`, proof test files, semgrep CI workflow)
-- [ ] **S13**: Ownership and defence pack (`docs/sde3/defence.md`, 40 staff-level Q&A)
+- [x] **S13**: Ownership and defence pack (`docs/sde3/defence.md`, 40 staff-level Q&A with exact `file::symbol`, test pointers, weak spots, `[MUST KNOW COLD]` markers)
 - [ ] **S14**: Wrap up (`docs/sde3/STATUS.md` final, `docs/sde3/README.md`, green CI, push)
 
 ## Needs owner
