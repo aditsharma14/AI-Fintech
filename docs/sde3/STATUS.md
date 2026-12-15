@@ -28,6 +28,11 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 - `ollama pull qwen2.5:7b-instruct` for the preferred model in the A8/Q5 evals (only llama3.1 is installed).
 - Existing working tree has pre-existing uncommitted edits on `.github/workflows/{bench,ci,mutation}.yml` and untracked `.mut-blocks.json`, `backend/test/idempotencyUnit.test.js`, `backend/test/rateLimitUnit.test.js` (left untouched per ADD ONLY rule).
 
+- R2 (qwen2.5 evals): `ollama pull qwen2.5:7b-instruct` (not in `ollama list`; only llama3.1 8B, llama3.2 3B, qwen3 4B, gemma 2B installed).
+- R3 (Razorpay live test-mode run): `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `backend/.env` (none present).
+- R4/R5 (deploy, live load): GitHub secrets `RENDER_DEPLOY_HOOK_URL`, `RENDER_API_KEY`, `RENDER_API_SERVICE_ID` and variable `DEPLOY_URL` (`gh secret list` shows none).
+- R6 (Pages): enable GitHub Pages with Source "GitHub Actions" (`has_pages` is false).
+
 ## Proposals
 
 - `P001` (`paymentStream.test.js` shuffle timeout): already committed locally in `38e800d` (`startAtOperationTime` pinned before `ready` + deterministic late-attach regression test).
