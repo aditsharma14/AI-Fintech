@@ -53,6 +53,24 @@ Folders: `frontend/` (React), `backend/` (API, worker, `mockgw/`), `ai/` (Flask 
 Rules every change must respect are in [AGENTS.md](AGENTS.md). Decisions and their reasoning: [docs/decisions.md](docs/decisions.md),
 [docs/state-machine.md](docs/state-machine.md), [docs/ledger-postings.md](docs/ledger-postings.md).
 
+## Evidence summary
+
+Measured numbers with their source. CI run ids are GitHub Actions runs on `main`.
+
+| Area                                            | Before                                | After                                                                                      | Source                                                                                      |
+| ----------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Mutation score (Stryker, backend logic modules) | 63.70 %                               | 93.93 %, every gated module >= 90 %                                                        | run 49513867856, [docs/sde3/mutation.md](docs/sde3/mutation.md)                             |
+| Backend coverage (lines / branches)             | 94.4 / 82.8 %                         | 98.56 / 90.54 % (gate 98 / 90)                                                             | ci run 49525526121                                                                          |
+| Explicit `any` in backend source                | 22                                    | 0 (ratchet at 0)                                                                           | `scripts/check-no-any.mjs`                                                                  |
+| `mypy --strict` on `ai/`                        | 853 errors                            | 0 (CI gate)                                                                                | ci run 49525526121, D65                                                                     |
+| RAG, local llama3.1 8B, 50 questions            | n/a                                   | recall@5 hybrid 0.952, groundedness 0.977, IDK accuracy 1.0                                | `ai/reports/ollama_2026-12-15_llama3.1-latest.json`                                         |
+| Incident agent, 20 scenarios                    | n/a                                   | root-cause accuracy 0.35, tool validity 1.0                                                | same report                                                                                 |
+| Load, 128 connections, one merchant             | webhook capture 83 req/s, p99 2020 ms | 1k merchants Zipf: 118 req/s, p99 1750 ms                                                  | bench run 49528173401, [docs/scaling.md](docs/scaling.md)                                   |
+| Concurrency                                     | n/a                                   | model-based test plus two-process linearizability check                                    | [docs/sde3/concurrency-proofs.md](docs/sde3/concurrency-proofs.md)                          |
+| Security review                                 | n/a                                   | STRIDE over SSE, deploy, Razorpay, a test per mitigation; semgrep 0 findings (report only) | [docs/security/review-2026-12.md](docs/security/review-2026-12.md), semgrep run 49528302733 |
+
+Not verified: anything against live Razorpay or a real deployment (owner accounts needed, see [docs/sde3/STATUS.md](docs/sde3/STATUS.md)); the load numbers are single runs on a shared 4 vCPU VM; 56 mutation survivors are not classified one by one.
+
 ## Correctness evidence
 
 All of these run in CI against a real MongoDB replica set (no database mocking). Counts at the last local run: backend 342, frontend 54, AI 42 tests, plus one Playwright e2e (start of hardening: 162, 14, 16; start of the SDE-3 round: 317, 16, 33).

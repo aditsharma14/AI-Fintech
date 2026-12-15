@@ -80,3 +80,11 @@ Goal: highest-quality backend, frontend and AI layer (checklist in PROGRESS.md, 
 Done so far: B1 flake not reproduced (D42, open), B2 durable gateway commands with crash injection (D43), B3 OpenAPI from Zod with a contract check on every test response (D44).
 Verified locally after B3: backend 355, frontend 55, ai 42, lint/typecheck/format clean. CI: run 48337551000 red (GatewayCommand model not in the models barrel, so the compose app user could not create its index; fixed with a guard test), run 48338833214 red on e2e only (refund confirmation vanished when the reservation used up the remaining amount; fixed with a component test), B3 push pending its CI result.
 Next step: B4 (Stryker on ledger, state machine, refund, idempotency).
+
+## Entry 7: SDE-3 finish round (F0-F9)
+
+Goal: close the SDE-3 checklist with measured evidence.
+Changed: SLO rules and runbooks (S2, S3); mutation score 63.70 to 93.93 % with a per-module CI gate (S7); model-based and two-process linearizability tests (S5, S6); backend coverage gate 98/90, explicit `any` 22 to 0, `mypy --strict` on `ai/` as a gate (Q2); real-model AI evals (A8, Q5); trace correlation test (S11); security review pack with a test per mitigation and a report-only semgrep workflow (S12); multi-merchant Zipf load at three levels (S10).
+Verified: backend 622 tests passed locally; lint, typecheck, format clean; CI green on 3185a83 (run 49525526121); bench run 49528173401; semgrep run 49528302733.
+Not verified: live Razorpay and any real deployment (need owner accounts); mutation survivors (56) are not classified individually; load numbers are single runs on a shared VM. Q11 closed as measured-only (D66).
+Next step: none planned; see "Needs owner" in docs/sde3/STATUS.md.

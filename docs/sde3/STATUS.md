@@ -19,7 +19,7 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 - [x] **S11** (docs/sde3/tracing.md, backend/test/traceCorrelation.test.js): Observability: request correlation (`traceparent` module + design note + S-entry + wiring proposal)
 - [x] **S12**: Security review pack (`docs/security/review-2026-12.md`, `backend/test/securityReview.test.js`, report-only `.github/workflows/semgrep.yml`; semgrep run 49528302733: 0 findings, report only; residual risks listed in the review)
 - [x] **S13**: Ownership and defence pack (`docs/sde3/defence.md`, 40 staff-level Q&A with exact `file::symbol`, test pointers, weak spots, `[MUST KNOW COLD]` markers)
-- [ ] **S14**: Wrap up (`docs/sde3/STATUS.md` final, `docs/sde3/README.md`, green CI, push)
+- [x] **S14**: Wrap up (`docs/sde3/STATUS.md` final, `docs/sde3/README.md`, green CI, push)
 
 ## Needs owner
 
