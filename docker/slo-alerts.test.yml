@@ -1,0 +1,89 @@
+# promtool unit tests for recording rules and multi-window burn-rate alerts (S2).
+rule_files:
+  - slo-recording-rules.yml
+  - slo-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # 1. Fast burn (2% 5xx > 1.44% threshold over 1h and 5m) must page; healthy traffic must not.
+  - interval: 1m
+    input_series:
+      - series: 'aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments",status="201"}'
+        values: '0+980x65'
+      - series: 'aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments",status="500"}'
+        values: '0+20x65'
+    alert_rule_test:
+      - eval_time: 63m
+        alertname: PaymentCreateAvailabilityFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              slo: payment_create_availability
+            exp_annotations:
+              summary: 'Payment creation 5xx burn rate > 14.4x (5m and 1h windows)'
+              runbook: 'docs/runbooks/PaymentCreateAvailabilityFastBurn.md'
+
+  # 2. Brief 5-minute 5xx spike (only 5m high, 1h below 1.44%) must NOT fire fast-burn page.
+  - interval: 1m
+    input_series:
+      - series: 'aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments",status="201"}'
+        values: '0+1000x60'
+      - series: 'aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments",status="500"}'
+        values: '0+0x55 0+20x5'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: PaymentCreateAvailabilityFastBurn
+        exp_alerts: []
+
+  # 3. Webhook latency fast burn: > 7.2% slow (> 500ms) over 1h and 5m fires WebhookLatencyFastBurn.
+  - interval: 1m
+    input_series:
+      - series: 'aegis_http_request_duration_seconds_bucket{method="POST",route="/api/v1/webhooks/:gateway",le="0.5"}'
+        values: '0+90x65'
+      - series: 'aegis_http_request_duration_seconds_count{method="POST",route="/api/v1/webhooks/:gateway"}'
+        values: '0+100x65'
+    alert_rule_test:
+      - eval_time: 63m
+        alertname: WebhookLatencyFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              slo: webhook_ingest_latency
+            exp_annotations:
+              summary: 'Webhook ingest > 500ms burn rate > 14.4x (5m and 1h windows)'
+              runbook: 'docs/runbooks/WebhookLatencyFastBurn.md'
+
+  # 4. Webhook signature rejection burst (> 5% 401s for 2m) fires WebhookSignatureRejections.
+  - interval: 1m
+    input_series:
+      - series: 'aegis_http_requests_total{method="POST",route="/api/v1/webhooks/:gateway",status="200"}'
+        values: '0+90x10'
+      - series: 'aegis_http_requests_total{method="POST",route="/api/v1/webhooks/:gateway",status="401"}'
+        values: '0+10x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: WebhookSignatureRejections
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              slo: webhook_auth
+            exp_annotations:
+              summary: 'More than 5% of inbound webhooks rejected with 401 (clock skew or secret mismatch)'
+              runbook: 'docs/runbooks/WebhookSignatureRejections.md'
+
+  # 5. Ledger checkpoint lag > 120s for 2m fires LedgerCheckpointSloBreach.
+  - interval: 1m
+    input_series:
+      - series: 'aegis_balance_oldest_unfolded_age_seconds'
+        values: '150x6'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: LedgerCheckpointSloBreach
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              slo: ledger_correctness
+            exp_annotations:
+              summary: 'Balance delta checkpoint lag exceeds 120s SLO threshold'
+              runbook: 'docs/runbooks/LedgerCheckpointSloBreach.md'

@@ -13,6 +13,7 @@ export default mergeConfig(
         'test/demoApi.test.js',
         'test/alertRules.test.js',
         'test/docLinks.test.js',
+        'test/runbookCheck.test.js',
       ],
     },
   }),

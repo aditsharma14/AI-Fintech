@@ -1,0 +1,39 @@
+# Validates the SLO recording rules and burn-rate alerts: syntax, promtool unit tests, and that every alert has a runbook.
+name: slo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docker/slo-*.yml'
+      - 'docker/alerts.yml'
+      - 'docs/slo.md'
+      - 'docs/runbooks/**'
+      - 'scripts/check-runbooks.mjs'
+      - '.github/workflows/slo.yml'
+  pull_request:
+    paths:
+      - 'docker/slo-*.yml'
+      - 'docker/alerts.yml'
+      - 'docs/slo.md'
+      - 'docs/runbooks/**'
+      - 'scripts/check-runbooks.mjs'
+      - '.github/workflows/slo.yml'
+
+jobs:
+  promtool:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check Prometheus rule syntax
+        run: |
+          docker run --rm -v "$PWD/docker:/c:ro" --entrypoint promtool prom/prometheus:v2.55.1 \
+            check rules /c/alerts.yml /c/slo-recording-rules.yml /c/slo-alerts.yml
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Every alert has a runbook
+        run: node scripts/check-runbooks.mjs
+      - name: Run promtool unit tests
+        run: |
+          docker run --rm -v "$PWD/docker:/c:ro" --entrypoint promtool prom/prometheus:v2.55.1 \
+            test rules /c/slo-alerts.test.yml

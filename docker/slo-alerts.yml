@@ -1,0 +1,101 @@
+# Multi-window burn-rate alerts for AEGIS Lite SLOs (see docs/slo.md).
+groups:
+  - name: aegis_slo_burn_alerts
+    rules:
+      # Payment create availability (99.9% SLO -> error budget 0.001)
+      - alert: PaymentCreateAvailabilityFastBurn
+        expr: >
+          aegis:payment_create:error_ratio1h > (14.4 * 0.001)
+          and
+          aegis:payment_create:error_ratio5m > (14.4 * 0.001)
+        for: 2m
+        labels:
+          severity: page
+          slo: payment_create_availability
+        annotations:
+          summary: 'Payment creation 5xx burn rate > 14.4x (5m and 1h windows)'
+          runbook: 'docs/runbooks/PaymentCreateAvailabilityFastBurn.md'
+
+      - alert: PaymentCreateAvailabilitySlowBurn
+        expr: >
+          aegis:payment_create:error_ratio6h > (6 * 0.001)
+          and
+          aegis:payment_create:error_ratio30m > (6 * 0.001)
+        for: 5m
+        labels:
+          severity: page
+          slo: payment_create_availability
+        annotations:
+          summary: 'Payment creation 5xx burn rate > 6x (30m and 6h windows)'
+          runbook: 'docs/runbooks/PaymentCreateAvailabilitySlowBurn.md'
+
+      - alert: PaymentCreateAvailabilityBudgetLow
+        expr: >
+          aegis:payment_create:error_ratio24h > (1 * 0.001)
+          and
+          aegis:payment_create:error_ratio2h > (1 * 0.001)
+        for: 15m
+        labels:
+          severity: ticket
+          slo: payment_create_availability
+        annotations:
+          summary: 'Payment creation 5xx error budget burn >= 1x over 24h'
+          runbook: 'docs/runbooks/PaymentCreateAvailabilityBudgetLow.md'
+
+      # Webhook ingest latency (99.5% <= 500ms -> error budget 0.005)
+      - alert: WebhookLatencyFastBurn
+        expr: >
+          aegis:webhook_ingest:slow_ratio1h > (14.4 * 0.005)
+          and
+          aegis:webhook_ingest:slow_ratio5m > (14.4 * 0.005)
+        for: 2m
+        labels:
+          severity: page
+          slo: webhook_ingest_latency
+        annotations:
+          summary: 'Webhook ingest > 500ms burn rate > 14.4x (5m and 1h windows)'
+          runbook: 'docs/runbooks/WebhookLatencyFastBurn.md'
+
+      - alert: WebhookLatencySlowBurn
+        expr: >
+          aegis:webhook_ingest:slow_ratio6h > (6 * 0.005)
+          and
+          aegis:webhook_ingest:slow_ratio30m > (6 * 0.005)
+        for: 5m
+        labels:
+          severity: page
+          slo: webhook_ingest_latency
+        annotations:
+          summary: 'Webhook ingest > 500ms burn rate > 6x (30m and 6h windows)'
+          runbook: 'docs/runbooks/WebhookLatencySlowBurn.md'
+
+      # Ledger checkpoint freshness + Recon freshness + Webhook auth rejections
+      - alert: LedgerCheckpointSloBreach
+        expr: aegis_balance_oldest_unfolded_age_seconds > 120
+        for: 2m
+        labels:
+          severity: page
+          slo: ledger_correctness
+        annotations:
+          summary: 'Balance delta checkpoint lag exceeds 120s SLO threshold'
+          runbook: 'docs/runbooks/LedgerCheckpointSloBreach.md'
+
+      - alert: ReconFreshnessBreach
+        expr: sum(aegis_recon_open_exceptions) > 0
+        for: 2h
+        labels:
+          severity: page
+          slo: recon_freshness
+        annotations:
+          summary: 'Open reconciliation exceptions remain unresolved past 2h'
+          runbook: 'docs/runbooks/ReconFreshnessBreach.md'
+
+      - alert: WebhookSignatureRejections
+        expr: aegis:webhook_auth:rejected_ratio5m > 0.05
+        for: 2m
+        labels:
+          severity: page
+          slo: webhook_auth
+        annotations:
+          summary: 'More than 5% of inbound webhooks rejected with 401 (clock skew or secret mismatch)'
+          runbook: 'docs/runbooks/WebhookSignatureRejections.md'

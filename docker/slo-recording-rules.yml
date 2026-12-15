@@ -1,0 +1,77 @@
+# Prometheus recording rules for AEGIS Lite SLIs across multi-window burn-rate horizons (5m, 30m, 1h, 6h, 2h, 24h).
+groups:
+  - name: aegis_slo_recordings
+    interval: 1m
+    rules:
+      # --- Payment create availability error ratios (SLO = 99.9%, budget = 0.001) ---
+      - record: aegis:payment_create:error_ratio5m
+        expr: >
+          (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments",status=~"5.."}[5m]))
+            or (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[5m])) * 0))
+          / sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[5m]))
+
+      - record: aegis:payment_create:error_ratio30m
+        expr: >
+          (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments",status=~"5.."}[30m]))
+            or (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[30m])) * 0))
+          / sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[30m]))
+
+      - record: aegis:payment_create:error_ratio1h
+        expr: >
+          (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments",status=~"5.."}[1h]))
+            or (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[1h])) * 0))
+          / sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[1h]))
+
+      - record: aegis:payment_create:error_ratio6h
+        expr: >
+          (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments",status=~"5.."}[6h]))
+            or (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[6h])) * 0))
+          / sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[6h]))
+
+      - record: aegis:payment_create:error_ratio2h
+        expr: >
+          (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments",status=~"5.."}[2h]))
+            or (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[2h])) * 0))
+          / sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[2h]))
+
+      - record: aegis:payment_create:error_ratio24h
+        expr: >
+          (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments",status=~"5.."}[24h]))
+            or (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[24h])) * 0))
+          / sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/orders/:id/payments"}[24h]))
+
+      # --- Webhook ingest latency > 500 ms slow ratio (SLO = 99.5% <= 500ms, budget = 0.005) ---
+      - record: aegis:webhook_ingest:slow_ratio5m
+        expr: >
+          1 - (
+            sum(rate(aegis_http_request_duration_seconds_bucket{method="POST",route="/api/v1/webhooks/:gateway",le="0.5"}[5m]))
+            / sum(rate(aegis_http_request_duration_seconds_count{method="POST",route="/api/v1/webhooks/:gateway"}[5m]))
+          )
+
+      - record: aegis:webhook_ingest:slow_ratio30m
+        expr: >
+          1 - (
+            sum(rate(aegis_http_request_duration_seconds_bucket{method="POST",route="/api/v1/webhooks/:gateway",le="0.5"}[30m]))
+            / sum(rate(aegis_http_request_duration_seconds_count{method="POST",route="/api/v1/webhooks/:gateway"}[30m]))
+          )
+
+      - record: aegis:webhook_ingest:slow_ratio1h
+        expr: >
+          1 - (
+            sum(rate(aegis_http_request_duration_seconds_bucket{method="POST",route="/api/v1/webhooks/:gateway",le="0.5"}[1h]))
+            / sum(rate(aegis_http_request_duration_seconds_count{method="POST",route="/api/v1/webhooks/:gateway"}[1h]))
+          )
+
+      - record: aegis:webhook_ingest:slow_ratio6h
+        expr: >
+          1 - (
+            sum(rate(aegis_http_request_duration_seconds_bucket{method="POST",route="/api/v1/webhooks/:gateway",le="0.5"}[6h]))
+            / sum(rate(aegis_http_request_duration_seconds_count{method="POST",route="/api/v1/webhooks/:gateway"}[6h]))
+          )
+
+      # --- Webhook 401 rejection ratio (clock skew / secret mismatch) ---
+      - record: aegis:webhook_auth:rejected_ratio5m
+        expr: >
+          (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/webhooks/:gateway",status="401"}[5m]))
+            or (sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/webhooks/:gateway"}[5m])) * 0))
+          / sum(rate(aegis_http_requests_total{method="POST",route="/api/v1/webhooks/:gateway"}[5m]))
