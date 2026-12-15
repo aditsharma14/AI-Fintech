@@ -1,5 +1,6 @@
 // Webhook receiver: signature, exactly-once, anomalies, refund-before-capture, concurrency, deferred retry.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
 import { postWebhook, event, capturedEvent, pendingPayment } from './helpers/webhooks.js';
 import { Payment } from '../src/models/payment.js';
@@ -11,6 +12,7 @@ import { Refund } from '../src/models/refund.js';
 import * as ledger from '../src/services/ledgerService.js';
 import { computeFees } from '../src/lib/fees.js';
 import { retryDueEvents } from '../src/services/webhookService.js';
+import { counterSnapshot } from '../src/lib/metrics.js';
 
 /** @type {import('express').Express} */
 let app;
@@ -59,6 +61,25 @@ describe('signature and timestamp', () => {
       signedAt: Date.now() - 4 * 60_000,
     });
     expect(recent.status).toBe(200);
+  });
+
+  it('counts rejected webhooks by gateway and reason (clock skew vs wrong secret), so each can be alerted on', async () => {
+    const { payment } = await setup();
+    const series = (/** @type {string} */ reason) =>
+      counterSnapshot('aegis_webhook_signature_rejected_total', { gateway: 'swiftpay', reason });
+    const staleBefore = series('stale');
+    const mismatchBefore = series('mismatch');
+    await postWebhook(app, 'swiftpay', capturedEvent(payment), {
+      signedAt: Date.now() - 6 * 60_000,
+    });
+    expect(series('stale')).toBe(staleBefore + 1);
+    expect(series('mismatch')).toBe(mismatchBefore);
+    await postWebhook(app, 'swiftpay', capturedEvent(payment), { secret: 'attacker-secret' });
+    expect(series('mismatch')).toBe(mismatchBefore + 1);
+    const metrics = await request(app).get('/metrics');
+    expect(metrics.text).toContain(
+      'aegis_webhook_signature_rejected_total{gateway="swiftpay",reason="stale"}',
+    );
   });
 
   it('unknown gateway is 404, malformed JSON is 400', async () => {

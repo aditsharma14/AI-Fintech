@@ -37,6 +37,8 @@ const COUNTER_HELP = {
     'Mongo transaction attempts by name (an attempt after the first is a retry).',
   aegis_txn_retries_total:
     'Mongo transaction retries after a transient error such as a write conflict, by name.',
+  aegis_webhook_signature_rejected_total:
+    'Inbound gateway webhooks rejected by signature or clock-skew checks, by gateway and reason.',
 };
 
 /** In-process counter; each API/worker process exposes only its own (Prometheus sums them). @param {string} name @param {Record<string, string>} labels */

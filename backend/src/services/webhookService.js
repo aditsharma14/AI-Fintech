@@ -5,6 +5,7 @@ import { withCountedTransaction } from '../db/transaction.js';
 import { z } from 'zod';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
 import { GATEWAYS } from '../lib/gateways.js';
+import { incCounter } from '../lib/metrics.js';
 import { logger } from '../lib/logger.js';
 import { verifySignature } from '../lib/webhookSignature.js';
 import { webhookSecretFor } from '../config.js';
@@ -37,6 +38,7 @@ export async function receive(config, gateway, rawBody, signature) {
   if (!secret) throw notFound('Unknown gateway');
   const check = verifySignature(secret, signature, rawBody);
   if (!check.ok) {
+    incCounter('aegis_webhook_signature_rejected_total', { gateway, reason: check.reason });
     logger.warn({ gateway, reason: check.reason }, 'webhook rejected'); // never log the signature itself
     throw unauthorized('Invalid webhook signature');
   }
