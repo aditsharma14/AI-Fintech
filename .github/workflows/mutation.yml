@@ -4,6 +4,11 @@
 name: mutation
 on:
   workflow_dispatch:
+    inputs:
+      fresh:
+        description: 'Ignore the incremental cache and re-run every mutant'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 3 * * 1'
 jobs:
@@ -26,7 +31,7 @@ jobs:
       - name: Stryker
         working-directory: backend
         shell: bash
-        run: npx stryker run 2>&1 | tee ../.stryker-ci.log
+        run: npx stryker run ${{ inputs.fresh && '--force' || '' }} 2>&1 | tee ../.stryker-ci.log
       - name: Score summary
         if: always()
         run: grep -E "All files|ledgerService|paymentStateMachine|refundService|settlementService|webhookService|idempotency|rateLimit|ssrf" .stryker-ci.log | tail -20 >> "$GITHUB_STEP_SUMMARY" || true
