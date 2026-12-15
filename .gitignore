@@ -25,3 +25,4 @@ e2e/screenshots/
 reports/lighthouse/
 .cov-*
 .mut-blocks.json
+ai/.coverage
