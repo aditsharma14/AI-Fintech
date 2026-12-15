@@ -24,3 +24,4 @@ e2e/screenshots/
 .lighthouseci/
 reports/lighthouse/
 .cov-*
+.mut-blocks.json
