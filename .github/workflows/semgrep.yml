@@ -1,0 +1,37 @@
+# Report-only static analysis (S12). Findings are uploaded as an artifact and summarised; this job never fails the build.
+# Rules come from the community `p/javascript` and `p/nodejs` packs via the semgrep CLI (free, no account, no token).
+name: semgrep
+on:
+  workflow_dispatch:
+  schedule: [{ cron: '23 3 * * 1' }]
+  push:
+    branches: [main]
+    paths: ['backend/src/**', '.github/workflows/semgrep.yml']
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install semgrep==1.97.0
+      - name: Scan (report only)
+        continue-on-error: true
+        run: |
+          semgrep scan --metrics=off --config p/javascript --config p/nodejs --json -o semgrep.json backend/src || true
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, collections
+          try:
+              r = json.load(open('semgrep.json'))['results']
+          except Exception as e:
+              print('semgrep produced no report:', e); raise SystemExit
+          c = collections.Counter(x['extra']['severity'] for x in r)
+          print(f'semgrep (report only): {len(r)} findings', dict(c))
+          for x in r[:20]:
+              print('-', x['check_id'], x['path'] + ':' + str(x['start']['line']))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: semgrep-report, path: semgrep.json, if-no-files-found: ignore }
