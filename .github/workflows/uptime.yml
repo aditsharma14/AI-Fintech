@@ -1,0 +1,29 @@
+# Scheduled uptime check of the deployed API; appends one line per check to docs/sde3/uptime/<month>.log.
+# Skips cleanly when the DEPLOY_URL repository variable is not set.
+name: uptime
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    env:
+      DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+    steps:
+      - name: Skip when there is nothing deployed
+        if: env.DEPLOY_URL == ''
+        run: |
+          echo "DEPLOY_URL not set, nothing to check." | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v5
+        if: env.DEPLOY_URL != ''
+      - name: Check and record
+        if: env.DEPLOY_URL != ''
+        run: |
+          mkdir -p docs/sde3/uptime
+          log="docs/sde3/uptime/$(date -u +%Y-%m).log"
+          out=$(curl -s -o /dev/null -w '%{http_code} %{time_total}s' --max-time 60 "$DEPLOY_URL/api/v1/health" || echo "000 timeout")
+          echo "$(date -u +%FT%TZ) $out" >> "$log"
+          git config user.name "uptime-bot"; git config user.email "uptime-bot@users.noreply.github.com"
+          git add "$log"; git commit -m "chore(uptime): $out [skip ci]" && git push || true

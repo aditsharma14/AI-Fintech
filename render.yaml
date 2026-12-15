@@ -1,0 +1,47 @@
+# Render blueprint (free tier where Render offers one). Secrets are `sync: false`: set them in the Render dashboard, never here.
+# Needs MongoDB Atlas M0 (free; transactions need a replica set, which Atlas provides): put its connection string in MONGO_URL.
+services:
+  - type: web
+    name: aegis-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free # spins down after 15 idle minutes; the first request wakes it
+    healthCheckPath: /api/v1/health
+    autoDeploy: false # deploys come from .github/workflows/deploy.yml after CI is green
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: MONGO_URL, sync: false }
+      - { key: JWT_SECRET, sync: false }
+      - { key: WEBHOOK_SECRET_SWIFTPAY, sync: false }
+      - { key: WEBHOOK_SECRET_FLAKYPAY, sync: false }
+      - { key: WEBHOOK_SECRET_UPISLOW, sync: false }
+      - { key: METRICS_TOKEN, sync: false }
+      - { key: TRUST_PROXY, value: '1' }
+  # The worker (outbox, poller, sweeper, reconciliation) is a background-worker service, which Render does not offer on a
+  # free plan. It is declared so the cost is explicit; deploy it only after choosing a paid plan, or run the API alone and
+  # accept that deferred webhooks, outbox delivery and sweeping do not run. See docs/deploy.md.
+  - type: worker
+    name: aegis-worker
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: node src/workers/runWorker.js
+    plan: starter
+    autoDeploy: false
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: MONGO_URL, sync: false }
+      - { key: JWT_SECRET, sync: false }
+      - { key: WEBHOOK_SECRET_SWIFTPAY, sync: false }
+      - { key: WEBHOOK_SECRET_FLAKYPAY, sync: false }
+      - { key: WEBHOOK_SECRET_UPISLOW, sync: false }
+  - type: web
+    name: aegis-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    routes:
+      - { type: rewrite, source: /api/*, destination: https://aegis-api.onrender.com/api/* }
+      - { type: rewrite, source: /*, destination: /index.html }
