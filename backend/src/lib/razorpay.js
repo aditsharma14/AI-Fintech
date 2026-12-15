@@ -46,13 +46,23 @@ async function send(o, method, path, body) {
   }
 }
 
-/** @param {any} collection @returns {any[]} */
-const itemsOf = (collection) => (Array.isArray(collection?.items) ? collection.items : []);
+/**
+ * @typedef {{ id?: string, receipt?: string, status?: unknown, order_id?: string, amount?: number, currency?: string }} RzpPayment
+ * @typedef {{ id?: string, receipt?: string, amount?: number }} RzpRefund
+ * @typedef {{ event?: string, payload?: { payment?: { entity?: RzpPayment }, refund?: { entity?: RzpRefund } } }} RzpHook
+ */
 
-/** What the order's payments say, as our status words. An unrecognised status is unknown rather than a guess. @param {any[]} payments */
+/** @param {unknown} collection @returns {RzpPayment[]} */
+const itemsOf = (collection) => {
+  const items = /** @type {{ items?: unknown } | null | undefined} */ (collection)?.items;
+  return Array.isArray(items) ? items : [];
+};
+
+/** What the order's payments say, as our status words. An unrecognised status is unknown rather than a guess. @param {RzpPayment[]} payments */
 function statusOfPayments(payments) {
   const known = new Set(['created', 'authorized', 'captured', 'refunded', 'failed']);
-  if (payments.some((p) => !known.has(p?.status))) throw new GatewayError('unknown');
+  if (payments.some((p) => !known.has(/** @type {string} */ (p?.status))))
+    throw new GatewayError('unknown');
   // `refunded` means it was captured and then fully refunded; refund state is tracked on our side.
   return payments.some((p) => p.status === 'captured' || p.status === 'refunded')
     ? 'captured'
@@ -72,7 +82,7 @@ export function createRazorpayClient(o) {
       if (typeof order?.id !== 'string') throw new GatewayError('unknown');
       return {
         gatewayPaymentId: order.id,
-        checkoutUrl: `${CHECKOUT_URL}?order_id=${encodeURIComponent(order.id)}&key_id=${encodeURIComponent(o.keyId)}`,
+        checkoutUrl: `${CHECKOUT_URL}?order_id=${encodeURIComponent(String(order.id))}&key_id=${encodeURIComponent(o.keyId)}`,
       };
     },
     async getStatus(_gateway, gatewayPaymentId) {
@@ -86,16 +96,21 @@ export function createRazorpayClient(o) {
       return {
         status: 'found',
         gatewayPaymentId: order.id,
-        checkoutUrl: `${CHECKOUT_URL}?order_id=${encodeURIComponent(order.id)}&key_id=${encodeURIComponent(o.keyId)}`,
+        checkoutUrl: `${CHECKOUT_URL}?order_id=${encodeURIComponent(String(order.id))}&key_id=${encodeURIComponent(o.keyId)}`,
       };
     },
     async createRefund({ gatewayPaymentId, amount, reference }) {
       const paid = (await paymentsOf(o, gatewayPaymentId)).find((p) => p.status === 'captured');
       if (!paid) throw new GatewayError('rejected'); // nothing captured, nothing to refund
-      const refund = await send(o, 'POST', `/v1/payments/${encodeURIComponent(paid.id)}/refund`, {
-        amount,
-        receipt: reference,
-      });
+      const refund = await send(
+        o,
+        'POST',
+        `/v1/payments/${encodeURIComponent(String(paid.id))}/refund`,
+        {
+          amount,
+          receipt: reference,
+        },
+      );
       if (typeof refund?.id !== 'string') throw new GatewayError('unknown');
       return { refundId: refund.id };
     },
@@ -125,14 +140,14 @@ export function verifyRazorpaySignature(secrets, signature, rawBody) {
   return matches ? { ok: true } : { ok: false, reason: 'mismatch' };
 }
 
-/** @param {string} id @param {string} type @param {any} payment */
+/** @param {string} id @param {string} type @param {RzpPayment} payment */
 const paymentEvent = (id, type, payment) => ({
   id,
   type,
   data: { gatewayPaymentId: payment.order_id, amount: payment.amount, currency: payment.currency },
 });
 
-/** @param {string} id @param {any} payment @param {any} refund */
+/** @param {string} id @param {RzpPayment} payment @param {RzpRefund | undefined} refund */
 const refundEvent = (id, payment, refund) =>
   refund?.id
     ? {
@@ -147,16 +162,24 @@ const refundEvent = (id, payment, refund) =>
       }
     : null;
 
+/** @param {RzpHook} hook */
+const refundOf = (hook) => hook.payload?.refund?.entity;
+
 /**
  * Maps a Razorpay webhook body to the event shape the webhook service already handles, or null when we do not act on it.
- * @param {string} eventId the `X-Razorpay-Event-Id` header @param {any} body
+ * @param {string} eventId the `X-Razorpay-Event-Id` header @param {unknown} body
  */
 export function mapRazorpayEvent(eventId, body) {
-  const payment = body?.payload?.payment?.entity;
+  const hook = /** @type {RzpHook} */ (body ?? {});
+  const payment = hook.payload?.payment?.entity;
   if (typeof payment?.order_id !== 'string') return null;
-  if (body.event === 'payment.captured' || body.event === 'payment.failed')
-    return paymentEvent(eventId, body.event, payment);
-  if (body.event === 'refund.processed')
-    return refundEvent(eventId, payment, body.payload.refund?.entity);
-  return null;
+  switch (hook.event) {
+    case 'payment.captured':
+    case 'payment.failed':
+      return paymentEvent(eventId, hook.event, payment);
+    case 'refund.processed':
+      return refundEvent(eventId, payment, refundOf(hook));
+    default:
+      return null;
+  }
 }
