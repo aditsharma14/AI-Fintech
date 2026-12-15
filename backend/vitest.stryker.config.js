@@ -15,6 +15,7 @@ export default mergeConfig(
         'test/docLinks.test.js',
         'test/runbookCheck.test.js',
         'test/deploySmoke.test.js',
+        'test/securityReview.test.js', // reads render.yaml, workflows and fixtures outside backend/
         'test/mutationScores.test.js',
         'test/concurrency.proof.test.js', // spawns processes
         'test/linearize.test.js',
