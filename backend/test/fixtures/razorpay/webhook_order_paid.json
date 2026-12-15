@@ -3,9 +3,7 @@
   "entity": "event",
   "account_id": "acc_Syn",
   "event": "order.paid",
-  "contains": [
-    "order"
-  ],
+  "contains": ["order"],
   "payload": {
     "order": {
       "entity": {

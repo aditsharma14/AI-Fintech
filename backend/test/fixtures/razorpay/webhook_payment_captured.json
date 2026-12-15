@@ -3,9 +3,7 @@
   "entity": "event",
   "account_id": "acc_Syn",
   "event": "payment.captured",
-  "contains": [
-    "payment"
-  ],
+  "contains": ["payment"],
   "payload": {
     "payment": {
       "entity": {

@@ -3,10 +3,7 @@
   "entity": "event",
   "account_id": "acc_Syn",
   "event": "refund.processed",
-  "contains": [
-    "refund",
-    "payment"
-  ],
+  "contains": ["refund", "payment"],
   "payload": {
     "refund": {
       "entity": {
