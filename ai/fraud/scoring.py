@@ -1,4 +1,6 @@
 """Scoring: a trained model bundle when present, otherwise a transparent heuristic. Returns score, decision, reasons."""
+
+from typing import Any
 import math
 import os
 
@@ -12,7 +14,7 @@ from .features import FEATURES, REASON_TEXT, row_features
 DEFAULT_THRESHOLDS = {"review": 0.4, "block": 0.8}
 
 
-def decide(score, thresholds):
+def decide(score: Any, thresholds: Any) -> Any:
     if score >= thresholds["block"]:
         return "block"
     if score >= thresholds["review"]:
@@ -28,7 +30,7 @@ class HeuristicScorer:
     version = "heuristic-v1"
     thresholds = DEFAULT_THRESHOLDS
 
-    def score_merchant(self, *, amount_rupees, hour, amount_to_median, merchant_velocity, token_velocity, ip_velocity, new_device):
+    def score_merchant(self, *, amount_rupees: Any, hour: Any, amount_to_median: Any, merchant_velocity: Any, token_velocity: Any, ip_velocity: Any, new_device: Any) -> Any:
         """Same inputs as the trained merchant model, scored by transparent rules (used when no model file is present)."""
         score = 0.02
         reasons = []
@@ -49,7 +51,7 @@ class HeuristicScorer:
             reasons.append(merchant.REASON_TEXT["new_device"])
         return min(1.0, score), reasons[:3]
 
-    def score(self, *, amount_rupees, hour, txn_type, attempts_last_hour, old_balance=None, new_balance=None):
+    def score(self, *, amount_rupees: Any, hour: Any, txn_type: Any, attempts_last_hour: Any, old_balance: Any = None, new_balance: Any = None) -> Any:
         score = min(0.3, math.log10(max(amount_rupees, 1)) / 20)
         reasons = []
         if amount_rupees >= 100_000:
@@ -72,7 +74,7 @@ class HeuristicScorer:
 class ModelScorer:
     """Wraps the joblib bundle written by the training notebook: {kind, model, features, thresholds}."""
 
-    def __init__(self, bundle):
+    def __init__(self, bundle: Any) -> None:
         self.kind = bundle["kind"]
         self.model = bundle["model"]
         self.thresholds = bundle.get("thresholds", DEFAULT_THRESHOLDS)
@@ -84,18 +86,18 @@ class ModelScorer:
         if list(bundle["features"]) != self.features:
             raise ValueError("model was trained with a different feature list; retrain it")
 
-    def score(self, *, amount_rupees, hour, txn_type, attempts_last_hour, old_balance=None, new_balance=None):
+    def score(self, *, amount_rupees: Any, hour: Any, txn_type: Any, attempts_last_hour: Any, old_balance: Any = None, new_balance: Any = None) -> Any:
         row = row_features(amount_rupees, hour, txn_type, old_balance, new_balance)
         x = pd.DataFrame([row])[FEATURES]  # keep column names: the pipeline was fitted on a DataFrame
         proba = float(self.model.predict_proba(x)[0, 1])
         return proba, self._reasons(x)
 
-    def score_merchant(self, *, amount_rupees, hour, amount_to_median, merchant_velocity, token_velocity, ip_velocity, new_device):
+    def score_merchant(self, *, amount_rupees: Any, hour: Any, amount_to_median: Any, merchant_velocity: Any, token_velocity: Any, ip_velocity: Any, new_device: Any) -> Any:
         row = merchant.row_features(amount_rupees, hour, amount_to_median, merchant_velocity, token_velocity, ip_velocity, new_device)
         x = pd.DataFrame([row])[self.features]
         return float(self.model.predict_proba(x)[0, 1]), self._reasons(x)
 
-    def _reasons(self, x):
+    def _reasons(self, x: Any) -> Any:
         """Top positive contributors: coefficient x scaled value for logistic regression, TreeSHAP values for XGBoost."""
         if self.kind == "logreg":
             scaler, clf = self.model.named_steps["standardscaler"], self.model.named_steps["logisticregression"]
@@ -113,7 +115,7 @@ class ModelScorer:
         return reasons
 
 
-def load_scorer(path):
+def load_scorer(path: Any) -> Any:
     """Loads the model bundle if the file exists; otherwise falls back to the heuristic."""
     if path and os.path.exists(path):
         return ModelScorer(joblib.load(path))

@@ -1,4 +1,6 @@
 """A7: every LLM call leaves a trace (provider, model, tokens, latency, cache hit, validation result) and feeds Prometheus metrics."""
+
+from typing import Any
 import json
 
 from pydantic import BaseModel
@@ -15,11 +17,11 @@ class Answer(BaseModel):
     ok: bool
 
 
-def _client(script, obs, retries=2):
+def _client(script: Any, obs: Any, retries: int = 2) -> Any:
     return LLMClient(FakeProvider(script=script), retries=retries, observer=obs.record)
 
 
-def test_a_call_records_provider_model_tokens_latency_and_validity():
+def test_a_call_records_provider_model_tokens_latency_and_validity() -> None:
     obs = LlmObservability()
     _client(['{"ok": true}'], obs).generate("demo", "sys", "question", Answer)
     [t] = obs.traces()
@@ -28,7 +30,7 @@ def test_a_call_records_provider_model_tokens_latency_and_validity():
     assert t["latencyMs"] >= 0 and t["cacheHit"] is False and t["valid"] is True and t["attempts"] == 1
 
 
-def test_a_cache_hit_and_a_validation_failure_are_visible():
+def test_a_cache_hit_and_a_validation_failure_are_visible() -> None:
     obs = LlmObservability()
     c = _client(["not json", '{"ok": true}'], obs)
     c.generate("demo", "sys", "q", Answer)  # one invalid reply, then valid
@@ -41,7 +43,7 @@ def test_a_cache_hit_and_a_validation_failure_are_visible():
     assert 'aegis_ai_llm_calls_total{task="demo",provider="fake",model="fake-1",cache="miss",valid="true"} 1' in text
 
 
-def test_an_exhausted_retry_budget_counts_as_invalid():
+def test_an_exhausted_retry_budget_counts_as_invalid() -> None:
     obs = LlmObservability()
     try:
         _client(["nope"], obs, retries=1).generate("demo", "sys", "q", Answer)
@@ -52,7 +54,7 @@ def test_an_exhausted_retry_budget_counts_as_invalid():
     assert 'valid="false"' in "\n".join(obs.prometheus_lines())
 
 
-def test_tokens_and_latency_histogram_are_exported():
+def test_tokens_and_latency_histogram_are_exported() -> None:
     obs = LlmObservability()
     _client(['{"ok": true}'], obs).generate("demo", "sys", "q", Answer)
     text = "\n".join(obs.prometheus_lines())
@@ -62,7 +64,7 @@ def test_tokens_and_latency_histogram_are_exported():
     assert 'aegis_ai_llm_latency_ms_count{task="demo"} 1' in text
 
 
-def test_the_trace_buffer_is_bounded():
+def test_the_trace_buffer_is_bounded() -> None:
     obs = LlmObservability(max_traces=3)
     c = _client(['{"ok": true}'], obs)
     for i in range(5):
@@ -71,7 +73,7 @@ def test_the_trace_buffer_is_bounded():
     assert obs.traces()[-1]["task"] == "demo"
 
 
-def test_the_service_exposes_call_metrics_and_traces_with_the_callers_trace_id(tmp_path):
+def test_the_service_exposes_call_metrics_and_traces_with_the_callers_trace_id(tmp_path: Any) -> None:
     from evidence.pack import make_packer
 
     app = create_app(token=TOKEN, model_path=str(tmp_path / "none.joblib"))
@@ -79,12 +81,18 @@ def test_the_service_exposes_call_metrics_and_traces_with_the_callers_trace_id(t
     bundle = {
         "subject": {"type": "payment", "id": bundle_id},
         "payment": {"id": bundle_id, "status": "captured", "amount": 100, "refundedAmount": 0, "refundPending": 0, "gateway": "swiftpay", "gatewayPaymentId": "g", "ageSeconds": 1, "history": []},
-        "refunds": [], "ledgerEntries": [], "webhookEvents": [], "deliveries": [], "reconExceptions": [], "gatewayCommands": [],
+        "refunds": [],
+        "ledgerEntries": [],
+        "webhookEvents": [],
+        "deliveries": [],
+        "reconExceptions": [],
+        "gatewayCommands": [],
     }
     trace = "ab" * 16
     c = app.test_client()
-    r = c.post("/evidence-pack", data=json.dumps({"bundle": bundle, "reason": "general"}), content_type="application/json",
-               headers={"X-Internal-Token": TOKEN, "traceparent": f"00-{trace}-{'cd' * 8}-01"})
+    r = c.post(
+        "/evidence-pack", data=json.dumps({"bundle": bundle, "reason": "general"}), content_type="application/json", headers={"X-Internal-Token": TOKEN, "traceparent": f"00-{trace}-{'cd' * 8}-01"}
+    )
     assert r.status_code == 200
     metrics = c.get("/metrics", headers={"X-Internal-Token": TOKEN}).get_data(as_text=True)
     assert 'aegis_ai_llm_calls_total{task="evidence_pack"' in metrics
@@ -93,6 +101,6 @@ def test_the_service_exposes_call_metrics_and_traces_with_the_callers_trace_id(t
     assert make_packer is not None
 
 
-def test_traces_need_the_internal_token():
+def test_traces_need_the_internal_token() -> None:
     app = create_app(token=TOKEN, model_path="missing.joblib")
     assert app.test_client().get("/llm/traces").status_code == 401

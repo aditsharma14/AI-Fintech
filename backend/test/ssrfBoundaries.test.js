@@ -205,6 +205,7 @@ describe('safeLookup', () => {
     const args = await new Promise((resolve) =>
       safeLookup(() => Promise.reject(boom))('x.com', {}, (...a) => resolve(a)),
     );
-    expect(args).toEqual([boom]);
+    // Node's lookup type requires an address and family even on error; on error it ignores them, so they are empty.
+    expect(args).toEqual([boom, '', 0]);
   });
 });

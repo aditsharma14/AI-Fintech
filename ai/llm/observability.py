@@ -1,4 +1,6 @@
 """Per-call LLM observability: a bounded trace buffer plus Prometheus counters, fed by LLMClient's observer hook."""
+
+from typing import Any
 import contextvars
 import threading
 from collections import deque
@@ -9,18 +11,25 @@ BUCKETS_MS = (50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000)
 
 
 class LlmObservability:
-    def __init__(self, max_traces=200):
+    def __init__(self, max_traces: int = 200) -> None:
         self._lock = threading.Lock()
-        self._traces = deque(maxlen=max_traces)
-        self._calls = {}
-        self._tokens = {}
-        self._hist = {}
+        self._traces: deque[Any] = deque(maxlen=max_traces)
+        self._calls: dict[Any, Any] = {}
+        self._tokens: dict[Any, Any] = {}
+        self._hist: dict[Any, Any] = {}
 
-    def record(self, rec):
+    def record(self, rec: Any) -> None:
         trace = {
-            "traceId": current_trace_id.get(), "task": rec.task, "provider": rec.provider, "model": rec.model,
-            "promptTokens": rec.prompt_tokens, "completionTokens": rec.completion_tokens, "latencyMs": round(rec.latency_ms, 2),
-            "cacheHit": rec.cache_hit, "valid": rec.valid, "attempts": rec.attempts,
+            "traceId": current_trace_id.get(),
+            "task": rec.task,
+            "provider": rec.provider,
+            "model": rec.model,
+            "promptTokens": rec.prompt_tokens,
+            "completionTokens": rec.completion_tokens,
+            "latencyMs": round(rec.latency_ms, 2),
+            "cacheHit": rec.cache_hit,
+            "valid": rec.valid,
+            "attempts": rec.attempts,
         }
         ident = (rec.task, rec.provider, rec.model)
         with self._lock:
@@ -37,11 +46,11 @@ class LlmObservability:
                 h["sum"] += rec.latency_ms
                 h["count"] += 1
 
-    def traces(self):
+    def traces(self) -> Any:
         with self._lock:
             return list(self._traces)
 
-    def prometheus_lines(self):
+    def prometheus_lines(self) -> Any:
         with self._lock:
             lines = ["# HELP aegis_ai_llm_calls_total LLM calls by task, provider, model, cache result and validation result.", "# TYPE aegis_ai_llm_calls_total counter"]
             for (task, prov, model, cache, valid), n in sorted(self._calls.items()):

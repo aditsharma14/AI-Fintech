@@ -1,7 +1,9 @@
 """Run the Ops Copilot eval with the configured provider (LLM_PROVIDER=fake|ollama) and write a labelled JSON report."""
+
 import json
 import os
 import sys
+from typing import Any
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -22,7 +24,7 @@ if __name__ == "__main__":
     retriever = Retriever(chunks, provider.embed([c.heading + "\n" + c.text for c in chunks]), provider)
     data = load_eval()
     if os.environ.get("EVAL_RETRIEVAL_ONLY") == "1":  # embeddings only: skips the slow generation pass on CPU-only machines
-        out = {"retrieval": {m: retrieval_metrics(retriever, data["answerable"], m) for m in ("bm25", "dense", "hybrid")}, "answers": None}
+        out: dict[str, Any] = {"retrieval": {m: retrieval_metrics(retriever, data["answerable"], m) for m in ("bm25", "dense", "hybrid")}, "answers": None}
     else:
         out = run_eval(retriever, Copilot(retriever, LLMClient(provider)), data)
     out.update(provider=provider.name, model=provider.model, embed_model=provider.embed_model, chunks=len(chunks), questions=len(data["answerable"]) + len(data["unanswerable"]))

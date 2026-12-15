@@ -1,4 +1,6 @@
 """The investigation loop (A5): plan -> allow-listed tool calls -> grounded report, within a step budget. It can only propose actions."""
+
+from typing import Any
 import json
 from typing import Literal, Optional
 
@@ -18,13 +20,13 @@ SYSTEM = (
 
 
 class Proposal(BaseModel):
-    action: Literal[PROPOSALS]
+    action: Literal[PROPOSALS]  # type: ignore[valid-type]  # a Literal built from a tuple constant: valid for pydantic at runtime, not expressible to mypy
     targetId: Optional[str] = None
     reason: str = Field(default="", max_length=400)
 
 
 class Report(BaseModel):
-    rootCause: Literal[ROOT_CAUSES]
+    rootCause: Literal[ROOT_CAUSES]  # type: ignore[valid-type]  # same: Literal from a tuple constant
     summary: str = Field(max_length=800)
     evidence: list[str] = Field(default_factory=list)
     proposal: Proposal = Proposal(action="none")
@@ -33,11 +35,11 @@ class Report(BaseModel):
 class Step(BaseModel):
     action: Literal["tool", "final"]
     tool: Optional[str] = None
-    args: dict = Field(default_factory=dict)
+    args: dict[str, Any] = Field(default_factory=dict)
     report: Optional[Report] = None
 
 
-def _prompt(subject, history, left=MAX_STEPS):
+def _prompt(subject: Any, history: Any, left: Any = MAX_STEPS) -> Any:
     lines = [f"SUBJECT: {json.dumps(subject)}", "TOOLS:", tool_descriptions(), "HISTORY:"]
     for h in history:
         lines.append("OBS " + json.dumps(h, default=str))
@@ -47,10 +49,13 @@ def _prompt(subject, history, left=MAX_STEPS):
     return "\n".join(lines)
 
 
-def investigate(llm, bundle, retriever=None, max_steps=MAX_STEPS):
+def investigate(llm: Any, bundle: Any, retriever: Any = None, max_steps: Any = MAX_STEPS) -> Any:
     """Returns {report, trace, steps, invalidCalls}. `trace` lists every tool call (with whether it was valid) for audit."""
     subject = {"type": bundle["subject"]["type"], "id": bundle["subject"]["id"], "paymentId": bundle["payment"]["id"]}
-    history, trace, observed, invalid = [], [], set(), 0
+    history: list[Any] = []
+    trace: list[Any] = []
+    observed: set[Any] = set()
+    invalid = 0
     for step_no in range(1, max_steps + 1):
         step = llm.generate("investigate", SYSTEM, _prompt(subject, history, max_steps - step_no + 1), Step).value
         if step.action == "final":
@@ -76,7 +81,7 @@ def investigate(llm, bundle, retriever=None, max_steps=MAX_STEPS):
     return {"report": report.model_dump(), "trace": trace, "steps": max_steps, "invalidCalls": invalid, "budgetExhausted": True}
 
 
-def _finish(report, observed, trace, steps, invalid):
+def _finish(report: Any, observed: Any, trace: Any, steps: Any, invalid: Any) -> Any:
     """Keep only evidence the agent actually saw; a diagnosis with none is demoted to inconclusive; a proposal must target something seen."""
     evidence = [e for e in report.evidence if e in observed]
     dropped = len(report.evidence) - len(evidence)

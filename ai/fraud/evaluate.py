@@ -1,4 +1,6 @@
 """Trains and evaluates LogReg vs XGBoost on the SYNTHETIC merchant-payment data; used by the notebook, the build-time trainer and tests."""
+
+from typing import Any
 import hashlib
 import json
 
@@ -16,34 +18,34 @@ COST_FN = 100.0
 COST_FP = 1.0
 
 
-def split(n_train=40000, n_test=20000, fraud_rate=0.02):
+def split(n_train: int = 40000, n_test: int = 20000, fraud_rate: float = 0.02) -> Any:
     train = merchant.generate(n_train, seed=7, fraud_rate=fraud_rate)
     test = merchant.generate(n_test, seed=8, fraud_rate=fraud_rate)
     return train, test
 
 
-def make_models(seed=0):
+def make_models(seed: int = 0) -> Any:
     return {
         "logreg": make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, class_weight="balanced")),
         "xgboost": XGBClassifier(n_estimators=200, max_depth=4, learning_rate=0.1, subsample=0.9, eval_metric="logloss", random_state=seed, n_jobs=1),
     }
 
 
-def cost_threshold(y, scores):
+def cost_threshold(y: Any, scores: Any) -> Any:
     """Threshold minimising COST_FN * missed fraud + COST_FP * flagged legit on the given labelled scores."""
     candidates = np.unique(np.round(scores, 4))
     costs = [COST_FN * np.sum((scores < t) & (y == 1)) + COST_FP * np.sum((scores >= t) & (y == 0)) for t in candidates]
     return float(candidates[int(np.argmin(costs))])
 
 
-def block_threshold(y, scores, min_precision=0.9):
+def block_threshold(y: Any, scores: Any, min_precision: float = 0.9) -> Any:
     """Lowest score at which precision is at least `min_precision` (what we are willing to auto-flag as 'block')."""
     precision, _, thresholds = precision_recall_curve(y, scores)
     ok = np.where(precision[:-1] >= min_precision)[0]
     return float(thresholds[ok[0]]) if len(ok) else 0.99
 
 
-def evaluate(train, test, seed=0):
+def evaluate(train: Any, test: Any, seed: int = 0) -> Any:
     """Returns {name: metrics} plus the fitted models; the cost threshold is chosen on a validation slice of train, never on test."""
     cut = int(len(train) * 0.8)
     fit_df, val_df = train.iloc[:cut], train.iloc[cut:]
@@ -72,13 +74,13 @@ def evaluate(train, test, seed=0):
     return out, fitted
 
 
-def model_version(kind, model):
+def model_version(kind: Any, model: Any) -> Any:
     """Deterministic id of what was trained: schema, kind, feature list, hyperparameters and the generator/feature source."""
     payload = json.dumps({"schema": merchant.SCHEMA, "kind": kind, "features": merchant.FEATURES, "model": repr(model), "generator": merchant.GENERATOR_SOURCE}, sort_keys=True)
     return f"{merchant.SCHEMA}.{kind}.{hashlib.sha256(payload.encode()).hexdigest()[:8]}"
 
 
-def calibration_report(y, scores, bins=10):
+def calibration_report(y: Any, scores: Any, bins: int = 10) -> Any:
     """Reliability curve (equal-width bins), Brier score, the Brier of always predicting the base rate, and expected calibration error."""
     y, scores = np.asarray(y, dtype=float), np.asarray(scores, dtype=float)
     idx = np.minimum((scores * bins).astype(int), bins - 1)
@@ -93,7 +95,7 @@ def calibration_report(y, scores, bins=10):
     return {"brier": float(np.mean((scores - y) ** 2)), "brier_baseline": base * (1 - base), "ece": float(ece), "bins": rows}
 
 
-def shift_report(models, metrics, shifted):
+def shift_report(models: Any, metrics: Any, shifted: Any) -> Any:
     """Scores the already-trained models on the shifted holdout at the thresholds chosen in-distribution (no re-tuning)."""
     x, y = merchant.build_frame(shifted), shifted["is_fraud"].to_numpy()
     probe = merchant.is_probe(shifted).to_numpy() & (y == 1)

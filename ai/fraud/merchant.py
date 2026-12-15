@@ -3,6 +3,8 @@ so a feature can never be computed differently at training and serving time.
 
 All data produced here is SYNTHETIC: it encodes plausible fraud patterns chosen by the author, it is not measured from real payments.
 """
+
+from typing import Any
 import inspect
 import math
 
@@ -35,7 +37,7 @@ REASON_TEXT = {
 }
 
 
-def row_features(amount_rupees, hour, amount_to_median=1.0, merchant_velocity=0, token_velocity=0, ip_velocity=0, new_device=False):
+def row_features(amount_rupees: Any, hour: Any, amount_to_median: float = 1.0, merchant_velocity: int = 0, token_velocity: int = 0, ip_velocity: int = 0, new_device: bool = False) -> Any:
     """Features for one payment. Velocities are payments in the last hour INCLUDING this one (0 when the signal is unavailable);
     amount_to_median is amount / the merchant's median payment amount (1.0 when unknown)."""
     ratio = max(float(amount_to_median), 1e-6)
@@ -52,16 +54,13 @@ def row_features(amount_rupees, hour, amount_to_median=1.0, merchant_velocity=0,
     }
 
 
-def build_frame(raw):
+def build_frame(raw: Any) -> Any:
     """Training frame from a raw table with columns amount_rupees, hour, amount_to_median, merchant_velocity, token_velocity, ip_velocity, new_device."""
-    rows = [
-        row_features(r.amount_rupees, r.hour, r.amount_to_median, r.merchant_velocity, r.token_velocity, r.ip_velocity, bool(r.new_device))
-        for r in raw.itertuples(index=False)
-    ]
+    rows = [row_features(r.amount_rupees, r.hour, r.amount_to_median, r.merchant_velocity, r.token_velocity, r.ip_velocity, bool(r.new_device)) for r in raw.itertuples(index=False)]
     return pd.DataFrame(rows)[FEATURES]
 
 
-def generate(n, seed=7, fraud_rate=0.02):
+def generate(n: Any, seed: int = 7, fraud_rate: float = 0.02) -> Any:
     """Labelled synthetic merchant payments (`is_fraud`), reproducible from `seed`.
 
     Legitimate payments: amount ~ lognormal around the merchant median, daytime-heavy hours, low velocities, 25% new devices.
@@ -74,7 +73,7 @@ def generate(n, seed=7, fraud_rate=0.02):
     kind = rng.choice(["testing", "takeover", "burst"], size=n, p=[0.3, 0.4, 0.3])
     disguised = is_fraud & (rng.random(n) < 0.15)
 
-    def legit_hours(m):
+    def legit_hours(m: Any) -> Any:
         return np.clip(np.round(rng.normal(15, 4.5, m)), 0, 23).astype(int)
 
     ratio = rng.lognormal(0.0, 0.6, n)
@@ -112,12 +111,12 @@ def generate(n, seed=7, fraud_rate=0.02):
     )
 
 
-def is_probe(df):
+def is_probe(df: Any) -> Any:
     """The held-out attack: one IP spraying many different cards at normal amounts and hours (absent from `generate`)."""
     return (df["ip_velocity"] >= 8) & (df["token_velocity"] <= 2) & df["amount_to_median"].between(0.5, 2)
 
 
-def generate_shifted(n, seed=7, fraud_rate=0.05):
+def generate_shifted(n: Any, seed: int = 7, fraud_rate: float = 0.05) -> Any:
     """Held-out variant with a DIFFERENT distribution from `generate`: higher fraud rate, a noisier legitimate population
     (wider amounts, later hours, more new devices, more traffic) and a fourth attack, IP-spraying probes, that the training
     generator never produces. Used only to measure how far performance drops when the world differs from the generator."""

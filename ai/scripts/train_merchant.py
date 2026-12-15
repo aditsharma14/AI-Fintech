@@ -1,5 +1,7 @@
 """Trains the merchant-payment fraud model on the documented SYNTHETIC generator and writes model/model.joblib plus reports/.
 Run at image build time (see Dockerfile) and by the notebook; deterministic given the seeds in fraud/evaluate.py."""
+
+from typing import Any
 import json
 import os
 import sys
@@ -13,7 +15,7 @@ from fraud.evaluate import calibration_report, evaluate, model_version, shift_re
 from fraud.mlops import data_hash, registry_entry, select_model  # noqa: E402
 
 
-def main(out_dir="."):
+def main(out_dir: str = ".") -> None:
     train, test = split()
     metrics, fitted = evaluate(train, test)
     shifted = merchant.generate_shifted(20000, seed=11)
@@ -22,7 +24,7 @@ def main(out_dir="."):
     other = next(k for k in metrics if k != best)
     reference = reference_distribution({c: merchant.build_frame(train)[c].to_numpy() for c in merchant.FEATURES})
 
-    def bundle_for(kind):
+    def bundle_for(kind: Any) -> Any:
         return {
             "kind": kind,
             "model": fitted[kind],

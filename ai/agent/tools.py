@@ -1,4 +1,6 @@
 """The agent's tools (A5). All are read-only views over one incident bundle that Express built for one merchant; none can write or reach other data."""
+
+from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
@@ -44,22 +46,22 @@ class ToolError(Exception):
     """A call the agent may not make (unknown tool, bad arguments, out of scope). It is fed back to the agent as an observation."""
 
 
-def tool_descriptions():
+def tool_descriptions() -> Any:
     lines = [f"- {name}(paymentId): {desc}" for name, (_, desc) in BUNDLE_TOOLS.items()]
     lines.append(f"- {SEARCH_TOOL}(query): search the runbook and docs; returns chunk ids with snippets.")
     return "\n".join(lines)
 
 
-def run_tool(name, args, bundle, retriever=None):
+def run_tool(name: Any, args: Any, bundle: Any, retriever: Any = None) -> Any:
     """Validate and execute one call. Returns a list of facts, each with an `id` the report may cite."""
     if name not in ALLOWED_TOOLS:
         raise ToolError(f"unknown tool {name!r}; allowed: {sorted(ALLOWED_TOOLS)}")
     try:
         if name == SEARCH_TOOL:
-            a = SearchArgs.model_validate(args or {})
+            search_args = SearchArgs.model_validate(args or {})
             if retriever is None:
                 return []
-            return [{"id": c.id, "heading": c.heading, "snippet": c.text[:300]} for c, _ in retriever.search(a.query, 3)]
+            return [{"id": c.id, "heading": c.heading, "snippet": c.text[:300]} for c, _ in retriever.search(search_args.query, 3)]
         a = NoArgs.model_validate(args or {})
     except ValidationError as e:
         raise ToolError("bad arguments: " + "; ".join(f"{'.'.join(map(str, i['loc']))}: {i['msg']}" for i in e.errors())) from e

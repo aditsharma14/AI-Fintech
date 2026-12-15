@@ -1,10 +1,13 @@
 """Evidence pack eval (A8): over the incident bundles, how many claims survive validation, how many the model fabricated (dropped), and coverage."""
+
+from typing import Any
+
 from agent.scenarios import scenarios
 from evidence.pack import build_pack
 from llm.client import LLMClient
 
 
-def run_evidence_eval(llm: LLMClient, reason: str = "general") -> dict:
+def run_evidence_eval(llm: LLMClient, reason: str = "general") -> dict[str, Any]:
     rows = []
     for name, bundle, _ in scenarios():
         try:

@@ -1,4 +1,5 @@
 """Puts the ai/ folder on sys.path so tests can import app, schemas and fraud."""
+
 import os
 import sys
 

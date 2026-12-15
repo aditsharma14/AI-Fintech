@@ -1,4 +1,5 @@
 """Rebuild the Ops Copilot vector index from docs/ with the configured embedding provider (LLM_PROVIDER=fake|ollama)."""
+
 import os
 import sys
 

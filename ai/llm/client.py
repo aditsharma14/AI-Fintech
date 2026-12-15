@@ -1,4 +1,6 @@
 """Structured LLM calls: pydantic-validated output, retries that tell the model what was wrong, accounting and a response cache (A2)."""
+
+from typing import Any
 import hashlib
 import json
 import time
@@ -13,7 +15,7 @@ from llm.provider import LLMTimeout
 class LLMValidationError(Exception):
     """The model never produced output matching the schema within the retry budget."""
 
-    def __init__(self, message, attempts):
+    def __init__(self, message: Any, attempts: Any) -> None:
         super().__init__(message)
         self.attempts = attempts
 
@@ -30,7 +32,7 @@ class Accounting:
     timeouts: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
-    latencies_ms: list = field(default_factory=list)
+    latencies_ms: list[float] = field(default_factory=list)
     cost_usd: float = 0.0
 
 
@@ -56,7 +58,7 @@ class Result:
     cache_hit: bool
 
 
-def _extract_json(text):
+def _extract_json(text: Any) -> Any:
     text = text.strip()
     if text.startswith("```"):
         text = text.strip("`")
@@ -71,23 +73,23 @@ def _extract_json(text):
 
 
 class LLMClient:
-    def __init__(self, provider, retries=2, cache_size=1024, observer=None):
+    def __init__(self, provider: Any, retries: int = 2, cache_size: int = 1024, observer: Any = None) -> None:
         self.provider = provider
         self.retries = retries
         self.observer = observer
         self.accounting = Accounting()
-        self._cache = OrderedDict()
+        self._cache: OrderedDict[Any, Any] = OrderedDict()
         self._cache_size = cache_size
 
-    def _key(self, system, prompt, schema):
+    def _key(self, system: Any, prompt: Any, schema: Any) -> Any:
         payload = json.dumps({"p": self.provider.name, "m": self.provider.model, "s": system, "q": prompt, "schema": schema.model_json_schema()}, sort_keys=True)
         return hashlib.sha256(payload.encode()).hexdigest()
 
-    def _emit(self, record):
+    def _emit(self, record: Any) -> None:
         if self.observer:
             self.observer(record)
 
-    def generate(self, task, system, prompt, schema):
+    def generate(self, task: Any, system: Any, prompt: Any, schema: Any) -> Any:
         """Returns Result(value=<schema instance>). Raises LLMValidationError or LLMTimeout; never returns unvalidated text."""
         key = self._key(system, prompt, schema)
         if key in self._cache:

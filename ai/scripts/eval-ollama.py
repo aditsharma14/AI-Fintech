@@ -5,6 +5,8 @@
 If the requested model is not installed it falls back to the first installed one from PREFERRED and records which was used.
 The fake-provider numbers are a pipeline check; the numbers in this report are the model's.
 """
+
+from typing import Any
 import argparse
 import datetime
 import json
@@ -27,19 +29,19 @@ DOCS = os.path.join(os.path.dirname(__file__), "..", "..", "docs")
 PREFERRED = ("qwen2.5:7b-instruct", "llama3.1:latest", "qwen3:4b", "llama3.2:3b")
 
 
-def installed(base_url):
+def installed(base_url: Any) -> Any:
     with urllib.request.urlopen(base_url + "/api/tags", timeout=10) as r:  # noqa: S310 - local Ollama only
         return {m["name"] for m in json.load(r)["models"]}
 
 
-def pick_model(want, have):
+def pick_model(want: Any, have: Any) -> Any:
     for m in (want, *PREFERRED):
         if m in have:
             return m
     raise SystemExit(f"none of {[want, *PREFERRED]} is installed; have {sorted(have)}")
 
 
-def save(out, only):
+def save(out: Any, only: Any) -> Any:
     name = f"ollama_{out['date']}_{out['model'].replace(':', '-')}{'_' + only if only else ''}.json"
     path = os.path.join(os.path.dirname(__file__), "..", "reports", name)
     with open(path, "w", encoding="utf-8") as fh:
@@ -47,7 +49,7 @@ def save(out, only):
     return path
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", choices=("agent", "rag", "evidence"))
     ap.add_argument("--limit", type=int, default=0, help="first N RAG answer questions (CPU machines)")

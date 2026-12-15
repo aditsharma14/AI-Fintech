@@ -1,4 +1,6 @@
 """Flask scoring service: POST /score (token protected) and GET /health. It scores and answers read-only questions; it never touches MongoDB or moves money."""
+
+from typing import Any
 import hmac
 import logging
 import os
@@ -7,7 +9,7 @@ import secrets
 import threading
 
 from llm.observability import LlmObservability, current_trace_id
-from flask import Flask, jsonify, request
+from flask import Flask, g, jsonify, request
 from pydantic import ValidationError
 
 from fraud import merchant
@@ -18,11 +20,11 @@ from schemas import ScoreRequest, ScoreResponse
 logging.basicConfig(level=logging.INFO)
 
 
-def _has_merchant_signals(req):
+def _has_merchant_signals(req: Any) -> Any:
     return any([req.merchantVelocity1h is not None, req.tokenVelocity1h, req.ipVelocity1h, req.amountToMedianRatio != 1.0, req.newDevice])
 
 
-def _run(scorer, req):
+def _run(scorer: Any, req: Any) -> Any:
     """Scores one request with one scorer; returns (probability, reasons)."""
     if scorer.schema == "merchant_v1" or (scorer.schema == "heuristic" and _has_merchant_signals(req)):
         return scorer.score_merchant(
@@ -44,7 +46,7 @@ def _run(scorer, req):
     )
 
 
-def create_app(token=None, model_path=None, shadow_model_path=None, metrics_token=None, copilot=None, investigator=None, packer=None):
+def create_app(token: Any = None, model_path: Any = None, shadow_model_path: Any = None, metrics_token: Any = None, copilot: Any = None, investigator: Any = None, packer: Any = None) -> Any:
     app = Flask(__name__)
     token = token if token is not None else os.environ.get("AI_INTERNAL_TOKEN")
     if not token:
@@ -83,25 +85,25 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
     traceparent = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
 
     @app.before_request
-    def start_trace():
+    def start_trace() -> None:
         # W3C Trace Context: continue the caller's trace (api/worker) so one id follows the payment across services.
         m = traceparent.match(request.headers.get("traceparent", ""))
-        valid = m and set(m.group(1)) != {"0"} and set(m.group(2)) != {"0"}
-        request.trace_id = m.group(1) if valid else secrets.token_hex(16)
-        current_trace_id.set(request.trace_id)
+        valid = m is not None and set(m.group(1)) != {"0"} and set(m.group(2)) != {"0"}
+        g.trace_id = m.group(1) if m is not None and valid else secrets.token_hex(16)
+        current_trace_id.set(g.trace_id)
 
     @app.after_request
-    def echo_trace(response):
-        response.headers["X-Trace-Id"] = request.trace_id
-        log.info("trace_id=%s method=%s path=%s status=%s", request.trace_id, request.method, request.path, response.status_code)
+    def echo_trace(response: Any) -> Any:
+        response.headers["X-Trace-Id"] = g.trace_id
+        log.info("trace_id=%s method=%s path=%s status=%s", g.trace_id, request.method, request.path, response.status_code)
         return response
 
     @app.get("/health")
-    def health():
+    def health() -> Any:
         return jsonify({"status": "ok", "model": scorer.kind, "modelVersion": scorer.version})
 
     @app.post("/copilot/ask")
-    def copilot_ask():
+    def copilot_ask() -> Any:
         if not hmac.compare_digest(request.headers.get("X-Internal-Token", "").encode(), token.encode()):
             return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid token"}}), 401
         if copilot is None:
@@ -116,7 +118,7 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
             return jsonify({"error": {"code": "COPILOT_FAILED", "message": "the assistant could not answer"}}), 502
 
     @app.post("/evidence-pack")
-    def evidence_pack_route():
+    def evidence_pack_route() -> Any:
         if not hmac.compare_digest(request.headers.get("X-Internal-Token", "").encode(), token.encode()):
             return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid token"}}), 401
         from evidence.pack import REASONS
@@ -132,7 +134,7 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
             return jsonify({"error": {"code": "EVIDENCE_FAILED", "message": "the evidence pack could not be drafted"}}), 502
 
     @app.post("/investigate")
-    def investigate_route():
+    def investigate_route() -> Any:
         if not hmac.compare_digest(request.headers.get("X-Internal-Token", "").encode(), token.encode()):
             return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid token"}}), 401
         body = request.get_json(silent=True) or {}
@@ -148,7 +150,7 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
             return jsonify({"error": {"code": "INVESTIGATION_FAILED", "message": "the investigation could not complete"}}), 502
 
     @app.post("/score")
-    def score():
+    def score() -> Any:
         supplied = request.headers.get("X-Internal-Token", "")
         # Constant-time comparison so the token cannot be guessed byte by byte.
         if not hmac.compare_digest(supplied.encode(), token.encode()):
@@ -161,7 +163,15 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
         value, reasons = _run(scorer, req)
         if monitor is not None and scorer.schema == "merchant_v1":
             monitor.observe(
-                merchant.row_features(req.amount / 100, req.hourOfDay, req.amountToMedianRatio, req.merchantVelocity1h if req.merchantVelocity1h is not None else req.attemptsLastHour, req.tokenVelocity1h, req.ipVelocity1h, req.newDevice)
+                merchant.row_features(
+                    req.amount / 100,
+                    req.hourOfDay,
+                    req.amountToMedianRatio,
+                    req.merchantVelocity1h if req.merchantVelocity1h is not None else req.attemptsLastHour,
+                    req.tokenVelocity1h,
+                    req.ipVelocity1h,
+                    req.newDevice,
+                )
             )
         value = round(min(max(value, 0.0), 1.0), 4)
         with counters_lock:
@@ -170,8 +180,10 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
             _score_shadow(req, value)
         return jsonify(ScoreResponse(riskScore=value, decision=decide(value, scorer.thresholds), topReasons=reasons, modelVersion=scorer.version).model_dump())
 
-    def _score_shadow(req, live_value):
+    def _score_shadow(req: Any, live_value: Any) -> None:
         """Never raises: a candidate that fails is counted and logged, the live answer is unaffected."""
+        if shadow is None:
+            return
         try:
             cand_value, _ = _run(shadow, req)
             cand_value = round(min(max(cand_value, 0.0), 1.0), 4)
@@ -181,7 +193,13 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
                 counters["shadow_disagreements"] += live_decision != cand_decision
             log.info(
                 "shadow trace_id=%s live=%s candidate=%s live_decision=%s candidate_decision=%s live_version=%s candidate_version=%s",
-                request.trace_id, live_value, cand_value, live_decision, cand_decision, scorer.version, shadow.version,
+                g.trace_id,
+                live_value,
+                cand_value,
+                live_decision,
+                cand_decision,
+                scorer.version,
+                shadow.version,
             )
         except Exception:  # noqa: BLE001 - the shadow path must never affect scoring
             with counters_lock:
@@ -191,7 +209,7 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
     scrape_token = metrics_token if metrics_token is not None else os.environ.get("AI_METRICS_TOKEN")
 
     @app.get("/metrics")
-    def metrics():
+    def metrics() -> Any:
         # Prometheus can only send a bearer token, so /metrics also accepts AI_METRICS_TOKEN (scrape-only, cannot score).
         supplied = request.headers.get("X-Internal-Token", "")
         bearer = request.headers.get("Authorization", "").removeprefix("Bearer ")
@@ -225,7 +243,7 @@ def create_app(token=None, model_path=None, shadow_model_path=None, metrics_toke
         return "\n".join(lines) + "\n", 200, {"Content-Type": "text/plain; version=0.0.4"}
 
     @app.get("/llm/traces")
-    def llm_traces():
+    def llm_traces() -> Any:
         supplied = request.headers.get("X-Internal-Token", "")
         if not hmac.compare_digest(supplied.encode(), token.encode()):
             return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid token"}}), 401

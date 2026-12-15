@@ -1,4 +1,5 @@
 """Request/response contract for /score, validated with pydantic."""
+
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field

@@ -1,11 +1,13 @@
 """Deterministic stand-in for the LLM in CI (A5): a rule-based planner that speaks the same JSON protocol, so the loop, validation and eval run without a model."""
+
+from typing import Any
 import json
 
 PLAN_PAYMENT = ["get_payment", "get_gateway_commands", "get_webhook_events", "get_outbox_deliveries", "get_recon_exceptions"]
 PLAN_REFUND = ["get_payment", "get_refunds", "get_gateway_commands", "get_outbox_deliveries"]
 
 
-def _observations(prompt):
+def _observations(prompt: Any) -> Any:
     obs = {}
     for line in prompt.splitlines():
         if line.startswith("OBS "):
@@ -15,11 +17,11 @@ def _observations(prompt):
     return obs
 
 
-def _subject(prompt):
+def _subject(prompt: Any) -> Any:
     return json.loads(prompt.split("SUBJECT: ", 1)[1].splitlines()[0])
 
 
-def diagnose(obs):
+def diagnose(obs: Any) -> Any:
     """Priority order of the rules is the operational reading of docs/runbook.md: definite gateway outcomes first, then waiting states, then side effects."""
     pay = (obs.get("get_payment") or [{}])[0]
     cmds, refunds = obs.get("get_gateway_commands", []), obs.get("get_refunds", [])
@@ -51,7 +53,7 @@ def diagnose(obs):
     return "no_fault_found", [pid] if pid else [], "none", None
 
 
-def planner_responder(system, prompt):
+def planner_responder(system: Any, prompt: Any) -> Any:
     subject = _subject(prompt)
     obs = _observations(prompt)
     plan = PLAN_REFUND if subject["type"] == "refund" else PLAN_PAYMENT

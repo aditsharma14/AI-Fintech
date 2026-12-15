@@ -1,5 +1,7 @@
 """Chargeback evidence pack (A4): the LLM drafts claims from numbered facts of one payment; a claim survives only if it cites known facts
 and every number it states appears in the facts it cites. The operator edits the survivors; nothing here sends or decides anything."""
+
+from typing import Any
 import json
 import re
 
@@ -36,18 +38,21 @@ class Draft(BaseModel):
     claims: list[Claim] = Field(default_factory=list)
 
 
-def _rupees(paise):
+def _rupees(paise: Any) -> Any:
     return f"{paise // 100}.{paise % 100:02d}"
 
 
-def facts_of(bundle):
+def facts_of(bundle: Any) -> Any:
     """Numbered facts the model may cite: id, kind and a sentence. Only ids and statuses from the bundle; no free text from outside."""
     p = bundle["payment"]
     path = " -> ".join([p["history"][0]["from"]] + [h["to"] for h in p["history"]]) if p.get("history") else p["status"]
-    out = [{
-        "id": p["id"], "kind": "payment",
-        "text": f"Payment {p['id']} of INR {_rupees(p['amount'])} on {p['gateway']} is {p['status']}; refunded INR {_rupees(p['refundedAmount'])}; states: {path}.",
-    }]
+    out = [
+        {
+            "id": p["id"],
+            "kind": "payment",
+            "text": f"Payment {p['id']} of INR {_rupees(p['amount'])} on {p['gateway']} is {p['status']}; refunded INR {_rupees(p['refundedAmount'])}; states: {path}.",
+        }
+    ]
     for r in bundle.get("refunds", []):
         out.append({"id": r["id"], "kind": "refund", "text": f"Refund {r['id']} of INR {_rupees(r['amount'])} is {r['status']}."})
     for e in bundle.get("ledgerEntries", []):
@@ -64,11 +69,11 @@ def facts_of(bundle):
 _NUM = re.compile(r"\d+(?:\.\d+)?")
 
 
-def _numbers(text):
+def _numbers(text: Any) -> Any:
     return set(_NUM.findall(text))
 
 
-def validate(draft, facts):
+def validate(draft: Any, facts: Any) -> Any:
     """Keep claims that cite at least one known fact, cite nothing else, and state no number absent from what they cite. -> (kept, dropped)"""
     by_id = {f["id"]: f["text"] for f in facts}
     kept, dropped = [], 0
@@ -80,12 +85,12 @@ def validate(draft, facts):
     return kept, dropped
 
 
-def build_prompt(facts, reason):
+def build_prompt(facts: Any, reason: Any) -> Any:
     body = "\n".join(f'<fact id="{defang(f["id"])}" kind="{defang(f["kind"])}">{defang(f["text"])}</fact>' for f in facts)
     return f"Dispute reason: {reason}\nFacts:\n{body}"
 
 
-def build_pack(llm, bundle, reason):
+def build_pack(llm: Any, bundle: Any, reason: Any) -> Any:
     facts = facts_of(bundle)
     draft = llm.generate("evidence_pack", SYSTEM, build_prompt(facts, reason), Draft).value
     kept, dropped = validate(draft, facts)
@@ -97,19 +102,16 @@ def build_pack(llm, bundle, reason):
     }
 
 
-def evidence_responder(system, prompt):
+def evidence_responder(system: Any, prompt: Any) -> Any:
     """Deterministic fake LLM for CI: one claim per fact of the kinds that answer the reason, each citing its own fact."""
-    reason = re.search(r"Dispute reason: (\w+)", prompt).group(1)
+    found = re.search(r"Dispute reason: (\w+)", prompt)
+    reason = found.group(1) if found else "general"
     wanted = KINDS.get(reason, KINDS["general"])
-    claims = [
-        {"text": text, "cites": [fid]}
-        for fid, kind, text in re.findall(r'<fact id="([^"]+)" kind="([^"]+)">(.*?)</fact>', prompt)
-        if kind in wanted
-    ]
+    claims = [{"text": text, "cites": [fid]} for fid, kind, text in re.findall(r'<fact id="([^"]+)" kind="([^"]+)">(.*?)</fact>', prompt) if kind in wanted]
     return json.dumps({"claims": claims})
 
 
-def make_packer(provider=None, observer=None):
+def make_packer(provider: Any = None, observer: Any = None) -> Any:
     provider = provider or provider_from_env()
     if isinstance(provider, FakeProvider) and provider.responder is None and provider.script is None:
         provider.responder = evidence_responder

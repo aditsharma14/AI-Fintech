@@ -137,19 +137,19 @@ export async function assertPublicUrl(url, deps = {}) {
  * @param {Resolver} [resolver]
  */
 export function safeLookup(resolver = defaultResolver) {
-  /** @type {(host: string, options: any, cb: (err: Error | null, address?: any, family?: number) => void) => void} */
+  /** @type {import('node:net').LookupFunction} */
   return (host, options, cb) => {
     resolver(host).then(
       (found) => {
         if (found.length === 0 || found.some((a) => isBlockedIp(a.address))) {
-          cb(new Error('destination address is not allowed'));
+          cb(new Error('destination address is not allowed'), '', 0); // on error Node ignores the address
           return;
         }
         const withFamily = found.map((a) => ({ address: a.address, family: net.isIP(a.address) }));
         if (options?.all) cb(null, withFamily);
         else cb(null, withFamily[0].address, withFamily[0].family);
       },
-      (err) => cb(err),
+      (err) => cb(err, '', 0),
     );
   };
 }

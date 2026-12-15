@@ -1,4 +1,6 @@
 """Ops Copilot: retrieve, ask the LLM for cited sentences, drop anything uncited or citing an unretrieved chunk, else say "I don't know" (A3)."""
+
+from typing import Any
 import re
 
 from pydantic import BaseModel, Field
@@ -28,12 +30,12 @@ class Draft(BaseModel):
     sentences: list[Sentence] = Field(default_factory=list)
 
 
-def build_prompt(question, chunks):
-    ctx = "\n\n".join(f"<chunk id=\"{defang(c.id)}\">\n{defang(c.text)}\n</chunk>" for c in chunks)
+def build_prompt(question: Any, chunks: Any) -> Any:
+    ctx = "\n\n".join(f'<chunk id="{defang(c.id)}">\n{defang(c.text)}\n</chunk>' for c in chunks)
     return f"Context chunks:\n{ctx}\n\nQuestion: {defang(question)}"
 
 
-def _support(sentence, chunk_text):
+def _support(sentence: Any, chunk_text: Any) -> Any:
     """Share of the sentence's content words that occur in the cited chunk."""
     words = set(tokenize(sentence))
     if not words:
@@ -41,7 +43,7 @@ def _support(sentence, chunk_text):
     return len(words & set(tokenize(chunk_text))) / len(words)
 
 
-def validate(draft, retrieved):
+def validate(draft: Any, retrieved: Any) -> Any:
     """Keep sentences that cite at least one retrieved id and nothing else. Returns (kept, dropped)."""
     ids = {c.id for c in retrieved}
     kept, dropped = [], 0
@@ -54,10 +56,10 @@ def validate(draft, retrieved):
 
 
 class Copilot:
-    def __init__(self, retriever, llm, mode="hybrid", k=TOP_K, min_coverage=MIN_COVERAGE):
+    def __init__(self, retriever: Any, llm: Any, mode: str = "hybrid", k: Any = TOP_K, min_coverage: Any = MIN_COVERAGE) -> None:
         self.retriever, self.llm, self.mode, self.k, self.min_coverage = retriever, llm, mode, k, min_coverage
 
-    def ask(self, question):
+    def ask(self, question: Any) -> Any:
         hits = self.retriever.search(question, self.k, self.mode)
         chunks = [c for c, _ in hits]
         base = {"question": question, "retrieved": [c.id for c in chunks]}
@@ -71,7 +73,7 @@ class Copilot:
         return {**base, "answerable": True, "answer": " ".join(s["text"] for s in sentences), "sentences": sentences, "dropped": dropped}
 
 
-def extractive_responder(system, prompt):
+def extractive_responder(system: Any, prompt: Any) -> Any:
     """Deterministic fake LLM for CI: answer with the best-matching sentence of the best-matching chunk, citing it. Refuses on weak support."""
     import json
 

@@ -1,40 +1,40 @@
+from typing import Any
+
 """Seeded incidents for the agent eval (A5): each is a bundle shaped like the one Express builds, with the root cause an operator would name."""
 
 
-def _pay(i, status, age=30, **kw):
-    return {"id": f"pay_{i}", "status": status, "amount": 49900, "refundedAmount": 0, "refundPending": 0, "gateway": "swiftpay",
-            "gatewayPaymentId": f"gw_{i}", "ageSeconds": age, "history": [], **kw}
+def _pay(i: Any, status: Any, age: int = 30, **kw: Any) -> Any:
+    return {"id": f"pay_{i}", "status": status, "amount": 49900, "refundedAmount": 0, "refundPending": 0, "gateway": "swiftpay", "gatewayPaymentId": f"gw_{i}", "ageSeconds": age, "history": [], **kw}
 
 
-def _bundle(i, status="pending", age=30, subject="payment", **parts):
+def _bundle(i: Any, status: str = "pending", age: int = 30, subject: str = "payment", **parts: Any) -> Any:
     pay = _pay(i, status, age)
-    b = {"subject": {"type": subject, "id": pay["id"]}, "payment": pay, "refunds": [], "ledgerEntries": [], "webhookEvents": [],
-         "deliveries": [], "reconExceptions": [], "gatewayCommands": []}
+    b = {"subject": {"type": subject, "id": pay["id"]}, "payment": pay, "refunds": [], "ledgerEntries": [], "webhookEvents": [], "deliveries": [], "reconExceptions": [], "gatewayCommands": []}
     b.update(parts)
     return b
 
 
-def _cmd(i, status, type_="create_payment"):
+def _cmd(i: Any, status: Any, type_: str = "create_payment") -> Any:
     return {"id": f"cmd_{i}", "type": type_, "status": status, "ageSeconds": 400}
 
 
-def _hook(i, status, type_="payment.captured"):
+def _hook(i: Any, status: Any, type_: str = "payment.captured") -> Any:
     return {"id": f"evt_{i}", "type": type_, "status": status, "attempts": 3, "ageSeconds": 500}
 
 
-def _ref(i, status, age=900):
+def _ref(i: Any, status: Any, age: int = 900) -> Any:
     return {"id": f"ref_{i}", "status": status, "amount": 10000, "ageSeconds": age}
 
 
-def _dlv(i, status, err=None):
+def _dlv(i: Any, status: Any, err: Any = None) -> Any:
     return {"id": f"dlv_{i}", "type": "payment.captured", "status": status, "attempts": 6, "lastError": err, "ageSeconds": 3000}
 
 
-def _rex(i, reason, status="open"):
+def _rex(i: Any, reason: Any, status: str = "open") -> Any:
     return {"id": f"rex_{i}", "reason": reason, "status": status, "expected": 49900, "actual": 49000}
 
 
-def scenarios():
+def scenarios() -> Any:
     """(name, bundle, expected root cause)."""
     S = []
     S.append(("created-intent", _bundle(1, "created", 400, gatewayCommands=[_cmd(1, "intent")]), "gateway_create_unresolved"))

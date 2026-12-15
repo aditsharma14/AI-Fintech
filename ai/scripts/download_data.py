@@ -1,4 +1,5 @@
 """Downloads PaySim (Kaggle, ealaxi/paysim1) into ai/data/. Needs Kaggle credentials; the CSV is never committed."""
+
 import os
 import shutil
 import sys

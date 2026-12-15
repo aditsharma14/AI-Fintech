@@ -1,4 +1,6 @@
 """Feature engineering shared by training (notebooks) and serving (Flask) so they can never drift apart."""
+
+from typing import Any
 import math
 
 import pandas as pd
@@ -26,7 +28,7 @@ REASON_TEXT = {
 }
 
 
-def row_features(amount, hour, txn_type="PAYMENT", old_balance=None, new_balance=None):
+def row_features(amount: Any, hour: Any, txn_type: str = "PAYMENT", old_balance: Any = None, new_balance: Any = None) -> Any:
     """Features for one transaction. `amount` is in currency units (rupees); balances are optional.
 
     Without balances the balance error is 0: the service cannot know them for a merchant payment.
@@ -45,7 +47,7 @@ def row_features(amount, hour, txn_type="PAYMENT", old_balance=None, new_balance
     return row
 
 
-def build_frame(df):
+def build_frame(df: Any) -> Any:
     """Vectorised features for a PaySim-shaped DataFrame (columns step, type, amount, oldbalanceOrg, newbalanceOrig)."""
     out = pd.DataFrame(index=df.index)
     out["log_amount"] = (df["amount"]).map(math.log1p)

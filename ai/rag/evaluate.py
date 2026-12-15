@@ -1,20 +1,23 @@
 """Evaluate retrieval and answering against the labelled question set (A3/A8): recall@5, MRR, groundedness, "I don't know" accuracy."""
+
+from typing import Any
 import json
 import os
 
-from llm.client import LLMTimeout, LLMValidationError
+from llm.client import LLMValidationError
+from llm.provider import LLMTimeout
 from rag.copilot import IDK, _support
 
 EVAL_PATH = os.path.join(os.path.dirname(__file__), "eval_set.json")
 SUPPORT_MIN = 0.5
 
 
-def load_eval(path=EVAL_PATH):
+def load_eval(path: Any = EVAL_PATH) -> Any:
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
 
 
-def retrieval_metrics(retriever, items, mode, k=5, depth=10):
+def retrieval_metrics(retriever: Any, items: Any, mode: Any, k: int = 5, depth: int = 10) -> Any:
     hits, rr = 0, 0.0
     for it in items:
         ranked = [c.id for c, _ in retriever.search(it["q"], depth, mode)]
@@ -25,7 +28,7 @@ def retrieval_metrics(retriever, items, mode, k=5, depth=10):
     return {"recall@5": round(hits / n, 3), "mrr": round(rr / n, 3)}
 
 
-def _ask(copilot, question, failures):
+def _ask(copilot: Any, question: Any, failures: Any) -> Any:
     """A model that times out or cannot produce valid output is a measured failure (counted, not answered, not a refusal)."""
     try:
         return copilot.ask(question)
@@ -34,12 +37,12 @@ def _ask(copilot, question, failures):
         return {"answerable": False, "answer": "", "sentences": [], "retrieved": []}
 
 
-def answer_metrics(copilot, data):
+def answer_metrics(copilot: Any, data: Any) -> Any:
     """groundedness: of all sentences emitted, the share that cite a retrieved chunk and are supported by its text.
     idk_accuracy: unanswerable questions refused. answer_rate: answerable questions that got an answer."""
     by_id = {c.id: c for c in copilot.retriever.chunks}
     sentences = grounded = 0
-    failures = []
+    failures: list[Any] = []
     answered = 0
     for it in data["answerable"]:
         res = _ask(copilot, it["q"], failures)
@@ -59,7 +62,7 @@ def answer_metrics(copilot, data):
     }
 
 
-def run_eval(retriever, copilot, data=None):
+def run_eval(retriever: Any, copilot: Any, data: Any = None) -> Any:
     data = data or load_eval()
     return {
         "retrieval": {m: retrieval_metrics(retriever, data["answerable"], m) for m in ("bm25", "dense", "hybrid")},

@@ -1,10 +1,13 @@
 """Scenario eval for the agent (A5/A8): root-cause accuracy, tool-call validity, steps used, proposals stay proposals."""
+
+from typing import Any
 from agent.loop import investigate
 from agent.scenarios import scenarios
-from llm.client import LLMTimeout, LLMValidationError
+from llm.client import LLMValidationError
+from llm.provider import LLMTimeout
 
 
-def run_agent_eval(llm, retriever=None):
+def run_agent_eval(llm: Any, retriever: Any = None) -> Any:
     rows, correct, calls, valid, steps, unusable = [], 0, 0, 0, 0, 0
     for name, bundle, expected in scenarios():
         try:

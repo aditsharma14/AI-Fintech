@@ -76,11 +76,12 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
       - run: pip install -r ai/requirements-dev.txt
-      - name: Python lint (ruff) and dead code (vulture)
+      - name: Python lint (ruff), dead code (vulture) and types (mypy --strict, ai/mypy.ini)
         run: |
           cd ai
           ruff check . --exclude notebooks
           vulture . --exclude notebooks,tests --min-confidence 80
+          mypy .
       - run: node scripts/test-ai.mjs
       - run: pip install pip-audit && pip-audit -r ai/requirements.txt
   docker:

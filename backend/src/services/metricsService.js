@@ -7,7 +7,22 @@ import { ReconException } from '../models/reconException.js';
 import { BalanceDelta } from '../models/balanceDelta.js';
 import { GatewayCommand } from '../models/gatewayCommand.js';
 
-/** @param {import('mongoose').Model<any>} model @param {string[]} fields group-by fields @returns {Promise<Array<{ labels: Record<string, string>, value: number }>>} */
+/**
+ * The two operations these gauges need from a Mongoose model.
+ * @typedef {{
+ *   aggregate(pipeline: Record<string, unknown>[]): PromiseLike<Array<{ _id: Record<string, unknown>, n: number }>>,
+ *   findOne(match: Record<string, unknown>): { sort(by: Record<string, 1>): { select(field: string): { lean(): PromiseLike<Record<string, string | number | Date> | null> } } },
+ * }} Countable
+ */
+
+/**
+ * Mongoose's `Model<T>` is generic over each schema and not assignable between schemas, so the one place that narrows a
+ * model to what the gauges use is here.
+ * @param {unknown} model @returns {Countable}
+ */
+const countable = (model) => /** @type {Countable} */ (model);
+
+/** @param {Countable} model @param {string[]} fields group-by fields @returns {Promise<Array<{ labels: Record<string, string>, value: number }>>} */
 async function countsBy(model, fields, match = {}) {
   const rows = await model.aggregate([
     { $match: match },
@@ -20,7 +35,7 @@ async function countsBy(model, fields, match = {}) {
 }
 
 /** Seconds since the oldest matching document's date field; 0 when none. */
-/** @param {import('mongoose').Model<any>} model @param {Record<string, unknown>} match @param {string} field */
+/** @param {Countable} model @param {Record<string, unknown>} match @param {string} field */
 async function oldestAge(model, match, field) {
   const doc = await model
     .findOne(match)
@@ -62,17 +77,21 @@ async function loadFacts() {
     commands,
     commandAge,
   ] = await Promise.all([
-    countsBy(Payment, ['gateway', 'status']),
-    countsBy(WebhookEvent, ['status']),
-    countsBy(OutboxEvent, ['status']),
-    countsBy(Refund, ['status']),
-    countsBy(ReconException, ['reason'], { status: 'open' }),
-    oldestAge(WebhookEvent, { status: 'deferred' }, 'createdAt'),
-    oldestAge(OutboxEvent, { status: 'pending' }, 'createdAt'),
-    oldestAge(Refund, { status: { $in: ['pending', 'unknown'] } }, 'updatedAt'),
+    countsBy(countable(Payment), ['gateway', 'status']),
+    countsBy(countable(WebhookEvent), ['status']),
+    countsBy(countable(OutboxEvent), ['status']),
+    countsBy(countable(Refund), ['status']),
+    countsBy(countable(ReconException), ['reason'], { status: 'open' }),
+    oldestAge(countable(WebhookEvent), { status: 'deferred' }, 'createdAt'),
+    oldestAge(countable(OutboxEvent), { status: 'pending' }, 'createdAt'),
+    oldestAge(countable(Refund), { status: { $in: ['pending', 'unknown'] } }, 'updatedAt'),
     unfoldedDeltas(),
-    countsBy(GatewayCommand, ['type', 'status']),
-    oldestAge(GatewayCommand, { status: { $in: ['intent', 'sent', 'unknown'] } }, 'updatedAt'),
+    countsBy(countable(GatewayCommand), ['type', 'status']),
+    oldestAge(
+      countable(GatewayCommand),
+      { status: { $in: ['intent', 'sent', 'unknown'] } },
+      'updatedAt',
+    ),
   ]);
   return {
     payments,

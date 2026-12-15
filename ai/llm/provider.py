@@ -1,4 +1,6 @@
 """LLM providers. `fake` is deterministic and free and is the default everywhere (CI included); `ollama` talks to a local server. No paid provider exists."""
+
+from typing import Any
 import hashlib
 import json
 import math
@@ -28,7 +30,7 @@ class LLMResponse:
     completion_tokens: int
 
 
-def _words(text):
+def _words(text: Any) -> Any:
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
@@ -41,13 +43,13 @@ class FakeProvider:
     embed_model = "fake-embed-1"
     cost_usd = 0.0
 
-    def __init__(self, script=None, responder=None):
+    def __init__(self, script: Any = None, responder: Any = None) -> None:
         self.script = list(script) if script else None
         self.responder = responder
-        self.prompts = []
+        self.prompts: list[Any] = []
         self._n = 0
 
-    def complete(self, system, prompt, **kw):
+    def complete(self, system: Any, prompt: Any, **kw: Any) -> Any:
         self.prompts.append(prompt)
         if self.script:
             text = self.script[min(self._n, len(self.script) - 1)]
@@ -58,7 +60,7 @@ class FakeProvider:
         self._n += 1
         return LLMResponse(text, len(_words(system + " " + prompt)) or 1, len(text.split()) or 1)
 
-    def embed(self, texts):
+    def embed(self, texts: Any) -> Any:
         out = []
         for text in texts:
             vec = [0.0] * EMBED_DIM
@@ -83,13 +85,13 @@ class OllamaProvider:
     name = "ollama"
     cost_usd = 0.0
 
-    def __init__(self, base_url="http://localhost:11434", model="qwen2.5:7b-instruct", embed_model="nomic-embed-text", timeout=120):
+    def __init__(self, base_url: str = "http://localhost:11434", model: str = "qwen2.5:7b-instruct", embed_model: str = "nomic-embed-text", timeout: float = 120) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.embed_model = embed_model
         self.timeout = timeout
 
-    def _post(self, path, payload):
+    def _post(self, path: Any, payload: Any) -> Any:
         for attempt in range(3):  # a local Ollama can answer 500 while it swaps models; retry before giving up
             try:
                 return self._post_once(path, payload)
@@ -98,7 +100,7 @@ class OllamaProvider:
                     raise LLMProviderError(f"ollama server error {e.args[0]}: {e.args[1]}") from e
                 time.sleep(5)
 
-    def _post_once(self, path, payload):
+    def _post_once(self, path: Any, payload: Any) -> Any:
         req = urllib.request.Request(self.base_url + path, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as res:
@@ -119,11 +121,17 @@ class OllamaProvider:
         except (OSError, ValueError) as e:
             raise LLMProviderError(f"ollama failed: {e}") from e
 
-    def complete(self, system, prompt, **kw):
+    def complete(self, system: Any, prompt: Any, **kw: Any) -> Any:
         try:
             body = self._post(
                 "/api/chat",
-                {"model": self.model, "stream": False, "format": "json", "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 1024}, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]},
+                {
+                    "model": self.model,
+                    "stream": False,
+                    "format": "json",
+                    "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 1024},
+                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+                },
             )
         except _RepeatAbort:  # a degenerate loop is a bad reply (counted and retried by the client), not an outage
             return LLMResponse("", 0, 0)
@@ -132,11 +140,11 @@ class OllamaProvider:
         except (KeyError, TypeError) as e:
             raise LLMProviderError("unexpected ollama reply") from e
 
-    def embed(self, texts):
+    def embed(self, texts: Any) -> Any:
         return [self._post("/api/embeddings", {"model": self.embed_model, "prompt": t})["embedding"] for t in texts]
 
 
-def provider_from_env():
+def provider_from_env() -> Any:
     """LLM_PROVIDER=fake (default) or ollama. Anything else is an error: there is deliberately no paid provider."""
     kind = os.environ.get("LLM_PROVIDER", "fake")
     if kind == "fake":

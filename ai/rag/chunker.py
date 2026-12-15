@@ -1,4 +1,6 @@
 """Split the markdown docs into chunks by heading; each chunk has a stable id that answers cite (A3)."""
+
+from typing import Any
 import re
 from dataclasses import dataclass
 
@@ -14,7 +16,7 @@ class Chunk:
     text: str
 
 
-def slug(heading):
+def slug(heading: Any) -> Any:
     heading = heading.replace("`", "")
     m = re.match(r"(D\d+)\.", heading)
     if m:
@@ -23,11 +25,12 @@ def slug(heading):
     return re.sub(r"[^a-z0-9]+", "-", short.lower()).strip("-")[:48]
 
 
-def _split_table(para):
+def _split_table(para: Any) -> Any:
     """Cut a long markdown table into row groups, repeating the header so each piece stands alone."""
     lines = para.split("\n")
     head, rows = "\n".join(lines[:2]), lines[2:]
-    parts, cur = [], []
+    parts: list[str] = []
+    cur: list[str] = []
     for row in rows:
         if cur and len(head) + sum(len(r) + 1 for r in cur) + len(row) > MAX_CHARS:
             parts.append(head + "\n" + "\n".join(cur))
@@ -38,9 +41,9 @@ def _split_table(para):
     return parts
 
 
-def _split_long(text):
+def _split_long(text: Any) -> Any:
     """Break an over-long section on blank lines (and long tables on rows) so no chunk dwarfs the others."""
-    paras = []
+    paras: list[str] = []
     for para in re.split(r"\n\s*\n", text):
         paras.extend(_split_table(para) if len(para) > MAX_CHARS and para.startswith("|") else [para])
     parts, cur = [], ""
@@ -54,8 +57,10 @@ def _split_long(text):
     return parts
 
 
-def chunk_markdown(doc, markdown):
-    sections, heading, buf, fence = [], doc, [], False
+def chunk_markdown(doc: Any, markdown: Any) -> Any:
+    sections: list[tuple[Any, str]] = []
+    heading, fence = doc, False
+    buf: list[str] = []
     for line in markdown.splitlines():
         if line.startswith("```"):
             fence = not fence
@@ -66,7 +71,8 @@ def chunk_markdown(doc, markdown):
         else:
             buf.append(line)
     sections.append((heading, "\n".join(buf)))
-    chunks, seen = [], {}
+    chunks: list[Any] = []
+    seen: dict[Any, Any] = {}
     for heading, body in sections:
         body = re.sub(r"[ ]{2,}", " ", re.sub(r"-{4,}", "---", body)).strip()  # tables are space-padded
         if not body:
@@ -80,7 +86,7 @@ def chunk_markdown(doc, markdown):
     return chunks
 
 
-def load_chunks(docs_dir):
+def load_chunks(docs_dir: Any) -> Any:
     out = []
     for name in DOCS:
         with open(f"{docs_dir}/{name}.md", encoding="utf-8") as fh:
