@@ -3,7 +3,7 @@
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["tailwindcss"],
   "workspaces": {
-    ".": { "entry": ["scripts/*.mjs"], "project": ["scripts/**/*.mjs"] },
+    ".": { "entry": ["scripts/*.mjs", "scripts/gameday/*.mjs"], "project": ["scripts/**/*.mjs"] },
     "backend": {
       "entry": ["scripts/*.js", "test/**/*.js"],
       "project": ["src/**/*.js", "mockgw/**/*.js", "scripts/**/*.js", "test/**/*.js"]
