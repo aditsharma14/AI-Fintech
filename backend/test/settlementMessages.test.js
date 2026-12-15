@@ -101,3 +101,45 @@ describe('applyRefundProcessed', () => {
     });
   });
 });
+
+describe('applyRefundProcessed, orphan refund (duplicate capture on an already paid order)', () => {
+  /** Books the money received and an orphan refund in one transaction, as the webhook path does for a late duplicate capture. */
+  async function orphanRefund(/** @type {string} */ paymentId) {
+    const session = await mongoose.startSession();
+    try {
+      return await session.withTransaction(async () => {
+        const p = /** @type {any} */ (await Payment.findById(paymentId).session(session));
+        await refundService.reserveOrphanRefundIn(session, p);
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
+
+  it('moves only the books: payment untouched, posting keyed by the refund, second delivery already_settled', async () => {
+    const m = await registerMerchant(app);
+    const payment = await pendingPayment(app, m.token, 7000);
+    await orphanRefund(payment.id);
+    const refund = /** @type {any} */ (
+      await Refund.findOne({ paymentId: payment.id, orphan: true }).lean()
+    );
+    expect(refund).toBeTruthy();
+    const before = /** @type {any} */ (await Payment.findById(payment.id).lean());
+
+    const args = { refundId: String(refund._id), amount: 7000, gatewayRefundId: 'gwr_orphan' };
+    expect(await applyProcessed(payment.id, args)).toBe('applied');
+
+    const after = /** @type {any} */ (await Payment.findById(payment.id).lean());
+    expect(after.status).toBe(before.status);
+    expect(after.refundedAmount ?? 0).toBe(before.refundedAmount ?? 0);
+    const entry = /** @type {any} */ (
+      await JournalEntry.findOne({ idempotencyKey: `refund-settle:${refund._id}` }).lean()
+    );
+    expect(entry.reference).toBe(payment.id);
+    expect(entry.lines.map((/** @type {any} */ l) => [l.account, l.side, l.amount])).toEqual([
+      ['refunds_payable', 'debit', 7000],
+      ['gateway_receivable', 'credit', 7000],
+    ]);
+    expect(await applyProcessed(payment.id, args)).toBe('already_settled');
+  });
+});

@@ -27,6 +27,10 @@ describe('isBlockedIp, "::" expansion and reserved ranges', () => {
     ['2001:db9::1', false], // next block is not documentation
     ['2001:db8:0:0:0:0:0:1', true], // no "::": written out in full
     ['2606:4700::1111', false],
+    ['2101:db8::1', false], // documentation prefix with the first byte off
+    ['2000:db8::1', false], // second byte off
+    ['2001:cb8::1', false], // third byte off
+    ['ee80::1', false], // link-local pattern with the first byte off
   ])('%s -> blocked=%s', (ip, blocked) => {
     expect(isBlockedIp(ip)).toBe(blocked);
   });
