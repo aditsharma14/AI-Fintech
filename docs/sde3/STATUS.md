@@ -13,8 +13,8 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 - [ ] **S5**: Model-based testing (fast-check commands for state machine + refunds + ledger)
 - [ ] **S6**: Linearizability / concurrency proofs (2-worker concurrent ops + history checker + `docs/sde3/concurrency-proofs.md`)
 - [ ] **S7**: Mutation-test killers (Stryker surviving mutants >= 90% or documented equivalent)
-- [ ] **S8**: Razorpay test-mode adapter + contract tests + wiring proposal (+ optional live e2e if keys present)
-- [ ] **S9**: Deployment as code (`render.yaml`/`fly.toml`, `.github/workflows/deploy.yml`, `docs/deploy.md`, uptime workflow)
+- [~] **S8**: Razorpay test-mode adapter + contract tests (`backend/src/lib/razorpay.js`, 19 tests, fixtures are documented-shape, not recorded; CI run 49490171545 green). Live e2e skipped: keys needed. Not wired into the API (steps in `docs/razorpay.md`)
+- [~] **S9**: Deployment as code, files built, unexercised: owner accounts needed (`render.yaml`/`fly.toml`, `.github/workflows/deploy.yml`, `docs/deploy.md`, uptime workflow)
 - [ ] **S10**: Multi-merchant load (1k merchants Zipf-skewed, 3 load levels, per-container CPU, compare single-merchant)
 - [ ] **S11**: Observability: request correlation (`traceparent` module + design note + S-entry + wiring proposal)
 - [ ] **S12**: Security review pack (`docs/security/review-2026-12.md`, proof test files, semgrep CI workflow)
@@ -23,6 +23,9 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 
 ## Needs owner
 
+- Razorpay test keys: set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_TEST_ORDER_ID` to run `scripts/razorpay-e2e.mjs` (S8).
+- Render account, MongoDB Atlas M0, GitHub secrets `RENDER_DEPLOY_HOOK_URL`, `RENDER_API_KEY`, `RENDER_API_SERVICE_ID` and variable `DEPLOY_URL` to exercise deploy, rollback and uptime workflows (S9). GitHub Pages is not enabled.
+- `ollama pull qwen2.5:7b-instruct` for the preferred model in the A8/Q5 evals (only llama3.1 is installed).
 - Existing working tree has pre-existing uncommitted edits on `.github/workflows/{bench,ci,mutation}.yml` and untracked `.mut-blocks.json`, `backend/test/idempotencyUnit.test.js`, `backend/test/rateLimitUnit.test.js` (left untouched per ADD ONLY rule).
 
 ## Proposals
