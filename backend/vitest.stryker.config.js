@@ -15,6 +15,7 @@ export default mergeConfig(
         'test/docLinks.test.js',
         'test/runbookCheck.test.js',
         'test/deploySmoke.test.js',
+        'test/payments.model.test.js', // random and slow; Stryker needs deterministic, fast tests
       ],
     },
   }),
