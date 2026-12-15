@@ -191,6 +191,42 @@ describe('GET /api/v1/payments/stream', () => {
     second.close();
   });
 
+  it("resumes from another merchant's Last-Event-ID without leaking that merchant's changes", async () => {
+    const a = await merchantWithPayment();
+    const b = await merchantWithPayment();
+    const sa = await openStream(a.m.token);
+    await sa.nextEvent(); // ready
+    await Payment.updateOne(
+      { _id: a.paymentId },
+      { $set: { status: 'captured' }, $inc: { version: 1 } },
+    );
+    const aEvent = await sa.nextEvent();
+    sa.close();
+    // B presents A's token. Mongo refuses it for B's filtered stream, so the server answers with a reset and goes live from "ready".
+    const sb = await openStream(b.m.token, { 'Last-Event-ID': /** @type {string} */ (aEvent?.id) });
+    expect((await sb.nextEvent())?.data.resumed).toBe(true);
+    await Payment.updateOne(
+      { _id: a.paymentId },
+      { $set: { status: 'refunded' }, $inc: { version: 1 } },
+    );
+    await Payment.updateOne(
+      { _id: b.paymentId },
+      { $set: { status: 'captured' }, $inc: { version: 1 } },
+    );
+    // B's own event is the sync point: A's change was written first, so it would have arrived before it.
+    /** @type {Array<{ event?: string, data?: any }>} */
+    const frames = [];
+    do {
+      const f = await sb.nextEvent();
+      if (!f) break;
+      frames.push(f);
+    } while (frames[frames.length - 1].event !== 'payment');
+    sb.close();
+    const payments = frames.filter((f) => f.event === 'payment');
+    expect(payments.map((f) => f.data.id)).toEqual([b.paymentId]);
+    expect(JSON.stringify(frames)).not.toContain(a.paymentId);
+  });
+
   it('answers a garbage Last-Event-ID with a reset instead of failing', async () => {
     const mine = await merchantWithPayment();
     const s = await openStream(mine.m.token, { 'Last-Event-ID': 'not-a-token' });

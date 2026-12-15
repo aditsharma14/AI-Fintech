@@ -458,3 +458,9 @@ Context: keys were all-powerful developers, a leaked key or secret could not be 
 **Measured.** Re-linting `backend/src` against a stricter bar (complexity > 7 or > 40 lines per function) flags 36 functions in 28 files (22 by complexity, 14 by length), at most 3 per file; the largest files are `openapi/spec.js` (527 lines, declarative data) and `reconciliationService.js` (343 lines).
 **Decision.** No further refactor. No module concentrates the flagged functions, the biggest file is data, and splitting working money-path code for a lower arbitrary threshold adds regression risk with no defect or measured benefit to justify it.
 **Trade-off.** Q11 is closed as "measured, nothing worth changing" rather than "ten modules refactored". If a stricter lint bar is wanted, the 36 functions are the list; the first candidates are in `razorpay.js`, `gatewayClient.js` and `ssrf.js`.
+
+## D67: A refused resume token restarts live from "ready", not from "now" (S12)
+
+**Context.** A `Last-Event-ID` that MongoDB refuses (another merchant's token, or one past the oplog) made the stream send `reset` and open a fresh cursor with no start time, so changes written between "ready" and the cursor opening were lost. This showed up as a flaky cross-tenant test and is a real, if small, window for any client with a stale token.
+**Decision.** The stream always takes the server operation time before sending `ready`; the restart after `reset` begins at that time. The test that proves it (`paymentStream.test.js`, merchant B resumes with A's id) failed 3 of 3 runs without the change and passed 5 of 5 with it.
+**Trade-off.** After a `reset` the client may see changes made between "ready" and the reset a second time, which is harmless because the client refetches on `reset` and events carry versions.

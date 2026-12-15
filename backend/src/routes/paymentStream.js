@@ -63,9 +63,8 @@ async function serveStream(config, req, res, merchantId) {
   res.on('close', close);
 
   // Taken before "ready" goes out, so nothing written after the client is told it is live can be missed.
-  const startAt = resumeAfter
-    ? undefined
-    : await paymentRepo.currentOperationTime().catch(() => undefined); // best effort: without it the stream starts when its cursor does
+  // Also taken when resuming: if the token is refused (see the error handler) the live restart begins here, so nothing written after "ready" is lost.
+  const startAt = await paymentRepo.currentOperationTime().catch(() => undefined); // best effort: without it the stream starts when its cursor does
   if (closed) return;
 
   /** @param {unknown} token @param {import('mongodb').Timestamp} [at] */
@@ -80,11 +79,11 @@ async function serveStream(config, req, res, merchantId) {
       if (token) {
         void stream?.close().catch(() => {});
         write('event: reset\ndata: {}\n\n');
-        start(undefined, undefined);
+        start(undefined, startAt);
       } else close();
     });
   };
-  start(resumeAfter, startAt);
+  start(resumeAfter, resumeAfter ? undefined : startAt);
   write(`event: ready\ndata: ${JSON.stringify({ resumed: Boolean(resumeAfter) })}\n\n`);
   timers.push(setInterval(() => write(': hb\n\n'), config.SSE_HEARTBEAT_MS));
   // Access tokens expire, so a stream does not outlive its welcome: the client reconnects with a fresh token and Last-Event-ID.
