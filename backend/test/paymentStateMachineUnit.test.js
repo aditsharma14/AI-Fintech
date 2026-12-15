@@ -22,13 +22,31 @@ describe('canTransition / assertTransition', () => {
     );
   });
 
-  it('every pair outside the table is refused, every pair inside it is allowed', () => {
-    const states = /** @type {Array<keyof typeof sm.TRANSITIONS>} */ (Object.keys(sm.TRANSITIONS));
+  it('exactly these moves are legal; every other pair is refused (the spec, not read from the code)', () => {
+    const legal = new Set([
+      'created>pending',
+      'created>failed',
+      'pending>captured',
+      'pending>failed',
+      'pending>expired',
+      'captured>partially_refunded',
+      'captured>refunded',
+      'partially_refunded>partially_refunded',
+      'partially_refunded>refunded',
+    ]);
+    const states = /** @type {any[]} */ ([
+      'created',
+      'pending',
+      'captured',
+      'partially_refunded',
+      'refunded',
+      'failed',
+      'expired',
+    ]);
+    expect(Object.keys(sm.TRANSITIONS).sort()).toEqual([...states].sort());
     for (const from of states)
       for (const to of states)
-        expect(sm.canTransition(from, to), `${from} -> ${to}`).toBe(
-          sm.TRANSITIONS[from].includes(to),
-        );
+        expect(sm.canTransition(from, to), `${from} -> ${to}`).toBe(legal.has(`${from}>${to}`));
   });
 
   it('a refused move is 409 INVALID_TRANSITION and names both states', () => {
