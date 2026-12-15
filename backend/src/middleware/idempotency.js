@@ -27,7 +27,7 @@ function runAsOwner(res, next, { merchantId, key, owner }) {
 
 /** Decides what a duplicate begin means. Returns a lease token when this request may take over; otherwise replays or throws.
  * @param {string} merchantId @param {string} key @param {string} requestHash
- * @returns {Promise<{ replay: any } | { owner: string }>} */
+ * @returns {Promise<{ replay: { responseStatus?: number | null, responseBody?: unknown } } | { owner: string }>} */
 async function resolveDuplicate(merchantId, key, requestHash) {
   const existing = await repo.find(merchantId, key);
   if (!existing)

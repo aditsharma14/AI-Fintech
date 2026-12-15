@@ -14,15 +14,22 @@ const esc = (/** @type {unknown} */ v) =>
 
 const SCRIPT = `document.getElementById('expand').addEventListener('click',function(){document.querySelectorAll('details').forEach(function(d){d.open=true})})`;
 
+/**
+ * @typedef {{ content: Record<string, { schema: unknown }> }} Response
+ * @typedef {{ parameters?: Array<{ name: string, in: string, required?: boolean }>, requestBody?: Response, responses: Record<string, Response>, tags: string[], operationId: string, summary: string, description?: string }} Operation
+ */
+
 /** @param {ReturnType<typeof buildSpec>} spec @returns {(nonce: string) => string} */
 function renderPage(spec) {
   /** @type {Record<string, string[]>} */
   const byTag = {};
   for (const [path, ops] of Object.entries(spec.paths)) {
-    for (const [method, op] of Object.entries(/** @type {Record<string, any>} */ (ops))) {
+    for (const [method, op] of Object.entries(
+      /** @type {Record<string, Operation>} */ (/** @type {unknown} */ (ops)),
+    )) {
       const params = (op.parameters ?? [])
         .map(
-          (/** @type {any} */ p) =>
+          (p) =>
             `<li><code>${esc(p.name)}</code> (${esc(p.in)}${p.required ? ', required' : ''})</li>`,
         )
         .join('');
@@ -32,7 +39,7 @@ function renderPage(spec) {
       const responses = Object.entries(op.responses)
         .map(
           ([code, r]) =>
-            `<p>Response <code>${esc(code)}</code></p><pre>${esc(JSON.stringify(/** @type {any} */ (r).content['application/json'].schema, null, 2))}</pre>`,
+            `<p>Response <code>${esc(code)}</code></p><pre>${esc(JSON.stringify(/** @type {Response} */ (r).content['application/json'].schema, null, 2))}</pre>`,
         )
         .join('');
       (byTag[op.tags[0]] ??= []).push(

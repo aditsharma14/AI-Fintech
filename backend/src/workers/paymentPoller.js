@@ -8,7 +8,7 @@ import * as settlement from '../services/settlementService.js';
 const POLL_AFTER_MS = 60 * 1000;
 const EXPIRE_AFTER_MS = 15 * 60 * 1000;
 
-/** What the gateway says now, or 'pending' when it cannot be asked (retried next pass). @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps @param {any} candidate */
+/** What the gateway says now, or 'pending' when it cannot be asked (retried next pass). @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps @param {InstanceType<typeof import('../models/payment.js').Payment>} candidate */
 async function gatewayStatusOf(deps, candidate) {
   try {
     return (

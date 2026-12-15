@@ -22,15 +22,18 @@ function decode(id) {
   }
 }
 
-/** The SSE frame for a change-stream event, or null when it is not a status change. @param {any} c @returns {string | null} */
+/** @typedef {{ _id: unknown, operationType?: string, fullDocument?: { _id: unknown, status?: string, version?: number }, updateDescription?: { updatedFields?: object } }} ChangeEvent */
+
+/** The SSE frame for a change-stream event, or null when it is not a status change. @param {ChangeEvent} c @returns {string | null} */
 function frameFor(c) {
-  const status = c.fullDocument?.status;
+  const doc = c.fullDocument;
+  const status = doc?.status;
   const touchesStatus = 'status' in (c.updateDescription?.updatedFields ?? {});
-  if (!status || (c.operationType === 'update' && !touchesStatus)) return null;
+  if (!doc || !status || (c.operationType === 'update' && !touchesStatus)) return null;
   const data = JSON.stringify({
-    id: String(c.fullDocument._id),
+    id: String(doc._id),
     status,
-    version: c.fullDocument.version ?? 0,
+    version: doc.version ?? 0,
   });
   return `id: ${encode(c._id)}\nevent: payment\ndata: ${data}\n\n`;
 }
@@ -41,7 +44,7 @@ function frameFor(c) {
  */
 async function serveStream(config, req, res, merchantId) {
   const resumeAfter = decode(req.header('last-event-id'));
-  /** @type {any} Mongoose bundles its own mongodb typings, so the stream type is not nameable here. */
+  /** @type {ReturnType<typeof paymentRepo.watchStatusChanges> | undefined} */
   let stream;
   let closed = false;
   const timers = /** @type {NodeJS.Timeout[]} */ ([]);
@@ -68,7 +71,7 @@ async function serveStream(config, req, res, merchantId) {
   /** @param {unknown} token @param {import('mongodb').Timestamp} [at] */
   const start = (token, at) => {
     stream = paymentRepo.watchStatusChanges(merchantId, token, at);
-    stream.on('change', (/** @type {any} */ c) => {
+    stream.on('change', (/** @type {ChangeEvent} */ c) => {
       const frame = frameFor(c);
       if (frame) write(frame);
     });

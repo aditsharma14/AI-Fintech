@@ -58,12 +58,12 @@ async function send(event, endpoint, fetchImpl) {
 
 /** @typedef {{ fetchImpl?: typeof fetch, now?: () => number, baseDelayMs?: number, maxAttempts?: number, batch?: number }} DispatchDeps */
 
-/** @param {any} result */
+/** @param {{ error?: string, statusCode?: number }} result */
 const failureText = (result) => result.error ?? `HTTP ${result.statusCode}`;
 
 /**
  * Delivers one claimed event and records the outcome.
- * @param {any} event @param {DispatchDeps} deps
+ * @param {InstanceType<typeof import('../models/outboxEvent.js').OutboxEvent>} event @param {DispatchDeps} deps
  * @returns {Promise<'delivered' | 'retried' | 'dead' | 'skipped'>}
  */
 async function deliverOne(event, deps) {

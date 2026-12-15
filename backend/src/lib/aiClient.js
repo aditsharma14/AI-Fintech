@@ -140,13 +140,17 @@ function guardCopilot(/** @type {z.infer<typeof copilotBody>} */ body) {
 
 /** @param {unknown} body @returns {RiskResult} a validated score, or the review fallback */
 function guardScore(body) {
-  const b = /** @type {any} */ (body);
-  const decisionOk = ['allow', 'review', 'block'].includes(b?.decision);
-  if (!decisionOk || typeof b.riskScore !== 'number' || !Array.isArray(b.topReasons))
+  const b =
+    /** @type {{ decision?: unknown, riskScore?: unknown, topReasons?: unknown, modelVersion?: unknown } | null | undefined} */ (
+      body
+    );
+  const decision = /** @type {RiskResult['decision']} */ (b?.decision);
+  const decisionOk = ['allow', 'review', 'block'].includes(decision);
+  if (!b || !decisionOk || typeof b.riskScore !== 'number' || !Array.isArray(b.topReasons))
     return FALLBACK;
   return {
     riskScore: b.riskScore,
-    decision: b.decision,
+    decision,
     topReasons: b.topReasons.map(String).slice(0, 5),
     ...(typeof b.modelVersion === 'string' ? { modelVersion: b.modelVersion.slice(0, 80) } : {}),
   };

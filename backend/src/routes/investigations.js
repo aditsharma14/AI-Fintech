@@ -15,7 +15,7 @@ export const decisionSchema = z
   .object({ decision: z.enum(['approved', 'rejected']), note: z.string().max(500).optional() })
   .strict();
 
-/** @param {any} d */
+/** @param {Awaited<ReturnType<typeof service.list>>[number] | InstanceType<typeof import('../models/investigation.js').Investigation>} d */
 export const view = (d) => ({
   id: String(d._id),
   subjectType: d.subjectType,

@@ -30,7 +30,7 @@ export async function resolveRefunds(deps) {
 }
 
 /**
- * @param {import('../lib/gatewayClient.js').GatewayClient} gatewayClient @param {any} refund @param {any} payment
+ * @param {import('../lib/gatewayClient.js').GatewayClient} gatewayClient @param {InstanceType<typeof import('../models/refund.js').Refund>} refund @param {InstanceType<typeof import('../models/payment.js').Payment>} payment
  * @returns {Promise<'settled' | 'resent' | 'cancelled' | undefined>}
  */
 async function resolveOne(gatewayClient, refund, payment) {

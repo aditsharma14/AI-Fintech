@@ -32,13 +32,15 @@ export const editSchema = z
   })
   .strict();
 
-/** @param {any} d */
+/** @typedef {InstanceType<typeof import('../models/evidencePack.js').EvidencePack>} EvidenceDoc */
+
+/** @param {EvidenceDoc} d */
 export const view = (d) => ({
   id: String(d._id),
   paymentId: d.paymentId,
   reason: d.reason,
-  claims: d.claims.map((/** @type {any} */ c) => ({ text: c.text, cites: [...c.cites] })),
-  facts: d.facts.map((/** @type {any} */ f) => ({ id: f.id, kind: f.kind, text: f.text })),
+  claims: d.claims.map((c) => ({ text: c.text, cites: [...c.cites] })),
+  facts: d.facts.map((f) => ({ id: f.id, kind: f.kind, text: f.text })),
   dropped: d.dropped,
   edited: d.edited,
   status: d.status,
