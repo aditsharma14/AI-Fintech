@@ -12,7 +12,7 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 - [x] **S4**: Game day (`scripts/gameday/`, `docker-compose.gameday.yml`, 6/6 scenarios passed locally, postmortem [2026-12-game-day-1.md](../postmortems/2026-12-game-day-1.md))
 - [x] **S5** (payments.model.test.js, docs/sde3/concurrency-proofs.md): Model-based testing (fast-check commands for state machine + refunds + ledger)
 - [x] **S6** (concurrency.proof.test.js, two OS processes, docs/sde3/concurrency-proofs.md): Linearizability / concurrency proofs (2-worker concurrent ops + history checker + `docs/sde3/concurrency-proofs.md`)
-- [x] **S7** (docs/sde3/mutation.md; run 49562785528: 94.59 %, every module >= 90 %; 56 survivors classified, 8 killed, 50 remain): Mutation-test killers (Stryker surviving mutants >= 90% or documented equivalent)
+- [x] **S7** (docs/sde3/mutation.md; run 49576483409: 95.13 %, every module >= 90 %; 56 survivors classified, 11 killed, 45 remain): Mutation-test killers (Stryker surviving mutants >= 90% or documented equivalent)
 - [~] **S8**: Razorpay test-mode adapter + contract tests (`backend/src/lib/razorpay.js`, 19 tests, fixtures are documented-shape, not recorded; CI run 49490171545 green). Live e2e skipped: keys needed. Not wired into the API (steps in `docs/razorpay.md`)
 - [~] **S9**: Deployment as code, files built, unexercised: owner accounts needed (`render.yaml`/`fly.toml`, `.github/workflows/deploy.yml`, `docs/deploy.md`, uptime workflow)
 - [x] **S10** (bench workflow run 49528173401, `bench/multi.mjs`, `bench/results/*multi1000*`, table in docs/scaling.md): Multi-merchant load (1k merchants Zipf-skewed, 3 load levels, per-container CPU, compare single-merchant)

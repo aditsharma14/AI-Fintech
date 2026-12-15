@@ -91,7 +91,7 @@ Next step: none planned; see "Needs owner" in docs/sde3/STATUS.md.
 
 ## Entry 8: follow-up round (R1-R8)
 
-Done: R1 cross-tenant resume test, `watchStatusChanges` `$match` unit test and a real fix (a refused resume token now restarts live from "ready", D67; the test failed 3/3 without it); R7 all 56 survivors classified, new tests, fresh mutation run 49562785528 = 94.59 % (8 killed, 50 remain, 9 IPv6 mutants unexplained).
+Done: R1 cross-tenant resume test, `watchStatusChanges` `$match` unit test and a real fix (a refused resume token now restarts live from "ready", D67; the test failed 3/3 without it); R7 all 56 survivors classified, new tests, mutation run 49562785528 = 94.59 %, then 49576483409 = 95.13 % after orphan-refund and byte-off IPv6 tests (11 of 56 killed, 45 remain, the rest classified equivalent or accepted).
 Blocked, owner needed (listed in STATUS.md): R2 (`qwen2.5:7b-instruct` not installed), R3 (no Razorpay keys), R4/R5 (no deploy secrets), R6 (Pages off).
 Verified: backend 630 tests locally, CI green on a826626 (ci 49561284384).
 Next step: owner items; then an orphan-refund settlement test and the IPv6 survivor investigation.
