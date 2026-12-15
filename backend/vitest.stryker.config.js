@@ -14,6 +14,7 @@ export default mergeConfig(
         'test/alertRules.test.js',
         'test/docLinks.test.js',
         'test/runbookCheck.test.js',
+        'test/deploySmoke.test.js',
       ],
     },
   }),
