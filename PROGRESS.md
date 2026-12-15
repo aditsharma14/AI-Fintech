@@ -87,7 +87,7 @@ Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B
 - [x] Q8 load levels + next bottleneck measured (docs/scaling.md); MongoDB is next, API replicas option added
 - [ ] Q9 game day + postmortem
 - [x] Q10 docs/DESIGN.md (claims link to code and tests), CI link check scripts/check-doc-links.mjs
-- [ ] Q11 refactor pass
+- [~] Q11 refactor pass: measured only, no further refactor (D66: 36 functions over a stricter bar in 28 files; limits already CI-enforced at zero violations)
 - [ ] Q12 wrap up and final report
 
 ### Needs owner
