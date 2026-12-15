@@ -16,7 +16,7 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 - [~] **S8**: Razorpay test-mode adapter + contract tests (`backend/src/lib/razorpay.js`, 19 tests, fixtures are documented-shape, not recorded; CI run 49490171545 green). Live e2e skipped: keys needed. Not wired into the API (steps in `docs/razorpay.md`)
 - [~] **S9**: Deployment as code, files built, unexercised: owner accounts needed (`render.yaml`/`fly.toml`, `.github/workflows/deploy.yml`, `docs/deploy.md`, uptime workflow)
 - [ ] **S10**: Multi-merchant load (1k merchants Zipf-skewed, 3 load levels, per-container CPU, compare single-merchant)
-- [ ] **S11**: Observability: request correlation (`traceparent` module + design note + S-entry + wiring proposal)
+- [x] **S11** (docs/sde3/tracing.md, backend/test/traceCorrelation.test.js): Observability: request correlation (`traceparent` module + design note + S-entry + wiring proposal)
 - [ ] **S12**: Security review pack (`docs/security/review-2026-12.md`, proof test files, semgrep CI workflow)
 - [x] **S13**: Ownership and defence pack (`docs/sde3/defence.md`, 40 staff-level Q&A with exact `file::symbol`, test pointers, weak spots, `[MUST KNOW COLD]` markers)
 - [ ] **S14**: Wrap up (`docs/sde3/STATUS.md` final, `docs/sde3/README.md`, green CI, push)
