@@ -48,6 +48,8 @@ const schema = z.object({
     .number()
     .int()
     .default(15 * 60),
+  // A refresh token rotated this recently and presented again is a lost response (a navigation aborted it), not theft (D62).
+  REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).max(60).default(10),
   REFRESH_TOKEN_TTL_SECONDS: z.coerce
     .number()
     .int()

@@ -5,6 +5,7 @@ import bcrypt from 'bcrypt';
 import { startTestApp, stopTestApp, registerMerchant, setCookies } from './helpers/testApp.js';
 import { vi } from 'vitest';
 import { User } from '../src/models/user.js';
+import { RefreshToken } from '../src/models/refreshToken.js';
 
 /** @type {import('express').Express} */
 let app;
@@ -104,7 +105,37 @@ describe('register / login', () => {
   });
 });
 
+/** Pretend the rotations happened `seconds` ago. @param {string} merchantId @param {number} seconds */
+const ageRotations = (merchantId, seconds) =>
+  RefreshToken.updateMany(
+    { merchantId, revokedAt: { $ne: null } },
+    { $set: { revokedAt: new Date(Date.now() - seconds * 1000) } },
+  );
+
 describe('refresh rotation', () => {
+  it('a rotated token presented again within the grace window is a lost response, not theft: it gets a fresh token and the session lives', async () => {
+    const m = await registerMerchant(app);
+    const first = m.cookie[0].split(';')[0];
+    const rotated = await request(app).post('/api/v1/auth/refresh').set('Cookie', first);
+    expect(rotated.status).toBe(200);
+    // The browser never saw that response (navigation aborted it), so it retries with the old cookie.
+    const retry = await request(app).post('/api/v1/auth/refresh').set('Cookie', first);
+    expect(retry.status).toBe(200);
+    expect(retry.body.data.accessToken).toBeTruthy();
+    expect(cookieOf(retry)).not.toBe(first);
+    expect(
+      (await request(app).post('/api/v1/auth/refresh').set('Cookie', cookieOf(retry))).status,
+    ).toBe(200);
+  });
+
+  it('after logout the grace window gives nothing: the old token is refused', async () => {
+    const m = await registerMerchant(app);
+    const first = m.cookie[0].split(';')[0];
+    const rotated = await request(app).post('/api/v1/auth/refresh').set('Cookie', first);
+    await request(app).post('/api/v1/auth/logout').set('Cookie', cookieOf(rotated)).expect(200);
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', first).expect(401);
+  });
+
   it('rotates the refresh token and detects reuse of the old one', async () => {
     const m = await registerMerchant(app);
     const first = m.cookie[0].split(';')[0];
@@ -114,6 +145,7 @@ describe('refresh rotation', () => {
     const second = cookieOf(rotated);
     expect(second).not.toBe(first);
 
+    await ageRotations(m.merchantId, 60); // past the reuse grace window: this is no longer a benign retry
     const replay = await request(app).post('/api/v1/auth/refresh').set('Cookie', first);
     expect(replay.status).toBe(401);
     // Reuse revoked the whole family, so the legitimately rotated token is dead too.
@@ -143,6 +175,7 @@ describe('refresh rotation', () => {
     const first = m.cookie[0].split(';')[0];
     const rotated = await request(app).post('/api/v1/auth/refresh').set('Cookie', first);
     const newAccess = rotated.body.data.accessToken;
+    await ageRotations(m.merchantId, 60); // past the reuse grace window
     await request(app).post('/api/v1/auth/refresh').set('Cookie', first).expect(401); // replay
     await request(app)
       .get('/api/v1/ledger/balances')

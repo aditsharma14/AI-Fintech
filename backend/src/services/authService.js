@@ -103,9 +103,10 @@ export async function login(config, input) {
 export async function refresh(config, rawToken) {
   if (!rawToken) throw unauthorized('Missing refresh token');
   const tokenHash = sha256(rawToken);
-  const claimed = await repo.claimRefreshToken(tokenHash);
+  const claimed =
+    (await repo.claimRefreshToken(tokenHash)) ?? (await benignReuse(config, tokenHash));
   if (!claimed) {
-    // A rotated token being presented again means it may have been stolen: kill the whole family.
+    // A rotated token being presented again after the grace window means it may have been stolen: kill the whole family.
     const existing = await repo.findRefreshToken(tokenHash);
     if (existing) await repo.revokeFamily(existing.familyId, config.ACCESS_TOKEN_TTL_SECONDS);
     throw unauthorized('Invalid refresh token');
@@ -114,6 +115,19 @@ export async function refresh(config, rawToken) {
   if (!user) throw unauthorized('Invalid refresh token');
   const tokens = await issueTokens(config, user, claimed.familyId);
   return { ...tokens, user: publicUser(user) };
+}
+
+/**
+ * A token rotated a moment ago whose family is still alive: the client never received the response (a navigation aborted it).
+ * Returns the token record so the caller can issue the next token in the same family, or null when it is not such a case.
+ * @param {Config} config @param {string} tokenHash
+ */
+async function benignReuse(config, tokenHash) {
+  const existing = await repo.findRefreshToken(tokenHash);
+  if (!existing?.revokedAt || existing.expiresAt <= new Date()) return null;
+  const ageMs = Date.now() - existing.revokedAt.getTime();
+  if (ageMs >= config.REFRESH_REUSE_GRACE_SECONDS * 1000) return null;
+  return (await repo.isFamilyRevoked(existing.familyId)) ? null : existing;
 }
 
 /** @param {Config} config @param {string | undefined} rawToken */
