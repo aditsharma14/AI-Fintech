@@ -32,6 +32,8 @@ jobs:
         working-directory: backend
         shell: bash
         run: npx stryker run ${{ inputs.fresh && '--force' || '' }} 2>&1 | tee ../.stryker-ci.log
+      - name: Every module at 90 % or more (scripts/check-mutation-scores.mjs)
+        run: node scripts/check-mutation-scores.mjs backend/reports/mutation/mutation.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Score summary
         if: always()
         run: grep -E "All files|ledgerService|paymentStateMachine|refundService|settlementService|webhookService|idempotency|rateLimit|ssrf" .stryker-ci.log | tail -20 >> "$GITHUB_STEP_SUMMARY" || true

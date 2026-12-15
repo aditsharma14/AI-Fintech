@@ -26,3 +26,4 @@ reports/lighthouse/
 .cov-*
 .mut-blocks.json
 ai/.coverage
+.art/
