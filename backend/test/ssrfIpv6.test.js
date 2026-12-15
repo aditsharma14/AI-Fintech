@@ -1,5 +1,6 @@
 // IPv6 parsing in the SSRF guard: embedded IPv4 tails with multi-digit octets in every position, "::" expansion and the two
 // reserved ranges. Written from Stryker survivors in ssrf.js (docs/sde3/mutation.md).
+import net from 'node:net';
 import { describe, it, expect } from 'vitest';
 import { isBlockedIp } from '../src/lib/ssrf.js';
 
@@ -33,5 +34,32 @@ describe('isBlockedIp, "::" expansion and reserved ranges', () => {
     ['ee80::1', false], // link-local pattern with the first byte off
   ])('%s -> blocked=%s', (ip, blocked) => {
     expect(isBlockedIp(ip)).toBe(blocked);
+  });
+});
+
+describe('isBlockedIp never parses a malformed literal as IPv6', () => {
+  // v6Bytes is reached only when net.isIP(ip) === 6 (ssrf.js, isBlockedIp), so it only ever sees valid IPv6 text. These inputs
+  // are what a parser could choke on; net.isIP rejects every one, and isBlockedIp then fails closed.
+  it.each([
+    '::ffff:1.2.3.4.5',
+    '::ffff:999.1.1.1',
+    '1::2::3',
+    'gggg::1',
+    '::ffff:1.2.3',
+    '1.2.3.4:80',
+    '[::1]',
+    '',
+    ' ::1',
+    '::1 ',
+    '12345::1',
+  ])('%j is not an IP and is blocked', (ip) => {
+    expect(net.isIP(ip)).toBe(0);
+    expect(isBlockedIp(ip)).toBe(true);
+  });
+
+  it('a zone id is stripped before the embedded IPv4 tail is read, so the tail is always last', () => {
+    expect(net.isIP('::ffff:10.0.0.1%eth0')).toBe(6);
+    expect(isBlockedIp('::ffff:10.0.0.1%eth0')).toBe(true);
+    expect(isBlockedIp('::ffff:8.8.8.8%eth0')).toBe(false);
   });
 });
