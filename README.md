@@ -1,5 +1,7 @@
 # AEGIS Lite
 
+> **Live app: not deployed** (needs owner accounts, see [docs/sde3/STATUS.md](docs/sde3/STATUS.md)). **Demo: not live yet** (GitHub Pages not enabled). Everything below is measured locally or in CI; the evidence table is under [Evidence summary](#evidence-summary).
+
 [![ci](https://github.com/aditsharma14/AI-Fintech/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aditsharma14/AI-Fintech/actions/workflows/ci.yml)
 
 A payment orchestration platform for an Indian D2C brand or marketplace: it takes payments through three (mock) gateways,
@@ -59,7 +61,7 @@ Measured numbers with their source. CI run ids are GitHub Actions runs on `main`
 
 | Area                                            | Before                                | After                                                                                      | Source                                                                                      |
 | ----------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| Mutation score (Stryker, backend logic modules) | 63.70 %                               | 93.93 %, every gated module >= 90 %                                                        | run 49513867856, [docs/sde3/mutation.md](docs/sde3/mutation.md)                             |
+| Mutation score (Stryker, backend logic modules) | 63.70 %                               | 94.59 %, every gated module >= 90 %                                                        | run 49562785528 (f8149da), [docs/sde3/mutation.md](docs/sde3/mutation.md)                   |
 | Backend coverage (lines / branches)             | 94.4 / 82.8 %                         | 98.56 / 90.54 % (gate 98 / 90)                                                             | ci run 49525526121                                                                          |
 | Explicit `any` in backend source                | 22                                    | 0 (ratchet at 0)                                                                           | `scripts/check-no-any.mjs`                                                                  |
 | `mypy --strict` on `ai/`                        | 853 errors                            | 0 (CI gate)                                                                                | ci run 49525526121, D65                                                                     |
