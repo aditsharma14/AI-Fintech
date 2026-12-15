@@ -59,3 +59,27 @@ Runs hourly per gateway over one day's file, loading the file in memory; fine fo
 ## What was not measured
 
 Multi-merchant throughput, sustained (hours) runs, memory growth, Mongo failover under load, a real gateway's latency, multi-worker behaviour, and any run on production-like hardware.
+
+## Multi-merchant load (S10, measured 2026-12-15)
+
+Same stack, VM and request counts as the single-merchant runs above (one API replica, balance snapshots on, 4 vCPU shared with the load generator, 2000 requests per write scenario), but traffic comes from 1000 registered merchants with Zipf-skewed weights (exponent 1.1, `bench/multi.mjs`). In each run roughly 415 merchants received traffic; the hottest merchant got 18 to 20 % of requests and the top 10 about 49 to 50 %. Workflow run 49528173401; raw data `bench/results/*multi1000*.json` and per-container CPU in `bench/results/docker-stats-m1000-c*.txt`. One run per level: expect noise of the order seen between earlier runs.
+
+| Connections | Scenario        | Single merchant (req/s, p99 ms) | 1k merchants, Zipf (req/s, p99 ms) |
+| ----------: | --------------- | ------------------------------: | ---------------------------------: |
+|           8 | payment create  |                        118, 167 |                           133, 116 |
+|           8 | webhook capture |                         69, 249 |                           105, 232 |
+|           8 | balance read    |                         379, 54 |                            389, 50 |
+|          32 | payment create  |                        133, 455 |                           143, 518 |
+|          32 | webhook capture |                         83, 603 |                           118, 422 |
+|          32 | balance read    |                        402, 150 |                           474, 148 |
+|         128 | payment create  |                       133, 1181 |                          167, 1038 |
+|         128 | webhook capture |                        83, 2020 |                          118, 1750 |
+|         128 | balance read    |                        425, 497 |                           544, 429 |
+
+No errors and no non-2xx in any run; after each run every merchant that had traffic (412 to 423) had a balanced ledger.
+
+Reading it, with the limits stated:
+
+- Spreading load over merchants gave 12 to 42 % more webhook-capture throughput than one merchant at the same concurrency (e.g. 118 against 83 req/s at 128 connections) and no worse tail latency. That is consistent with the per-merchant balance-document contention that [RFC-001](rfcs/RFC-001-mongo-write-scaling.md) describes, but this run does not isolate the cause, so it is not proof of it. The skew was heavy (the top merchant took about a fifth of traffic), yet the hot merchant did not stop the others.
+- Mean per-container CPU at 128 connections (docker stats, percent of one core, sampled every 2 s): API about 134 %, MongoDB about 128 %, AI service about 76 %, worker about 15 %. Against the single-merchant run at the same level (API about 82 %, MongoDB about 172 %), the API does more work per second and MongoDB less, so the bottleneck sits closer to the API process than in the single-merchant case. The AI service at about 70 to 76 % at every level is notable: risk scoring runs on the same VM and competes for CPU.
+- Not measured: more than one API replica with many merchants, repeat runs for variance, or any run off a shared VM. Absolute numbers are low and noisy because everything shares 4 vCPUs.

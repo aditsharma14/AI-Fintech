@@ -1,0 +1,84 @@
+{
+  "label": "github-actions-multi1000-snapshots-on-api1-c8",
+  "takenAt": "2026-12-15T11:22:54.169Z",
+  "target": "http://localhost:8080",
+  "machine": {
+    "platform": "linux 7.0.0-1020-azure",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "logicalCpus": 4,
+    "memoryGiB": 15.6,
+    "node": "v24.22.3",
+    "note": "GitHub-hosted ubuntu runner; docker compose stack (mongo, api, worker, mockgw, ai, nginx) and the load generator share the same VM"
+  },
+  "config": {
+    "connections": 8,
+    "requestsPerWrite": 2000,
+    "merchants": 1000,
+    "zipfExponent": 1.1,
+    "skew": {
+      "merchantsWithTraffic": 416,
+      "hottestMerchantShare": 0.182,
+      "top10Share": 0.4885
+    }
+  },
+  "results": [
+    {
+      "name": "payment_create",
+      "connections": 8,
+      "durationSeconds": 15.01,
+      "requests": 2000,
+      "throughputRps": 133.34,
+      "latencyMs": {
+        "mean": 55.48,
+        "p50": 53,
+        "p90": 75,
+        "p97_5": 92,
+        "p99": 116,
+        "max": 190
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0
+    },
+    {
+      "name": "webhook_ingest_capture",
+      "connections": 8,
+      "durationSeconds": 19.01,
+      "requests": 2000,
+      "throughputRps": 105.27,
+      "latencyMs": {
+        "mean": 72.26,
+        "p50": 64,
+        "p90": 100,
+        "p97_5": 144,
+        "p99": 232,
+        "max": 416
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0
+    },
+    {
+      "name": "ledger_balances_read",
+      "connections": 8,
+      "durationSeconds": 10.01,
+      "requests": 3890,
+      "throughputRps": 389,
+      "latencyMs": {
+        "mean": 20.02,
+        "p50": 18,
+        "p90": 30,
+        "p97_5": 41,
+        "p99": 50,
+        "max": 125
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0
+    }
+  ],
+  "postRunChecks": {
+    "merchantsChecked": 416,
+    "merchantsUnbalanced": 0
+  }
+}
