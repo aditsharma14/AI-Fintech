@@ -211,3 +211,43 @@ def test_ollama_retries_a_transient_server_error_and_reports_the_body_when_it_pe
     monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout: (_ for _ in ()).throw(urllib.error.HTTPError(req.full_url, 500, "boom", {}, io.BytesIO(b'{"error":"model runner stopped"}'))))
     with pytest.raises(LLMProviderError, match="model runner stopped"):
         OllamaProvider().complete("s", "p")
+
+
+def test_ollama_sends_an_explicit_context_window_and_output_cap(monkeypatch):
+    import json as _json
+
+    from llm.provider import OllamaProvider
+
+    sent = {}
+
+    class Ok:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"message": {"content": "{}"}}'
+
+    def capture(req, timeout):
+        sent.update(_json.loads(req.data))
+        return Ok()
+
+    monkeypatch.setattr("urllib.request.urlopen", capture)
+    OllamaProvider().complete("s", "p")
+    assert sent["options"]["num_ctx"] >= 8192 and 0 < sent["options"]["num_predict"] <= 2048 and sent["options"]["temperature"] == 0
+
+
+def test_ollama_repeat_limit_abort_is_an_invalid_reply_not_a_server_failure(monkeypatch):
+    import io
+    import urllib.error
+
+    from llm.provider import OllamaProvider
+
+    def abort(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 500, "x", {}, io.BytesIO(b'{"error":"prediction aborted, token repeat limit reached"}'))
+
+    monkeypatch.setattr("urllib.request.urlopen", abort)
+    monkeypatch.setattr("time.sleep", lambda s: (_ for _ in ()).throw(AssertionError("must not retry or wait")))
+    assert OllamaProvider().complete("s", "p").text == ""

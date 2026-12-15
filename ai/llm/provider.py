@@ -73,6 +73,10 @@ class _ServerError(Exception):
     """An HTTP 5xx from Ollama (retried)."""
 
 
+class _RepeatAbort(Exception):
+    """Ollama stopped a reply that was stuck repeating tokens."""
+
+
 class OllamaProvider:
     """A local Ollama server (default model qwen2.5:7b-instruct, embeddings nomic-embed-text). Free, runs on the developer's machine."""
 
@@ -101,7 +105,10 @@ class OllamaProvider:
                 return json.loads(res.read())
         except urllib.error.HTTPError as e:
             if e.code >= 500:
-                raise _ServerError(e.code, e.read()[:300].decode("utf-8", "replace")) from e
+                detail = e.read()[:300].decode("utf-8", "replace")
+                if "repeat limit" in detail:
+                    raise _RepeatAbort(detail) from e
+                raise _ServerError(e.code, detail) from e
             raise LLMProviderError(f"ollama rejected the request: HTTP {e.code}") from e
         except (socket.timeout, TimeoutError) as e:
             raise LLMTimeout(f"ollama did not answer within {self.timeout}s") from e
@@ -113,10 +120,13 @@ class OllamaProvider:
             raise LLMProviderError(f"ollama failed: {e}") from e
 
     def complete(self, system, prompt, **kw):
-        body = self._post(
-            "/api/chat",
-            {"model": self.model, "stream": False, "format": "json", "options": {"temperature": 0}, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]},
-        )
+        try:
+            body = self._post(
+                "/api/chat",
+                {"model": self.model, "stream": False, "format": "json", "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 1024}, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]},
+            )
+        except _RepeatAbort:  # a degenerate loop is a bad reply (counted and retried by the client), not an outage
+            return LLMResponse("", 0, 0)
         try:
             return LLMResponse(body["message"]["content"], int(body.get("prompt_eval_count", 0)), int(body.get("eval_count", 0)))
         except (KeyError, TypeError) as e:
