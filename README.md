@@ -129,6 +129,22 @@ Measured 2026-12-15 on `llama3.1:latest` (8B, CPU, Ollama) with `nomic-embed-tex
 | Evidence packs, 20                 | fabrication rate 0.0, every pack has claims                                                            |
 | Agent, 20 scenarios                | root-cause accuracy **0.35**, tool-call validity 1.0, 3 unusable replies (weak; the agent is advisory) |
 
+### Model comparison (same 50 questions and 20 scenarios, no prompt changes)
+
+| Measure                       | llama3.1 8B | qwen2.5 7B instruct |
+| ----------------------------- | ----------: | ------------------: |
+| RAG groundedness              |       0.977 |               0.905 |
+| RAG answer rate               |       0.976 |               0.952 |
+| "I don't know" accuracy       |         1.0 |                 1.0 |
+| Agent root-cause accuracy     |        0.35 |                0.40 |
+| Agent tool-call validity      |         1.0 |               0.992 |
+| Agent unusable replies        |           3 |                   1 |
+| Evidence-pack fabrication     |         0.0 |                 0.0 |
+| Retries / validation failures |     15 / 18 |               0 / 0 |
+| Timeouts                      |           0 |                   1 |
+
+qwen2.5 report: `ai/reports/ollama_2026-12-15_qwen2.5-7b-instruct.json`. Retrieval numbers are identical (the embedding model is the same). The serving model stays llama3.1 (D68). One run per model: a difference of 0.05 on the agent is one scenario.
+
 ## Known limitations
 
 - Compose is proven only by the CI smoke run on Linux (the author has no local Docker). `CHAOS=true`, the `flakypay`/`upislow` gateways and a full browser session through the SPA are not covered by it.
