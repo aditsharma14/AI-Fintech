@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "BAD_REQUEST_ERROR",
+    "description": "The amount must be atleast INR 1.00",
+    "source": "business",
+    "step": "payment_initiation",
+    "reason": "input_validation_failed"
+  }
+}

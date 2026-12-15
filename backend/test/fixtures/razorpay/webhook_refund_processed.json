@@ -1,0 +1,34 @@
+{
+  "_source": "documented shape of the Razorpay API (razorpay.com/docs/api), NOT recorded from a live account; ids are synthetic. Replace with redacted live recordings from scripts/razorpay-e2e.mjs when keys exist.",
+  "entity": "event",
+  "account_id": "acc_Syn",
+  "event": "refund.processed",
+  "contains": [
+    "refund",
+    "payment"
+  ],
+  "payload": {
+    "refund": {
+      "entity": {
+        "id": "rfnd_Syn000000001",
+        "entity": "refund",
+        "amount": 10000,
+        "payment_id": "pay_Syn000000002",
+        "receipt": "ref_syn_1",
+        "status": "processed"
+      }
+    },
+    "payment": {
+      "entity": {
+        "id": "pay_Syn000000002",
+        "entity": "payment",
+        "amount": 49900,
+        "currency": "INR",
+        "status": "captured",
+        "order_id": "order_Syn0000000001",
+        "method": "upi"
+      }
+    }
+  },
+  "created_at": 1765000200
+}

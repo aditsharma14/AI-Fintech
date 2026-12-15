@@ -1,0 +1,18 @@
+{
+  "_source": "documented shape of the Razorpay API (razorpay.com/docs/api), NOT recorded from a live account; ids are synthetic. Replace with redacted live recordings from scripts/razorpay-e2e.mjs when keys exist.",
+  "entity": "event",
+  "account_id": "acc_Syn",
+  "event": "order.paid",
+  "contains": [
+    "order"
+  ],
+  "payload": {
+    "order": {
+      "entity": {
+        "id": "order_Syn0000000001",
+        "status": "paid"
+      }
+    }
+  },
+  "created_at": 1765000200
+}

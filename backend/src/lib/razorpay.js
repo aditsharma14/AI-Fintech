@@ -1,0 +1,162 @@
+// Razorpay (test mode) adapter behind the GatewayClient interface. Not wired into the API by default: see docs/razorpay.md.
+// Our payment id is the order `receipt`; the Razorpay ORDER id is our gatewayPaymentId (it exists before the customer pays,
+// and every payment attempt on the order carries it), so webhooks and refunds resolve back to one stable id.
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { GatewayError } from './errors.js';
+import { traceHeaders } from './trace.js';
+
+const BASE_URL = 'https://api.razorpay.com';
+const CHECKOUT_URL = 'https://api.razorpay.com/v1/checkout/embedded';
+const MAX_RECEIPT = 40; // Razorpay's limit
+
+/** @typedef {import('./gatewayClient.js').GatewayClient} GatewayClient */
+/** @typedef {{ keyId: string, keySecret: string, baseUrl?: string, timeoutMs?: number, fetchImpl?: typeof fetch }} RazorpayOptions */
+
+/** @param {number} status */
+const outcomeForStatus = (status) =>
+  status >= 400 && status < 500 && status !== 429 ? 'rejected' : 'unknown';
+
+/**
+ * One request. A 4xx (other than 429) means Razorpay definitely did nothing; everything else that is not a clean answer
+ * is unknown. The credentials never appear in a thrown error.
+ * @param {RazorpayOptions} o @param {string} method @param {string} path @param {unknown} [body]
+ */
+async function send(o, method, path, body) {
+  const auth = Buffer.from(`${o.keyId}:${o.keySecret}`).toString('base64');
+  let res;
+  try {
+    res = await (o.fetchImpl ?? fetch)(`${o.baseUrl ?? BASE_URL}${path}`, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Basic ${auth}`,
+        ...traceHeaders(),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(o.timeoutMs ?? 5000),
+    });
+  } catch {
+    throw new GatewayError('unknown');
+  }
+  if (!res.ok) throw new GatewayError(outcomeForStatus(res.status));
+  try {
+    return await res.json();
+  } catch {
+    throw new GatewayError('unknown');
+  }
+}
+
+/** @param {any} collection @returns {any[]} */
+const itemsOf = (collection) => (Array.isArray(collection?.items) ? collection.items : []);
+
+/** What the order's payments say, as our status words. An unrecognised status is unknown rather than a guess. @param {any[]} payments */
+function statusOfPayments(payments) {
+  const known = new Set(['created', 'authorized', 'captured', 'refunded', 'failed']);
+  if (payments.some((p) => !known.has(p?.status))) throw new GatewayError('unknown');
+  // `refunded` means it was captured and then fully refunded; refund state is tracked on our side.
+  return payments.some((p) => p.status === 'captured' || p.status === 'refunded')
+    ? 'captured'
+    : 'pending';
+}
+
+/** @param {RazorpayOptions} o @param {string} orderId */
+const paymentsOf = async (o, orderId) =>
+  itemsOf(await send(o, 'GET', `/v1/orders/${encodeURIComponent(orderId)}/payments`));
+
+/** @param {RazorpayOptions} o @returns {GatewayClient} */
+export function createRazorpayClient(o) {
+  return {
+    async createPayment({ paymentId, amount, currency }) {
+      if (paymentId.length > MAX_RECEIPT) throw new GatewayError('rejected');
+      const order = await send(o, 'POST', '/v1/orders', { amount, currency, receipt: paymentId });
+      if (typeof order?.id !== 'string') throw new GatewayError('unknown');
+      return {
+        gatewayPaymentId: order.id,
+        checkoutUrl: `${CHECKOUT_URL}?order_id=${encodeURIComponent(order.id)}&key_id=${encodeURIComponent(o.keyId)}`,
+      };
+    },
+    async getStatus(_gateway, gatewayPaymentId) {
+      return { status: statusOfPayments(await paymentsOf(o, gatewayPaymentId)) };
+    },
+    async findPayment({ reference }) {
+      const [order] = itemsOf(
+        await send(o, 'GET', `/v1/orders?receipt=${encodeURIComponent(reference)}`),
+      );
+      if (!order) return { status: 'not_found' };
+      return {
+        status: 'found',
+        gatewayPaymentId: order.id,
+        checkoutUrl: `${CHECKOUT_URL}?order_id=${encodeURIComponent(order.id)}&key_id=${encodeURIComponent(o.keyId)}`,
+      };
+    },
+    async createRefund({ gatewayPaymentId, amount, reference }) {
+      const paid = (await paymentsOf(o, gatewayPaymentId)).find((p) => p.status === 'captured');
+      if (!paid) throw new GatewayError('rejected'); // nothing captured, nothing to refund
+      const refund = await send(o, 'POST', `/v1/payments/${encodeURIComponent(paid.id)}/refund`, {
+        amount,
+        receipt: reference,
+      });
+      if (typeof refund?.id !== 'string') throw new GatewayError('unknown');
+      return { refundId: refund.id };
+    },
+    async getRefundStatus({ reference }) {
+      const match = itemsOf(await send(o, 'GET', '/v1/refunds?count=100')).find(
+        (r) => r.receipt === reference,
+      );
+      if (!match) return { status: 'not_found' };
+      if (match.status !== 'processed') throw new GatewayError('unknown'); // pending or failed: not an outcome yet
+      return { status: 'processed', refundId: match.id };
+    },
+  };
+}
+
+/**
+ * Razorpay signs the raw body with the webhook secret: hex HMAC-SHA256 in `X-Razorpay-Signature`. Pass two secrets while rotating.
+ * @param {string | string[]} secrets @param {string | undefined} signature @param {string} rawBody
+ * @returns {{ ok: true } | { ok: false, reason: 'missing' | 'malformed' | 'mismatch' }}
+ */
+export function verifyRazorpaySignature(secrets, signature, rawBody) {
+  if (!signature) return { ok: false, reason: 'missing' };
+  if (!/^[0-9a-f]{64}$/i.test(signature)) return { ok: false, reason: 'malformed' };
+  const given = Buffer.from(signature, 'hex');
+  const matches = [secrets]
+    .flat()
+    .some((s) => timingSafeEqual(createHmac('sha256', s).update(rawBody).digest(), given));
+  return matches ? { ok: true } : { ok: false, reason: 'mismatch' };
+}
+
+/** @param {string} id @param {string} type @param {any} payment */
+const paymentEvent = (id, type, payment) => ({
+  id,
+  type,
+  data: { gatewayPaymentId: payment.order_id, amount: payment.amount, currency: payment.currency },
+});
+
+/** @param {string} id @param {any} payment @param {any} refund */
+const refundEvent = (id, payment, refund) =>
+  refund?.id
+    ? {
+        id,
+        type: 'refund.processed',
+        data: {
+          gatewayPaymentId: payment.order_id,
+          refundId: refund.id,
+          reference: refund.receipt,
+          amount: refund.amount,
+        },
+      }
+    : null;
+
+/**
+ * Maps a Razorpay webhook body to the event shape the webhook service already handles, or null when we do not act on it.
+ * @param {string} eventId the `X-Razorpay-Event-Id` header @param {any} body
+ */
+export function mapRazorpayEvent(eventId, body) {
+  const payment = body?.payload?.payment?.entity;
+  if (typeof payment?.order_id !== 'string') return null;
+  if (body.event === 'payment.captured' || body.event === 'payment.failed')
+    return paymentEvent(eventId, body.event, payment);
+  if (body.event === 'refund.processed')
+    return refundEvent(eventId, payment, body.payload.refund?.entity);
+  return null;
+}

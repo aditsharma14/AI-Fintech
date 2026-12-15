@@ -1,0 +1,14 @@
+{
+  "_source": "documented shape of the Razorpay API (razorpay.com/docs/api), NOT recorded from a live account; ids are synthetic. Replace with redacted live recordings from scripts/razorpay-e2e.mjs when keys exist.",
+  "id": "order_Syn0000000001",
+  "entity": "order",
+  "amount": 49900,
+  "amount_paid": 0,
+  "amount_due": 49900,
+  "currency": "INR",
+  "receipt": "pay_syn_1",
+  "status": "created",
+  "attempts": 0,
+  "notes": [],
+  "created_at": 1765000000
+}

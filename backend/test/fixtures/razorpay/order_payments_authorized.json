@@ -1,0 +1,16 @@
+{
+  "_source": "documented shape of the Razorpay API (razorpay.com/docs/api), NOT recorded from a live account; ids are synthetic. Replace with redacted live recordings from scripts/razorpay-e2e.mjs when keys exist.",
+  "entity": "collection",
+  "count": 1,
+  "items": [
+    {
+      "id": "pay_Syn000000003",
+      "entity": "payment",
+      "amount": 49900,
+      "currency": "INR",
+      "status": "authorized",
+      "order_id": "order_Syn0000000001",
+      "method": "upi"
+    }
+  ]
+}

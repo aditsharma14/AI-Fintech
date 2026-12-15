@@ -1,0 +1,27 @@
+{
+  "_source": "documented shape of the Razorpay API (razorpay.com/docs/api), NOT recorded from a live account; ids are synthetic. Replace with redacted live recordings from scripts/razorpay-e2e.mjs when keys exist.",
+  "entity": "collection",
+  "count": 2,
+  "items": [
+    {
+      "id": "pay_Syn000000001",
+      "entity": "payment",
+      "amount": 49900,
+      "currency": "INR",
+      "status": "failed",
+      "order_id": "order_Syn0000000001",
+      "method": "upi",
+      "error_code": "BAD_REQUEST_ERROR"
+    },
+    {
+      "id": "pay_Syn000000002",
+      "entity": "payment",
+      "amount": 49900,
+      "currency": "INR",
+      "status": "captured",
+      "order_id": "order_Syn0000000001",
+      "method": "upi",
+      "captured": true
+    }
+  ]
+}
