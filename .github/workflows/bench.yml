@@ -9,6 +9,9 @@ on:
       api_replicas:
         description: 'API replicas behind nginx (1 = the default stack)'
         default: '1'
+      merchants:
+        description: 'Merchants for a Zipf-skewed multi-merchant run (bench/multi.mjs); 0 = the single-merchant run'
+        default: '0'
 jobs:
   bench:
     runs-on: ubuntu-24.04
@@ -26,6 +29,7 @@ jobs:
           echo "WEBHOOK_SECRET_FLAKYPAY=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           echo "WEBHOOK_SECRET_UPISLOW=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           echo "RL_WEBHOOK_GATEWAY_LIMIT=100000000" >> "$GITHUB_ENV"
+          echo "RL_REGISTER_IP_LIMIT=100000000" >> "$GITHUB_ENV"
           echo "BALANCE_SNAPSHOTS=${{ inputs.snapshots }}" >> "$GITHUB_ENV"
       - name: Start the stack
         run: |
@@ -38,9 +42,13 @@ jobs:
       - name: Three load levels (8, 32, 128 connections) against the same stack
         run: |
           for c in 8 32 128; do
-            (while true; do docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} mem={{.MemUsage}}' >> bench/results/docker-stats-c$c.txt; sleep 2; done) &
+            (while true; do docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} mem={{.MemUsage}}' >> bench/results/docker-stats-m${{ inputs.merchants }}-c$c.txt; sleep 2; done) &
             sampler=$!
-            BENCH_CONNECTIONS=$c BENCH_LABEL=github-actions-snapshots-${{ inputs.snapshots }}-api${{ inputs.api_replicas }}-c$c npm --prefix bench run bench
+            if [ '${{ inputs.merchants }}' != '0' ]; then
+              BENCH_MERCHANTS=${{ inputs.merchants }} BENCH_CONNECTIONS=$c BENCH_LABEL=github-actions-multi${{ inputs.merchants }}-snapshots-${{ inputs.snapshots }}-api${{ inputs.api_replicas }}-c$c node bench/multi.mjs
+            else
+              BENCH_CONNECTIONS=$c BENCH_LABEL=github-actions-snapshots-${{ inputs.snapshots }}-api${{ inputs.api_replicas }}-c$c npm --prefix bench run bench
+            fi
             kill $sampler
           done
         env:
