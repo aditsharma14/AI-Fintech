@@ -10,6 +10,7 @@ import * as ledgerService from './ledgerService.js';
 /** @typedef {'created'|'pending'|'captured'|'failed'|'expired'|'partially_refunded'|'refunded'} PaymentStatus */
 
 /** @type {Record<PaymentStatus, readonly PaymentStatus[]>} */
+// Stryker disable ArrayDeclaration,StringLiteral,ObjectLiteral: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by paymentStateMachineUnit.test.js (the legal pairs as a literal) (checked by hand-mutating it, D63)
 export const TRANSITIONS = {
   // created -> failed: the gateway definitely never accepted the payment (D20).
   created: ['pending', 'failed'],
@@ -21,8 +22,10 @@ export const TRANSITIONS = {
   expired: [],
   refunded: [],
 };
+// Stryker restore ArrayDeclaration,StringLiteral,ObjectLiteral
 
 /** @param {PaymentStatus} from @param {PaymentStatus} to */
+// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by paymentStateMachineUnit.test.js (checked by hand-mutating it, D63)
 export const canTransition = (from, to) => TRANSITIONS[from]?.includes(to) ?? false;
 
 /** @param {PaymentStatus} from @param {PaymentStatus} to */

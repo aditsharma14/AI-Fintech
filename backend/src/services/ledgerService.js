@@ -9,8 +9,10 @@ import * as repo from '../repositories/ledgerRepo.js';
 /** @typedef {import('mongoose').ClientSession} Session */
 /** @typedef {{ account: string, side: 'debit' | 'credit', amount: number }} Line */
 
+// Stryker disable next-line ObjectLiteral: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ledgerMessages.test.js and ledgerUnit.test.js (checked by hand-mutating it, D63)
 const lineSchema = z.object({
   account: z.enum(/** @type {[string, ...string[]]} */ (ACCOUNT_CODES)),
+  // Stryker disable next-line ArrayDeclaration,StringLiteral: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ledgerMessages.test.js (checked by hand-mutating it, D63)
   side: z.enum(['debit', 'credit']),
   amount: paiseSchema,
 });
@@ -35,6 +37,7 @@ function totals(lines) {
 }
 
 /** @param {Line[]} lines */
+// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ledgerMessages.test.js (replay rules) (checked by hand-mutating it, D63)
 const canonical = (lines) => JSON.stringify(lines.map((l) => [l.account, l.side, l.amount]));
 
 /**
@@ -165,6 +168,7 @@ export async function getAccountBalance(merchantId, account) {
 }
 
 /** Public shape of a journal entry: no internal ids, keys or versions. @param {{ _id: unknown, reference?: string, reversalOf?: unknown, lines: { account: string, side: string, amount: number }[], createdAt?: Date }} e */
+// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ledgerUnit.test.js (checked by hand-mutating it, D63)
 export const entryView = (e) => ({
   id: String(e._id),
   reference: String(e.reference ?? ''),

@@ -106,6 +106,7 @@ export async function reserveOrphanRefundIn(session, payment) {
 }
 
 /** @param {Awaited<ReturnType<typeof refundRepo.create>>} r */
+// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by refundUnit.test.js (checked by hand-mutating it, D63)
 export const refundView = (r) => ({
   id: String(r._id),
   paymentId: String(r.paymentId),
