@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
+  "ignore": ["bench/**"],
   "ignoreDependencies": ["tailwindcss"],
   "workspaces": {
     ".": { "entry": ["scripts/*.mjs", "scripts/gameday/*.mjs"], "project": ["scripts/**/*.mjs"] },
