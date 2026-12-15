@@ -10,12 +10,12 @@ export default defineConfig({
     testTimeout: 30000,
     hookTimeout: 60000,
     env: { NODE_ENV: 'test' },
-    // Coverage gate (Q2, D58): a ratchet over the logic layers. Raise the floors as tests are added; the targets are 98% lines and 90% branches.
+    // Coverage gate (Q2, D58): a ratchet over the logic layers. Target reached (98% lines, 90% branches): do not lower.
     coverage: {
       provider: 'v8',
       include: ['src/services/**', 'src/lib/**'],
       reporter: ['text-summary', 'json-summary'],
-      thresholds: { lines: 94, branches: 82 },
+      thresholds: { lines: 98, branches: 90 },
     },
   },
 });
