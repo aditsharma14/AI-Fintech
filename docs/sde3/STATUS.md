@@ -25,13 +25,13 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 
 - Razorpay test keys: set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_TEST_ORDER_ID` to run `scripts/razorpay-e2e.mjs` (S8).
 - Render account, MongoDB Atlas M0, GitHub secrets `RENDER_DEPLOY_HOOK_URL`, `RENDER_API_KEY`, `RENDER_API_SERVICE_ID` and variable `DEPLOY_URL` to exercise deploy, rollback and uptime workflows (S9). GitHub Pages is not enabled.
-- `ollama pull qwen2.5:7b-instruct` for the preferred model in the A8/Q5 evals (only llama3.1 is installed).
 - Existing working tree has pre-existing uncommitted edits on `.github/workflows/{bench,ci,mutation}.yml` and untracked `.mut-blocks.json`, `backend/test/idempotencyUnit.test.js`, `backend/test/rateLimitUnit.test.js` (left untouched per ADD ONLY rule).
 
-- R2 (qwen2.5 evals): `ollama pull qwen2.5:7b-instruct` (not in `ollama list`; only llama3.1 8B, llama3.2 3B, qwen3 4B, gemma 2B installed).
 - R3 (Razorpay live test-mode run): `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `backend/.env` (none present).
 - R4/R5 (deploy, live load): GitHub secrets `RENDER_DEPLOY_HOOK_URL`, `RENDER_API_KEY`, `RENDER_API_SERVICE_ID` and variable `DEPLOY_URL` (`gh secret list` shows none).
 - R6 (Pages): enable GitHub Pages with Source "GitHub Actions" (`has_pages` is false).
+
+- Done, no owner action left: qwen2.5:7b-instruct evaluated next to llama3.1 and not adopted (D68, `ai/reports/ollama_2026-12-15_qwen2.5-7b-instruct.json`).
 
 ## Proposals
 
