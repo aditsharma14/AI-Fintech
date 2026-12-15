@@ -1,0 +1,360 @@
+{
+  "provider": "ollama",
+  "model": "llama3.1:latest",
+  "requestedModel": "llama3.1:latest",
+  "embedModel": "nomic-embed-text",
+  "date": "2026-12-15",
+  "agent": {
+    "scenarios": 20,
+    "root_cause_accuracy": 0.35,
+    "tool_call_validity": 1.0,
+    "avg_steps": 6.8,
+    "unusable_replies": 3,
+    "rows": [
+      {
+        "scenario": "created-intent",
+        "expected": "gateway_create_unresolved",
+        "got": "unusable_reply",
+        "ok": false,
+        "steps": 0,
+        "proposal": "none"
+      },
+      {
+        "scenario": "created-unknown",
+        "expected": "gateway_create_unresolved",
+        "got": "gateway_create_unresolved",
+        "ok": true,
+        "steps": 8,
+        "proposal": "escalate_to_gateway"
+      },
+      {
+        "scenario": "created-fresh-sent",
+        "expected": "no_fault_found",
+        "got": "gateway_rejected",
+        "ok": false,
+        "steps": 8,
+        "proposal": "escalate_to_gateway"
+      },
+      {
+        "scenario": "pending-silent",
+        "expected": "awaiting_gateway_confirmation",
+        "got": "no_fault_found",
+        "ok": false,
+        "steps": 8,
+        "proposal": "none"
+      },
+      {
+        "scenario": "pending-fresh",
+        "expected": "no_fault_found",
+        "got": "no_fault_found",
+        "ok": true,
+        "steps": 8,
+        "proposal": "none"
+      },
+      {
+        "scenario": "pending-deferred-hook",
+        "expected": "webhook_deferred",
+        "got": "webhook_deferred",
+        "ok": true,
+        "steps": 8,
+        "proposal": "wait_and_recheck"
+      },
+      {
+        "scenario": "captured-deferred-refund-hook",
+        "expected": "webhook_deferred",
+        "got": "refund_outcome_unknown",
+        "ok": false,
+        "steps": 8,
+        "proposal": "wait_and_recheck"
+      },
+      {
+        "scenario": "failed-rejected",
+        "expected": "gateway_rejected",
+        "got": "no_fault_found",
+        "ok": false,
+        "steps": 8,
+        "proposal": "none"
+      },
+      {
+        "scenario": "refund-unknown",
+        "expected": "refund_outcome_unknown",
+        "got": "refund_outcome_unknown",
+        "ok": true,
+        "steps": 8,
+        "proposal": "retry_outbox_delivery"
+      },
+      {
+        "scenario": "refund-pending-old",
+        "expected": "refund_call_incomplete",
+        "got": "refund_outcome_unknown",
+        "ok": false,
+        "steps": 8,
+        "proposal": "wait_and_recheck"
+      },
+      {
+        "scenario": "refund-pending-fresh",
+        "expected": "no_fault_found",
+        "got": "refund_outcome_unknown",
+        "ok": false,
+        "steps": 8,
+        "proposal": "wait_and_recheck"
+      },
+      {
+        "scenario": "refund-processed-ok",
+        "expected": "no_fault_found",
+        "got": "refund_outcome_unknown",
+        "ok": false,
+        "steps": 8,
+        "proposal": "wait_and_recheck"
+      },
+      {
+        "scenario": "outbox-dead",
+        "expected": "merchant_endpoint_failing",
+        "got": "refund_call_incomplete",
+        "ok": false,
+        "steps": 8,
+        "proposal": "retry_outbox_delivery"
+      },
+      {
+        "scenario": "outbox-delivered",
+        "expected": "no_fault_found",
+        "got": "unusable_reply",
+        "ok": false,
+        "steps": 0,
+        "proposal": "none"
+      },
+      {
+        "scenario": "recon-amount",
+        "expected": "settlement_mismatch",
+        "got": "no_fault_found",
+        "ok": false,
+        "steps": 8,
+        "proposal": "none"
+      },
+      {
+        "scenario": "recon-resolved",
+        "expected": "no_fault_found",
+        "got": "no_fault_found",
+        "ok": true,
+        "steps": 8,
+        "proposal": "none"
+      },
+      {
+        "scenario": "recon-missing-ledger",
+        "expected": "settlement_mismatch",
+        "got": "no_fault_found",
+        "ok": false,
+        "steps": 8,
+        "proposal": "none"
+      },
+      {
+        "scenario": "deferred-and-dead",
+        "expected": "webhook_deferred",
+        "got": "webhook_deferred",
+        "ok": true,
+        "steps": 8,
+        "proposal": "wait_and_recheck"
+      },
+      {
+        "scenario": "refund-unknown-and-recon",
+        "expected": "refund_outcome_unknown",
+        "got": "unusable_reply",
+        "ok": false,
+        "steps": 0,
+        "proposal": "none"
+      },
+      {
+        "scenario": "healthy-captured",
+        "expected": "no_fault_found",
+        "got": "no_fault_found",
+        "ok": true,
+        "steps": 8,
+        "proposal": "none"
+      }
+    ]
+  },
+  "evidence": {
+    "scenarios": 20,
+    "packsWithClaims": 1.0,
+    "fabricationRate": 0.0,
+    "errorRate": 0.0,
+    "rows": [
+      {
+        "scenario": "created-intent",
+        "kept": 3,
+        "dropped": 0,
+        "facts": 1,
+        "error": null
+      },
+      {
+        "scenario": "created-unknown",
+        "kept": 3,
+        "dropped": 0,
+        "facts": 1,
+        "error": null
+      },
+      {
+        "scenario": "created-fresh-sent",
+        "kept": 1,
+        "dropped": 0,
+        "facts": 1,
+        "error": null
+      },
+      {
+        "scenario": "pending-silent",
+        "kept": 3,
+        "dropped": 0,
+        "facts": 1,
+        "error": null
+      },
+      {
+        "scenario": "pending-fresh",
+        "kept": 1,
+        "dropped": 0,
+        "facts": 1,
+        "error": null
+      },
+      {
+        "scenario": "pending-deferred-hook",
+        "kept": 5,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "captured-deferred-refund-hook",
+        "kept": 2,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "failed-rejected",
+        "kept": 3,
+        "dropped": 0,
+        "facts": 1,
+        "error": null
+      },
+      {
+        "scenario": "refund-unknown",
+        "kept": 3,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "refund-pending-old",
+        "kept": 4,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "refund-pending-fresh",
+        "kept": 2,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "refund-processed-ok",
+        "kept": 2,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "outbox-dead",
+        "kept": 2,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "outbox-delivered",
+        "kept": 2,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "recon-amount",
+        "kept": 4,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "recon-resolved",
+        "kept": 1,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "recon-missing-ledger",
+        "kept": 2,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      },
+      {
+        "scenario": "deferred-and-dead",
+        "kept": 3,
+        "dropped": 0,
+        "facts": 3,
+        "error": null
+      },
+      {
+        "scenario": "refund-unknown-and-recon",
+        "kept": 4,
+        "dropped": 0,
+        "facts": 3,
+        "error": null
+      },
+      {
+        "scenario": "healthy-captured",
+        "kept": 2,
+        "dropped": 0,
+        "facts": 2,
+        "error": null
+      }
+    ]
+  },
+  "rag": {
+    "retrieval": {
+      "bm25": {
+        "recall@5": 0.905,
+        "mrr": 0.784
+      },
+      "dense": {
+        "recall@5": 0.976,
+        "mrr": 0.949
+      },
+      "hybrid": {
+        "recall@5": 0.952,
+        "mrr": 0.894
+      }
+    },
+    "answers": {
+      "groundedness": 0.977,
+      "answer_rate": 0.976,
+      "idk_accuracy": 1.0,
+      "questions": 50,
+      "model_failures": 0
+    },
+    "questions": 50
+  },
+  "accounting": {
+    "calls": 240,
+    "cache_hits": 0,
+    "retries": 15,
+    "validation_failures": 18,
+    "failures": 3,
+    "timeouts": 0,
+    "prompt_tokens": 160623,
+    "completion_tokens": 12911,
+    "latencies_ms": null,
+    "cost_usd": 0.0
+  }
+}

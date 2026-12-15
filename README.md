@@ -98,6 +98,17 @@ All of these run in CI against a real MongoDB replica set (no database mocking).
 | Browser e2e and accessibility (`e2e/journey.spec.js`, CI `e2e` job)                                     | Register, order, pay on the mock checkout, see captured, refund, see ledger and reconciliation, with zero serious or critical axe violations on each page visited (chromium only). Component states: `pageStates.test.jsx`, `ui.test.jsx`, `Layout.test.jsx`.                                                                          |
 | Alert rules (`docker/alerts.yml`, `alertRules.test.js`, CI promtool step)                               | Every runbook alert has a rule and the reverse; every metric named is exposed; promtool parses rules and config. Rules are parsed, not fired against synthetic data.                                                                                                                                                                   |
 
+## AI evaluation (real local model)
+
+Measured 2026-12-15 on `llama3.1:latest` (8B, CPU, Ollama) with `nomic-embed-text`; report `ai/reports/ollama_2026-12-15_llama3.1-latest.json`, decision D64. CI runs the deterministic fake provider, which is a **pipeline check**, not a quality number.
+
+| Part                               | Result                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Retrieval, 50 questions (recall@5) | BM25 0.905, dense 0.976, hybrid 0.952 (hybrid serves)                                                  |
+| RAG answers                        | groundedness 0.977, answer rate 0.976, "I don't know" accuracy 1.0, 0 model failures                   |
+| Evidence packs, 20                 | fabrication rate 0.0, every pack has claims                                                            |
+| Agent, 20 scenarios                | root-cause accuracy **0.35**, tool-call validity 1.0, 3 unusable replies (weak; the agent is advisory) |
+
 ## Known limitations
 
 - Compose is proven only by the CI smoke run on Linux (the author has no local Docker). `CHAOS=true`, the `flakypay`/`upislow` gateways and a full browser session through the SPA are not covered by it.
