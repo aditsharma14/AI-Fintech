@@ -10,8 +10,8 @@ Rule: ADD ONLY — never modify, rename, move, or delete existing tracked files.
 - [x] **S2**: (docs/slo.md, docker/slo-*.yml; promtool check + unit tests green in slo workflow run 49495362190, ci run 49495362278) SLOs, error budgets, recording rules, burn-rate alerts, `promtool` CI workflow
 - [x] **S3**: (8 runbooks in docs/runbooks, scripts/check-runbooks.mjs in ci.yml and slo.yml) Runbooks per alert (`docs/runbooks/<alert>.md`) + completeness check script & CI job
 - [x] **S4**: Game day (`scripts/gameday/`, `docker-compose.gameday.yml`, 6/6 scenarios passed locally, postmortem [2026-12-game-day-1.md](../postmortems/2026-12-game-day-1.md))
-- [ ] **S5**: Model-based testing (fast-check commands for state machine + refunds + ledger)
-- [ ] **S6**: Linearizability / concurrency proofs (2-worker concurrent ops + history checker + `docs/sde3/concurrency-proofs.md`)
+- [x] **S5** (payments.model.test.js, docs/sde3/concurrency-proofs.md): Model-based testing (fast-check commands for state machine + refunds + ledger)
+- [x] **S6** (concurrency.proof.test.js, two OS processes, docs/sde3/concurrency-proofs.md): Linearizability / concurrency proofs (2-worker concurrent ops + history checker + `docs/sde3/concurrency-proofs.md`)
 - [ ] **S7**: Mutation-test killers (Stryker surviving mutants >= 90% or documented equivalent)
 - [~] **S8**: Razorpay test-mode adapter + contract tests (`backend/src/lib/razorpay.js`, 19 tests, fixtures are documented-shape, not recorded; CI run 49490171545 green). Live e2e skipped: keys needed. Not wired into the API (steps in `docs/razorpay.md`)
 - [~] **S9**: Deployment as code, files built, unexercised: owner accounts needed (`render.yaml`/`fly.toml`, `.github/workflows/deploy.yml`, `docs/deploy.md`, uptime workflow)
