@@ -15,9 +15,15 @@ Local quirk: a single backend test file cannot be run alone on this machine ("fa
 - [~] Refund reconciliation: missing, duplicate, wrong amount, fee, partial exist (`reconciliationRefunds.test.js`); wrong currency and late refund NOT done
 - [x] Fees and tax: rounding rule ADR D72 and `fees.test.js` (properties); fee on orphan refunds stated as not modelled
 - [x] Disputes opened/won/lost: D71, `disputes.test.js` (12 tests), lost-dispute settlement in `reconciliationRefunds.test.js`. Failing runs in evidence/. No API route to list disputes yet.
-- [ ] Model-based test with disputes, duplicate and reordered webhooks, crashes; saved failing seeds
+- [x] Model-based test `money.model.test.js`: two tenants, expiry, late capture, refunds, disputes, replayed and reordered webhooks; the WHOLE ledger of each tenant is compared with an independent model after every command; non-vacuity guard; failing seeds saved to `test/fixtures/money-failing-seeds.json` and replayed. Proof it can fail: two injected bugs caught (`evidence/p1-model-MUTANT1-*.txt`, `MUTANT2-*.txt`). Crashes mid-step are NOT in this model (see next item).
 - [ ] Crash tests between every pair of steps (capture, refund, settlement)
 
 ## Phases 2 to 9
 
 Not started. Order of work: finish Phase 1, then 3 (route policy and race tests), 2, 4, 7, 6, 5, 8, 9.
+
+## Test-environment notes (this Windows machine)
+
+- `npx vitest run` sometimes reports "failed to find the runner" for every file; re-running works. Single-file runs always fail. Piping the output into `head` also breaks it. Use a redirect to a file.
+- Many full runs in a row exhaust Windows ephemeral ports (`EADDRINUSE`); wait about 90 s. One such run was discarded, not counted as evidence.
+- Under load, one run each showed `refunds.test.js > 50 concurrent refunds ... refunded` failing (8000 paise left pending) and `investigations.test.js` ECONNRESET; both passed on re-run. Not understood: if it recurs on CI it is a real finding.
