@@ -56,8 +56,8 @@ Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B
 - [x] B1 flake not reproduced (20-run proofs, D42); root cause NOT found, left open
 - [x] B2 durable gateway-command log, crash injection at each step (D43)
 - [x] B3 OpenAPI 3.1 from Zod, contract check on every test response, /api/v1/docs (D44)
-- [ ] B4 DEFERRED (Stryker deps installed): slow against the in-memory Mongo suite, so run last, scoped to ledgerService, paymentStateMachine, refundService and the idempotency middleware, incremental, in the background
-- [ ] B5 API key scopes and rotation, webhook secret rotation, audit log, CSP, services coverage >= 95%
+- [x] B4 done as Q3 (run 49576483409). Was: slow against the in-memory Mongo suite, so run last, scoped to ledgerService, paymentStateMachine, refundService and the idempotency middleware, incremental, in the background
+- [x] B5 done as Q4 (D59). Was: API key scopes and rotation, webhook secret rotation, audit log, CSP, services coverage >= 95%
 - [x] F1 design system tokens, light/dark, component kit with tests
 - [x] F2 responsive at 360/768/1280 with Playwright screenshots
 - [x] F3 SSE real-time payment status
@@ -72,7 +72,7 @@ Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B
 - [x] A6 red-team suite (ai/tests/test_redteam.py, D60)
 - [x] A7 AI observability (ai/llm/observability.py, /metrics, /llm/traces, D60)
 - [x] A8 evals as gates, eval-ollama script, ai/README report
-- [ ] Wrap up (README, decisions, WORKLOG, final report)
+- [~] Wrap up: superseded by Q12 (still open)
 
 ## Finish round (Q0-Q12), supersedes the open A6-A8, B4, B5 above
 
@@ -81,8 +81,8 @@ Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B
 - [x] Q2 quality gates (D58): DONE and enforced: ESLint complexity/depth/params/lines/cycles, jscpd, knip, ruff, vulture, frontend coverage 90%, ai coverage 95%. MET: backend coverage 98.56/90.54 against 98/90 (gate raised); explicit `any` 32 -> 0 (ratchet 0). CI confirmed green on 3185a83 (ci run 49525526121). `mypy --strict` on ai/ now 0 errors and a CI gate (D65)
 - [x] Q3 mutation testing (was B4), scoped, incremental, >= 90%, CI gate (run 49576483409: 95.13 %, every module >= 90 %; docs/sde3/mutation.md)
 - [x] Q4 security (D59): key scopes + rotation with overlap, inbound and outbound webhook secret rotation, audit log in the same transaction, nonce CSP, gitleaks job (added, not yet seen green in CI); each with tests in adminSecurity/webhookSecretRotation/webhookSignature/openapi
-- [x] Q5 AI finish (real numbers: ai/reports/ollama_2026-12-15_llama3.1-latest.json, D64): A6, A7 done; A8 gate + eval-ollama.py done, local Ollama run (llama3.1, qwen2.5 not installed) in progress; README numbers + retriever D-entry open
-- [ ] Q6 Razorpay test-mode adapter (needs owner: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET)
+- [x] Q5 AI finish (real numbers: ai/reports/ollama_2026-12-15_llama3.1-latest.json, D64): A6, A7 done; A8 gate + eval-ollama.py done, llama3.1 run D64 and qwen2.5 comparison D68 finished, README numbers in
+- [~] Q6 Razorpay adapter and 19 contract tests exist (fixtures documented-shape, not recorded); live run needs owner keys; wiring behind the gateway interface is quality-round Phase 2
 - [ ] Q7 deployment (needs owner: hosting + Atlas M0 secrets)
 - [x] Q8 load levels + next bottleneck measured (docs/scaling.md); MongoDB is next, API replicas option added
 - [ ] Q9 game day + postmortem
@@ -95,3 +95,7 @@ Next step: Q0 (green main: Firefox refund e2e), then Q1.. in order. A6-A8, B5, B
 - Q6: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET (test mode) in .env
 - Q7: hosting account and Atlas M0 connection strings as GitHub secrets
 - Pages is still not enabled on the repository (demo link not live)
+
+## Quality round 2 (autopilot brief, Phases 0-9)
+
+See [docs/quality/progress.md](docs/quality/progress.md).

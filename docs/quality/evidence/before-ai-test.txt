@@ -1,0 +1,8 @@
+schemas.py                     22      0   100%
+scripts\train_merchant.py      36      1    97%
+-----------------------------------------------
+TOTAL                        1424     55    96%
+Required test coverage of 95.0% reached. Total coverage: 96.14%
+=========================== short test summary info ===========================
+FAILED tests/test_rag.py::test_eval_gates_with_the_fake_provider - assert (1....
+1 failed, 133 passed in 46.17s
