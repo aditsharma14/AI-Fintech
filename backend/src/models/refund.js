@@ -26,4 +26,6 @@ const schema = new mongoose.Schema(
   { timestamps: true },
 );
 schema.index({ merchantId: 1, paymentId: 1, _id: -1 });
+// At most one auto-refund per payment: a redelivered or re-id'd capture can never refund twice (D69).
+schema.index({ paymentId: 1 }, { unique: true, partialFilterExpression: { orphan: true } });
 export const Refund = mongoose.model('Refund', schema);

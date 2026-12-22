@@ -53,3 +53,7 @@ export const touch = (id) =>
     { $set: { updatedAt: new Date() } },
     { timestamps: false },
   );
+
+/** The auto-refund already reserved for a payment whose capture was never applied, if any. @param {string} merchantId @param {string} paymentId @param {Session} session */
+export const findOrphanFor = (merchantId, paymentId, session) =>
+  Refund.findOne({ merchantId, paymentId, orphan: true }).session(session ?? null);

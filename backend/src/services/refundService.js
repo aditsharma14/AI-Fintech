@@ -74,16 +74,24 @@ export async function reserveRefundIn(session, merchantId, paymentId, { amount, 
  * caller's transaction. The payment keeps its terminal status; the resolver sends the refund through the normal path (D21).
  * @param {import('mongoose').ClientSession} session
  * @param {{ _id: unknown, merchantId: unknown, amount: number, gateway: string }} payment
+ * @param {string} [reason]
  */
-export async function reserveOrphanRefundIn(session, payment) {
+export async function reserveOrphanRefundIn(
+  session,
+  payment,
+  reason = 'auto: duplicate capture on paid order',
+) {
   const merchantId = String(payment.merchantId);
   const paymentId = String(payment._id);
+  // A second event id for the same capture must not refund twice (a unique partial index backs this up).
+  const existing = await refundRepo.findOrphanFor(merchantId, paymentId, session);
+  if (existing) return existing;
   const refund = await refundRepo.create(
     {
       merchantId,
       paymentId,
       amount: payment.amount,
-      reason: 'auto: duplicate capture on paid order',
+      reason,
       orphan: true,
     },
     session,

@@ -130,15 +130,32 @@ async function onCaptured(data, payment, session) {
     await settlement.capture(payment, session);
     return { status: 'processed', merchantId };
   }
-  if (payment.status === 'failed' || payment.status === 'expired') {
-    // The customer was charged for an attempt we gave up on. If another payment already paid the order this is a
-    // double charge: book the money received and reserve a full refund, atomically (D21).
+  if (payment.status === 'expired') {
+    // Late capture (ADR D69): the customer was charged for an attempt we gave up on. Whether or not another payment
+    // paid the order, the defined end is book-and-refund, atomically; the payment keeps its terminal status.
+    const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);
+    const duplicate = order?.status === 'paid';
+    await reserveOrphanRefundIn(
+      session,
+      payment,
+      duplicate ? 'auto: duplicate capture on paid order' : 'auto: capture after expiry',
+    );
+    return {
+      status: 'processed',
+      note: duplicate
+        ? 'anomaly:duplicate_capture_auto_refund'
+        : 'anomaly:late_capture_auto_refund',
+      merchantId,
+    };
+  }
+  if (payment.status === 'failed') {
+    // The gateway told us "failed" and then "captured": a gateway inconsistency a human must look at.
     const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);
     if (order?.status === 'paid') {
       await reserveOrphanRefundIn(session, payment);
       return { status: 'processed', note: 'anomaly:duplicate_capture_auto_refund', merchantId };
     }
-    return { status: 'ignored', note: `anomaly:capture_after_${payment.status}`, merchantId };
+    return { status: 'ignored', note: 'anomaly:capture_after_failed', merchantId };
   }
   return { status: 'ignored', note: ALREADY, merchantId };
 }
