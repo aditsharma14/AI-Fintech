@@ -22,3 +22,11 @@ export function isStrictObject(schema) {
   ).def;
   return def?.catchall?.def?.type === 'never';
 }
+
+/** The field names a Zod object declares (so a test can attack each one). @param {import('zod').ZodTypeAny} schema @returns {string[]} */
+export function shapeKeys(schema) {
+  const def = /** @type {{ def?: { shape?: Record<string, unknown> } }} */ (
+    /** @type {unknown} */ (schema)
+  ).def;
+  return Object.keys(def?.shape ?? {});
+}

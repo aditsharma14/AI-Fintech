@@ -23,8 +23,9 @@ Local quirk: a single backend test file cannot be run alone on this machine ("fa
 - [x] Route-walking policy test (`routePolicy.test.js`, D73): auth or stated reason, permission, rate limit, Idempotency-Key and strict body on writes. It found: 12 writes without Idempotency-Key, no rate limit on the authenticated API, none on refresh/logout, non-strict API-key body, and `authenticate` running twice on `/payments`. All fixed. Failing run `evidence/p3-route-policy-FAILING.txt`.
 - [x] Secret-returning writes accept an Idempotency-Key without storing the secret (`idempotencySecrets.test.js`)
 - [x] Per-merchant API rate limit and refresh/logout limit, with tests (`rateLimit.test.js`)
-- [ ] Operator objects ($ne, $in, $where) get 400 on every route; malformed `:id` returns 4xx not 5xx
-- [ ] Cross-tenant tests on every `:id` route; role and API-key scope matrix
+- [x] Operator objects ($ne, $in, $gt, $where) in every declared body and query field are 400; malformed `:id` is 4xx never 5xx (`routeInjection.test.js`, 57 tests). No defect found: this is a proof, run `evidence/p3-injection-PASSING-first-complete-run.txt`.
+- [x] Cross-tenant on all 13 `:id` routes with A's real ids and an unchanged-snapshot check (`crossTenant.test.js`); a dropped `merchantId` filter is caught (`evidence/p3-cross-tenant-MUTANT-no-merchant-filter.txt`). No defect found.
+- [x] Role x route and single-scope-key x route matrix (`permissionMatrix.test.js`, 292 tests). No defect found.
 - [ ] Race tests (50+ runs): double refund, refund vs dispute, capture vs expiry, key revoked mid-request, member removed mid-request; recheck actor inside the transaction
 - [ ] Leases: heartbeat, claim token, retry limit, stale worker cannot write
 - [ ] Webhook secret encrypted at rest; rotation exists (D59); no-secret-in-logs test

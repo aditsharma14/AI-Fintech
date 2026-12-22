@@ -1,7 +1,7 @@
 // Zod validation middleware; stores parsed (and stripped) input where routes can read it.
 import { badRequest } from '../lib/errors.js';
 import { setValidated } from '../lib/requestContext.js';
-import { isStrictObject, tag } from '../lib/policy.js';
+import { isStrictObject, shapeKeys, tag } from '../lib/policy.js';
 
 /**
  * @param {'body'|'query'|'params'} part
@@ -24,5 +24,10 @@ export function validate(part, schema) {
     setValidated(req, part, result.data);
     next();
   };
-  return tag(handler, { kind: 'validate', part, strict: isStrictObject(schema) });
+  return tag(handler, {
+    kind: 'validate',
+    part,
+    strict: isStrictObject(schema),
+    keys: shapeKeys(schema),
+  });
 }
