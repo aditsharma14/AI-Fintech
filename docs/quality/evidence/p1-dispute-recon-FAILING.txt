@@ -1,0 +1,114 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/reconciliationRefunds.test.js (11 tests | 2 failed) 23882ms
+   ❯ lost disputes in the settlement (D71) (2)
+     × the chargeback line of a LOST dispute settles it: bank pays out less, receivable and held return to zero, rerun changes nothing 457ms
+     × a chargeback line for a dispute still OPEN, WON, of another amount, or unknown is an exception, never booked 1073ms
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/reconciliationRefunds.test.js > lost disputes in the settlement (D71) > the chargeback line of a LOST dispute settles it: bank pays out less, receivable and held return to zero, rerun changes nothing
+AssertionError: expected { chargeback_unbooked: 1 } to deeply equal {}
+
+- Expected
++ Received
+
+- {}
++ {
++   "chargeback_unbooked": 1,
++ }
+
+ ❯ test/reconciliationRefunds.test.js:367:30
+    365|       reconcile({ source: withLine(d, 40000), gateway: 'swiftpay', dat…
+    366|     const first = await run();
+    367|     expect(first.exceptions).toEqual({});
+       |                              ^
+    368|     const { fee, gst } = computeFees(100000);
+    369|     const b = await balances(d.merchantId);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/reconciliationRefunds.test.js > lost disputes in the settlement (D71) > a chargeback line for a dispute still OPEN, WON, of another amount, or unknown is an exception, never booked
+AssertionError: expected undefined to be 1 // Object.is equality
+
+- Expected:
+1
+
++ Received:
+undefined
+
+ ❯ test/reconciliationRefunds.test.js:396:38
+    394|         date: dayAfter(1),
+    395|       });
+    396|       expect(sum.exceptions[reason]).toBe(1);
+       |                                      ^
+    397|       expect((await Dispute.findOne({ merchantId: d.merchantId }))?.se…
+    398|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 72 passed (73)
+      Tests  2 failed | 679 passed (681)
+   Start at  23:04:33
+   Duration  53.96s (tests 69%, import 22%, setup 7%, transform 1%)
+
+A child-process didnt exit with signal "SIGINT" within 10 seconds, using "SIGKILL"!
+Enable debug logs for more information

@@ -15,6 +15,7 @@ import * as refundRepo from '../repositories/refundRepo.js';
 import * as orderRepo from '../repositories/orderRepo.js';
 import { reserveOrphanRefundIn } from './refundService.js';
 import * as settlement from './settlementService.js';
+import * as disputes from './disputeService.js';
 
 const MAX_ATTEMPTS = 10;
 
@@ -207,6 +208,9 @@ async function dispatch(event, session) {
   if (event.type === 'payment.captured') return onCaptured(data, payment, session);
   if (event.type === 'payment.failed') return onFailed(payment, session);
   if (event.type === 'refund.processed') return onRefundProcessed(data, payment, session);
+  if (event.type === 'dispute.opened') return disputes.onOpened(data, payment, session);
+  if (event.type === 'dispute.won') return disputes.onClosed('won', data, payment, session);
+  if (event.type === 'dispute.lost') return disputes.onClosed('lost', data, payment, session);
   return { status: 'ignored', note: 'unknown_type', merchantId };
 }
 

@@ -25,6 +25,14 @@ export async function createChart(merchantId, session) {
   );
 }
 
+/** Gives a merchant created before a chart account existed that account (D71). @param {string} merchantId @param {Session} [session] */
+export async function ensureChart(merchantId, session) {
+  await repo.ensureAccounts(
+    CHART.map((a) => ({ ...a, merchantId, currency: CURRENCY })),
+    session,
+  );
+}
+
 /** @param {Line[]} lines */
 function totals(lines) {
   let debit = 0;

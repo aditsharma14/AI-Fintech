@@ -7,6 +7,7 @@ import { resetReconciliationState } from './helpers/reconReset.js';
 import { postWebhook, event, capturedEvent, pendingPayment } from './helpers/webhooks.js';
 import { Payment } from '../src/models/payment.js';
 import { Refund } from '../src/models/refund.js';
+import { Dispute } from '../src/models/dispute.js';
 import { ReconException } from '../src/models/reconException.js';
 import { listByReference } from '../src/repositories/ledgerRepo.js';
 import * as ledger from '../src/services/ledgerService.js';
@@ -333,4 +334,67 @@ describe('property: random clean histories with refunds', () => {
       { numRuns: 10 },
     );
   }, 120000);
+});
+
+describe('lost disputes in the settlement (D71)', () => {
+  /** A captured payment whose dispute went through the given webhook kinds. */
+  async function disputed(/** @type {Array<'opened'|'won'|'lost'>} */ kinds, amount = 40000) {
+    const m = await history([{ amount: 100000, refunds: [] }]);
+    const p = m.out[0].p;
+    const disputeId = `dp_${p.id}`;
+    for (const kind of kinds) {
+      await postWebhook(
+        app,
+        'swiftpay',
+        event(`dispute.${kind}`, { gatewayPaymentId: p.gatewayPaymentId, disputeId, amount }),
+      );
+    }
+    return { ...m, p, disputeId };
+  }
+  const withLine = (
+    /** @type {Awaited<ReturnType<typeof disputed>>} */ d,
+    /** @type {number} */ amount,
+  ) =>
+    sourceFor(d.out, {
+      chargebacks: [{ id: d.disputeId, gatewayPaymentId: d.p.gatewayPaymentId, amount }],
+    });
+
+  it('the chargeback line of a LOST dispute settles it: bank pays out less, receivable and held return to zero, rerun changes nothing', async () => {
+    const d = await disputed(['opened', 'lost']);
+    const run = () =>
+      reconcile({ source: withLine(d, 40000), gateway: 'swiftpay', date: dayAfter(1) });
+    const first = await run();
+    expect(first.exceptions).toEqual({});
+    const { fee, gst } = computeFees(100000);
+    const b = await balances(d.merchantId);
+    expect([b.gateway_receivable, b.disputes_held, b.bank]).toEqual([
+      0,
+      0,
+      100000 - fee - gst - 40000,
+    ]);
+    expect((await Dispute.findOne({ merchantId: d.merchantId }))?.settledAt).toBeTruthy();
+    const entries = (await ledger.getBalances(d.merchantId)).balanced;
+    expect(entries).toBe(true);
+    const again = await run();
+    expect(again.exceptions).toEqual({});
+    expect((await balances(d.merchantId)).bank).toBe(100000 - fee - gst - 40000);
+  });
+
+  it('a chargeback line for a dispute still OPEN, WON, of another amount, or unknown is an exception, never booked', async () => {
+    for (const [kinds, amount, reason] of /** @type {const} */ ([
+      [['opened'], 40000, 'chargeback_unbooked'],
+      [['opened', 'won'], 40000, 'chargeback_unbooked'],
+      [['opened', 'lost'], 39999, 'amount_mismatch'],
+    ])) {
+      await resetReconciliationState();
+      const d = await disputed([...kinds]);
+      const sum = await reconcile({
+        source: withLine(d, amount),
+        gateway: 'swiftpay',
+        date: dayAfter(1),
+      });
+      expect(sum.exceptions[reason]).toBe(1);
+      expect((await Dispute.findOne({ merchantId: d.merchantId }))?.settledAt).toBeFalsy();
+    }
+  });
 });

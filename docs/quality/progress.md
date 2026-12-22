@@ -12,9 +12,9 @@ Local quirk: a single backend test file cannot be run alone on this machine ("fa
 ## Phase 1 money correctness
 
 - [x] Late capture after expiry: ADR D69, books and auto-refunds, one refund per payment (unique partial index). Failing run `evidence/p1-late-capture-FAILING.txt`, passing run `evidence/p1-late-capture-PASSING.txt`.
-- [ ] Refund reconciliation: wrong currency, late, partial
-- [ ] Fees and tax rounding ADR; fee on orphan refunds
-- [ ] Disputes (opened, won, lost): model, state machine, postings, tests
+- [~] Refund reconciliation: missing, duplicate, wrong amount, fee, partial exist (`reconciliationRefunds.test.js`); wrong currency and late refund NOT done
+- [x] Fees and tax: rounding rule ADR D72 and `fees.test.js` (properties); fee on orphan refunds stated as not modelled
+- [x] Disputes opened/won/lost: D71, `disputes.test.js` (12 tests), lost-dispute settlement in `reconciliationRefunds.test.js`. Failing runs in evidence/. No API route to list disputes yet.
 - [ ] Model-based test with disputes, duplicate and reordered webhooks, crashes; saved failing seeds
 - [ ] Crash tests between every pair of steps (capture, refund, settlement)
 

@@ -13,6 +13,7 @@ import './payment.js';
 import './outboxEvent.js';
 import './idempotencyKey.js';
 import './refund.js';
+import './dispute.js';
 import './rateLimit.js';
 import './reconException.js';
 import './balanceSnapshot.js';

@@ -61,8 +61,19 @@ The reservation is undone with a reversing entry (`LedgerService.reverse`) and `
 
 ## Anomalies (never silently posted)
 
-A capture webhook for a payment that is already `failed`/`expired`, or with an amount that differs from the
+A capture webhook for a payment that is already `failed`, or with an amount that differs from the
 payment, is stored with status `ignored` and note `anomaly:*` for reconciliation. It is never applied.
+A capture for an `expired` payment is booked and refunded in full (D69): Dr gateway_receivable / Cr refunds_payable A when it arrives, then Dr refunds_payable / Cr gateway_receivable A when the gateway confirms the refund; `merchant_balance` is never touched.
+
+## Disputes (webhooks `dispute.opened|won|lost`), amount D (D71)
+
+| Event  | Debit              | Credit               |
+| ------ | ------------------ | -------------------- |
+| opened | merchant_balance D | disputes_held D      |
+| won    | disputes_held D    | merchant_balance D   |
+| lost   | disputes_held D    | gateway_receivable D |
+
+Example, payment 100,000, dispute 40,000 lost: merchant_balance 100,000 -> 60,000, disputes_held 0, gateway_receivable falls by 40,000 until the settlement file's chargeback line books Dr gateway_receivable / Cr bank 40,000.
 
 ## Settlement (reconciliation)
 
@@ -85,4 +96,4 @@ After settlement `gateway_receivable` for that payment is zero (proved by `recon
 | gateway_receivable | R   |     |
 | bank               |     | R   |
 
-**Chargeback line (negative).** A row of `kind: 'chargeback'` is money the gateway took back for a dispute that we have no record of. It is never booked automatically: it raises `chargeback_unbooked` for a human, and the bank total still ties out because the bank really paid less. Rows for unknown payments or refunds raise `missing_in_ledger`; a refund we processed that the file omits raises `missing_in_settlement`. All of this is proved by `reconciliationRefunds.test.js`, including a fast-check property over random capture and refund histories.
+**Chargeback line (negative).** A row of `kind: 'chargeback'` whose reference is the id of a LOST dispute of the same amount is booked (key `settle-dispute:<disputeId>`: Dr gateway_receivable / Cr bank). Any other chargeback row is money the gateway took back for a dispute that we have no record of (or one still open or won, or of another amount). That is never booked automatically: it raises `chargeback_unbooked` for a human, and the bank total still ties out because the bank really paid less. Rows for unknown payments or refunds raise `missing_in_ledger`; a refund we processed that the file omits raises `missing_in_settlement`. All of this is proved by `reconciliationRefunds.test.js`, including a fast-check property over random capture and refund histories.

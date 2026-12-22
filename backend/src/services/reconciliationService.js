@@ -5,6 +5,7 @@ import { computeFees } from '../lib/fees.js';
 import * as ledgerService from './ledgerService.js';
 import { Payment } from '../models/payment.js';
 import { Refund } from '../models/refund.js';
+import { Dispute } from '../models/dispute.js';
 import * as ledgerRepo from '../repositories/ledgerRepo.js';
 import { ReconException } from '../models/reconException.js';
 
@@ -108,6 +109,43 @@ async function settleRefund(refund) {
 }
 
 /**
+ * Books a lost dispute's negative settlement line: the gateway kept the money, so gateway_receivable (credited when the
+ * dispute was lost) returns to zero and the bank is credited. Mirrors settleRefund (D71).
+ * @param {{ _id: unknown, merchantId: unknown, paymentId: unknown, amount: number }} dispute
+ */
+async function settleDispute(dispute) {
+  const session = await mongoose.startSession();
+  try {
+    let done = false;
+    await withCountedTransaction(session, 'settle_dispute', async () => {
+      done = false;
+      const claimed = await Dispute.updateOne(
+        { _id: dispute._id, status: 'lost', settledAt: { $exists: false } },
+        { $set: { settledAt: new Date() } },
+        { session },
+      );
+      if (claimed.modifiedCount !== 1) return;
+      await ledgerService.post(
+        String(dispute.merchantId),
+        [
+          { account: 'gateway_receivable', side: 'debit', amount: dispute.amount },
+          { account: 'bank', side: 'credit', amount: dispute.amount },
+        ],
+        {
+          reference: String(dispute.paymentId),
+          idempotencyKey: `settle-dispute:${dispute._id}`,
+          session,
+        },
+      );
+      done = true;
+    });
+    return done;
+  } finally {
+    await session.endSession();
+  }
+}
+
+/**
  * @typedef {{ gateway: string, date: string, exceptions: Record<string, number>, summary: { settled: number, alreadySettled: number, exceptions: Record<string, number> }, seen: Set<string>, seenOther: Set<string>, fileNet: number }} Run
  * @typedef {{ merchantId?: unknown, reason: 'missing_in_settlement' | 'missing_in_ledger' | 'duplicate_row' | 'amount_mismatch' | 'fee_mismatch' | 'bank_total_mismatch' | 'partial_settlement' | 'chargeback_unbooked', reference: string, expected?: number, actual?: number }} Problem
  */
@@ -116,20 +154,41 @@ async function settleRefund(refund) {
 const flag = (run, problem) =>
   raise(run.exceptions, { gateway: run.gateway, date: run.date, ...problem });
 
-/** @param {Run} run @param {Row} row */
-async function chargebackRow(run, row) {
-  // The gateway took money back for a dispute we have no record of: a human must decide how to book it.
-  const owner = (
+/** The merchant who owns this chargeback's payment, if we know it. @param {Run} run @param {Row} row */
+const chargebackOwner = async (run, row) =>
+  (
     await Payment.findOne({
       gateway: /** @type {never} */ (run.gateway),
       gatewayPaymentId: row.gatewayPaymentId,
     })
   )?.merchantId;
+
+/** @param {Run} run @param {Row} row */
+async function chargebackRow(run, row) {
+  const amount = Math.abs(row.grossAmount);
+  const dispute = await Dispute.findOne({
+    gateway: run.gateway,
+    gatewayDisputeId: row.reference,
+  });
+  if (dispute?.status === 'lost' && dispute.amount === amount) {
+    if (dispute.settledAt) run.summary.alreadySettled += 1;
+    else if (await settleDispute(dispute)) run.summary.settled += 1;
+    return;
+  }
+  if (dispute?.status === 'lost')
+    return flag(run, {
+      merchantId: dispute.merchantId,
+      reason: 'amount_mismatch',
+      reference: row.reference,
+      expected: dispute.amount,
+      actual: amount,
+    });
+  // No lost dispute of ours explains this line (unknown, still open, or won): a human must decide how to book it.
   await flag(run, {
-    merchantId: owner,
+    merchantId: dispute?.merchantId ?? (await chargebackOwner(run, row)),
     reason: 'chargeback_unbooked',
     reference: row.reference,
-    actual: Math.abs(row.grossAmount),
+    actual: amount,
   });
 }
 

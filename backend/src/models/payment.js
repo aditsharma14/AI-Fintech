@@ -24,6 +24,8 @@ const schema = new mongoose.Schema(
     gateway: { type: String, enum: GATEWAYS, required: true },
     amount: { ...intPaise, required: true, min: 1 },
     refundedAmount: { ...intPaise, default: 0, min: 0 },
+    // Open plus lost disputes; refundedAmount + refundPending + disputedAmount <= amount unless a dispute opened on committed money.
+    disputedAmount: { ...intPaise, default: 0, min: 0 },
     // Amount reserved by accepted-but-unconfirmed refunds; refundedAmount + refundPending <= amount always.
     refundPending: { ...intPaise, default: 0, min: 0 },
     currency: { type: String, required: true, default: 'INR' },

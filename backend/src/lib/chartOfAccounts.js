@@ -8,6 +8,8 @@ export const CHART = [
   { code: 'fees_expense', type: 'expense', normalSide: 'debit' },
   { code: 'gst_on_fees', type: 'asset', normalSide: 'debit' },
   { code: 'refunds_payable', type: 'liability', normalSide: 'credit' },
+  // Money held back while a cardholder dispute is open (D71).
+  { code: 'disputes_held', type: 'liability', normalSide: 'credit' },
   // Cash the gateway has actually paid out to the merchant's settlement bank account (reconciliation, D29).
   { code: 'bank', type: 'asset', normalSide: 'debit' },
 ];

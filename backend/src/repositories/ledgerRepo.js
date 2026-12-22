@@ -12,6 +12,18 @@ import { JournalEntry } from '../models/journalEntry.js';
 export const createAccounts = (accounts, session) =>
   Account.create(accounts, { session, ordered: true });
 
+/** Adds any chart account a merchant created before it existed (idempotent). @param {Array<{ merchantId: string, code: string } & Record<string, unknown>>} accounts @param {Session} session */
+export const ensureAccounts = (accounts, session) =>
+  Promise.all(
+    accounts.map((a) =>
+      Account.updateOne(
+        { merchantId: a.merchantId, code: a.code },
+        { $setOnInsert: a },
+        { upsert: true, session },
+      ),
+    ),
+  );
+
 /** @param {string} merchantId */
 export const listAccounts = (merchantId) => Account.find({ merchantId }).lean();
 

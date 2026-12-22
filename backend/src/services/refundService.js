@@ -44,7 +44,11 @@ export async function reserveRefundIn(session, merchantId, paymentId, { amount, 
         'PAYMENT_NOT_REFUNDABLE',
       );
     }
-    const left = payment.amount - payment.refundedAmount - payment.refundPending;
+    const left =
+      payment.amount -
+      payment.refundedAmount -
+      payment.refundPending -
+      (payment.disputedAmount ?? 0);
     throw badRequest(
       `Refund exceeds refundable amount (${left} paise left)`,
       'REFUND_EXCEEDS_CAPTURED',

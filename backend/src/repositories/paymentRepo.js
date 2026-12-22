@@ -77,7 +77,19 @@ export const reserveRefundCapacity = (merchantId, id, amount, session) =>
       _id: id,
       merchantId,
       status: { $in: ['captured', 'partially_refunded'] },
-      $expr: { $lte: [{ $add: ['$refundedAmount', '$refundPending', amount] }, '$amount'] },
+      $expr: {
+        $lte: [
+          {
+            $add: [
+              '$refundedAmount',
+              '$refundPending',
+              { $ifNull: ['$disputedAmount', 0] },
+              amount,
+            ],
+          },
+          '$amount',
+        ],
+      },
     },
     { $inc: { refundPending: amount } },
     { new: true, session },

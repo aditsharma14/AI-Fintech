@@ -1,0 +1,265 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/disputes.test.js (9 tests | 7 failed) 15319ms
+   ❯ dispute lifecycle postings (3)
+     × won releases the hold and restores refund capacity; the merchant ends where it started 935ms
+     × lost gives the money to the cardholder: Dr disputes_held / Cr gateway_receivable; capacity stays reduced 624ms
+   ❯ legal transitions and idempotence (4)
+     × a closed dispute cannot be reopened or flipped; redelivery and a second event id change nothing 689ms
+     × won or lost before opened is stored and applied after the open arrives (reordering) 570ms
+     × a dispute that opens on money already committed to refunds is booked (a fact) and flagged 519ms
+   ❯ tenancy and old merchants (2)
+     × two merchants with the same gateway dispute id never mix 903ms
+     × a merchant created before disputes existed (no disputes_held account) still balances 347ms
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/ledger.test.js (18 tests | 1 failed) 10029ms
+   ❯ chart of accounts (1)
+     × registration creates the six posting accounts plus bank (D29) 739ms
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/orders.payments.test.js (9 tests | 1 failed) 9034ms
+   ❯ ledger routes (1)
+     × returns a zero, balanced trial balance for a new merchant 96ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/disputes.test.js > dispute lifecycle postings > won releases the hold and restores refund capacity; the merchant ends where it started
+AssertionError: expected undefined to be 'won' // Object.is equality
+
+- Expected:
+"won"
+
++ Received:
+undefined
+
+ ❯ test/disputes.test.js:60:72
+     58|     const b = await balances(merchantId);
+     59|     expect([b.merchant_balance, b.disputes_held]).toEqual([100000, 0]);
+     60|     expect((await Dispute.findOne({ paymentId: payment.id }))?.status)…
+       |                                                                        ^
+     61|     expect((await Payment.findById(payment.id))?.disputedAmount).toBe(…
+     62|     expect((await ledger.getBalances(merchantId)).balanced).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  test/disputes.test.js > dispute lifecycle postings > lost gives the money to the cardholder: Dr disputes_held / Cr gateway_receivable; capacity stays reduced
+AssertionError: expected [ 100000, +0, 97640 ] to deeply equal [ 60000, +0, 57640 ]
+
+- Expected
++ Received
+
+  [
+-   60000,
++   100000,
+    0,
+-   57640,
++   97640,
+  ]
+
+ ❯ test/disputes.test.js:71:73
+     69|     await postWebhook(app, 'swiftpay', disputeEvent(payment, 'lost', 4…
+     70|     const b = await balances(merchantId);
+     71|     expect([b.merchant_balance, b.disputes_held, b.gateway_receivable]…
+       |                                                                         ^
+     72|       60000,
+     73|       0,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  test/disputes.test.js > legal transitions and idempotence > a closed dispute cannot be reopened or flipped; redelivery and a second event id change nothing
+AssertionError: expected 'deferred' to be 'ignored' // Object.is equality
+
+Expected: "ignored"
+Received: "deferred"
+
+ ❯ test/disputes.test.js:90:35
+     88|     await postWebhook(app, 'swiftpay', disputeEvent(payment, 'lost', 5…
+     89|     const flip = await postWebhook(app, 'swiftpay', disputeEvent(payme…
+     90|     expect(flip.body.data.status).toBe('ignored');
+       |                                   ^
+     91|     expect((await WebhookEvent.findOne({ eventId: 'e_won' }))?.note).t…
+     92|     expect(await Dispute.countDocuments({ paymentId: payment.id })).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  test/disputes.test.js > legal transitions and idempotence > won or lost before opened is stored and applied after the open arrives (reordering)
+AssertionError: expected undefined to be 'lost' // Object.is equality
+
+- Expected:
+"lost"
+
++ Received:
+undefined
+
+ ❯ test/disputes.test.js:104:72
+    102|     expect(early.body.data.status).toBe('deferred');
+    103|     await postWebhook(app, 'swiftpay', disputeEvent(payment, 'opened',…
+    104|     expect((await Dispute.findOne({ paymentId: payment.id }))?.status)…
+       |                                                                        ^
+    105|     expect((await balances(merchantId)).disputes_held).toBe(0);
+    106|     expect((await ledger.getBalances(merchantId)).balanced).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  test/disputes.test.js > legal transitions and idempotence > a dispute that opens on money already committed to refunds is booked (a fact) and flagged
+AssertionError: expected 'ignored' to be 'processed' // Object.is equality
+
+Expected: "processed"
+Received: "ignored"
+
+ ❯ test/disputes.test.js:129:34
+    127|     await reserveRefund(merchantId, payment.id, 90000);
+    128|     const res = await postWebhook(app, 'swiftpay', disputeEvent(paymen…
+    129|     expect(res.body.data.status).toBe('processed');
+       |                                  ^
+    130|     expect((await Dispute.findOne({ paymentId: payment.id }))?.overcom…
+    131|     expect((await ledger.getBalances(merchantId)).balanced).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  test/disputes.test.js > tenancy and old merchants > two merchants with the same gateway dispute id never mix
+AssertionError: expected +0 to be 20000 // Object.is equality
+
+- Expected
++ Received
+
+- 20000
++ 0
+
+ ❯ test/disputes.test.js:141:58
+    139|     await postWebhook(app, 'swiftpay', disputeEvent(a.payment, 'opened…
+    140|     await postWebhook(app, 'swiftpay', disputeEvent(b.payment, 'opened…
+    141|     expect((await balances(a.merchantId)).disputes_held).toBe(20000);
+       |                                                          ^
+    142|     expect((await balances(b.merchantId)).disputes_held).toBe(30000);
+    143|     expect(await Dispute.countDocuments({ merchantId: a.merchantId }))…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  test/disputes.test.js > tenancy and old merchants > a merchant created before disputes existed (no disputes_held account) still balances
+AssertionError: expected undefined to be 1000 // Object.is equality
+
+- Expected:
+1000
+
++ Received:
+undefined
+
+ ❯ test/disputes.test.js:151:78
+    149|     await postWebhook(app, 'swiftpay', disputeEvent(payment, 'opened',…
+    150|     const all = await ledger.getBalances(merchantId);
+    151|     expect(all.accounts.find((x) => x.account === 'disputes_held')?.ba…
+       |                                                                              ^
+    152|     expect(all.balanced).toBe(true);
+    153|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  test/ledger.test.js > chart of accounts > registration creates the six posting accounts plus bank (D29)
+AssertionError: expected [ 'bank', 'customer_clearing', …(6) ] to deeply equal [ 'bank', 'customer_clearing', …(5) ]
+
+- Expected
++ Received
+
+@@ -1,8 +1,9 @@
+  [
+    "bank",
+    "customer_clearing",
++   "disputes_held",
+    "fees_expense",
+    "gateway_receivable",
+    "gst_on_fees",
+    "merchant_balance",
+    "refunds_payable",
+
+ ❯ test/ledger.test.js:30:51
+     28|     const m = await newMerchant();
+     29|     const { accounts } = await ledger.getBalances(m);
+     30|     expect(accounts.map((a) => a.account).sort()).toEqual(
+       |                                                   ^
+     31|       [
+     32|         'bank',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  test/orders.payments.test.js > ledger routes > returns a zero, balanced trial balance for a new merchant
+AssertionError: expected [ { account: 'bank', …(5) }, …(7) ] to have a length of 7 but got 8
+
+- Expected
++ Received
+
+- 7
++ 8
+
+ ❯ test/orders.payments.test.js:167:36
+    165|     const res = await request(app).get('/api/v1/ledger/balances').set(…
+    166|     expect(res.body.data.balanced).toBe(true);
+    167|     expect(res.body.data.accounts).toHaveLength(7); // six posting acc…
+       |                                    ^
+    168|     await request(app).get('/api/v1/ledger/entries?x=1').set(auth(toke…
+    169|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+
+ Test Files  3 failed | 70 passed (73)
+      Tests  9 failed | 668 passed (677)
+   Start at  22:54:02
+   Duration  71.22s (tests 67%, import 24%, setup 8%, transform 1%)
+
+A child-process didnt exit with signal "SIGINT" within 10 seconds, using "SIGKILL"!
+Enable debug logs for more information

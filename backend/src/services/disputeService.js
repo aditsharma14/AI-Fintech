@@ -1,0 +1,114 @@
+// Cardholder disputes: opened holds the money, won releases it, lost gives it away. Runs inside the webhook transaction (D71).
+import { Dispute } from '../models/dispute.js';
+import { Payment } from '../models/payment.js';
+import * as ledgerService from './ledgerService.js';
+
+/** @typedef {import('mongoose').ClientSession} Session */
+/** @typedef {{ _id: unknown, merchantId: unknown, gateway: string, status: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, disputedAmount?: number | null }} PaymentDoc */
+/** @typedef {{ status: 'processed' | 'deferred' | 'ignored', note?: string, merchantId?: unknown }} Outcome */
+
+const HOLDABLE = ['captured', 'partially_refunded', 'refunded'];
+
+/** @param {unknown} v @returns {v is number} */
+const isPaise = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+
+/** @param {PaymentDoc} payment @param {Session} session @param {{ lines: Array<{ account: string, side: 'debit' | 'credit', amount: number }>, key: string }} p */
+const book = (payment, session, { lines, key }) =>
+  ledgerService.post(String(payment.merchantId), lines, {
+    reference: String(payment._id),
+    idempotencyKey: key,
+    session,
+  });
+
+/** Why this dispute.opened cannot be booked now, or null. @param {{ disputeId?: unknown, amount?: unknown }} data @param {PaymentDoc} payment @returns {{ status: 'deferred' | 'ignored', note: string } | null} */
+function openProblem(data, payment) {
+  if (typeof data.disputeId !== 'string' || !isPaise(data.amount))
+    return { status: 'ignored', note: 'anomaly:dispute_malformed' };
+  if (payment.status === 'pending' || payment.status === 'created')
+    return { status: 'deferred', note: 'dispute_before_capture' };
+  if (!HOLDABLE.includes(payment.status))
+    return { status: 'ignored', note: `anomaly:dispute_on_${payment.status}` };
+  if (data.amount > payment.amount)
+    return { status: 'ignored', note: 'anomaly:dispute_amount_exceeds_payment' };
+  return null;
+}
+
+/** dispute.opened: Dr merchant_balance / Cr disputes_held. @param {{ disputeId?: unknown, amount?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
+export async function onOpened(data, payment, session) {
+  const merchantId = payment.merchantId;
+  const problem = openProblem(data, payment);
+  if (problem) return { ...problem, merchantId };
+  const amount = /** @type {number} */ (data.amount);
+  const gatewayDisputeId = /** @type {string} */ (data.disputeId);
+  const gateway = payment.gateway;
+  if (await Dispute.exists({ gateway, gatewayDisputeId }).session(session))
+    return { status: 'ignored', note: 'already_applied', merchantId };
+
+  const committed =
+    (payment.refundedAmount ?? 0) + (payment.refundPending ?? 0) + (payment.disputedAmount ?? 0);
+  /** @type {Record<string, unknown>} */
+  const doc = {
+    merchantId,
+    paymentId: payment._id,
+    gateway,
+    gatewayDisputeId,
+    amount,
+    overcommitted: committed + amount > payment.amount,
+  };
+  const [dispute] = await Dispute.create([doc], { session, ordered: true });
+  await Payment.updateOne({ _id: payment._id }, { $inc: { disputedAmount: amount } }, { session });
+  await ledgerService.ensureChart(String(merchantId), session);
+  await book(payment, session, {
+    key: `dispute-open:${dispute._id}`,
+    lines: [
+      { account: 'merchant_balance', side: 'debit', amount },
+      { account: 'disputes_held', side: 'credit', amount },
+    ],
+  });
+  return { status: 'processed', merchantId };
+}
+
+/**
+ * dispute.won (hold released) or dispute.lost (hold given to the cardholder via the gateway).
+ * @param {'won' | 'lost'} to @param {{ disputeId?: unknown, amount?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>}
+ */
+export async function onClosed(to, data, payment, session) {
+  const merchantId = payment.merchantId;
+  const gateway = payment.gateway;
+  const existing =
+    typeof data.disputeId === 'string'
+      ? await Dispute.findOne({ gateway, gatewayDisputeId: data.disputeId }).session(session)
+      : null;
+  if (!existing || String(existing.paymentId) !== String(payment._id))
+    return { status: 'deferred', note: 'dispute_before_open', merchantId };
+  if (existing.amount !== data.amount)
+    return { status: 'ignored', note: 'anomaly:dispute_amount_mismatch', merchantId };
+  // Legal transitions: only opened -> won | lost. The conditional update is what makes two racing closes safe.
+  const closed = await Dispute.findOneAndUpdate(
+    { _id: existing._id, status: 'opened' },
+    { $set: { status: to, closedAt: new Date() } },
+    { new: true, session },
+  );
+  if (!closed)
+    return {
+      status: 'ignored',
+      note: existing.status === to ? 'already_applied' : 'anomaly:dispute_closed',
+      merchantId,
+    };
+  const { amount } = existing;
+  const release = to === 'won';
+  if (release)
+    await Payment.updateOne(
+      { _id: payment._id },
+      { $inc: { disputedAmount: -amount } },
+      { session },
+    );
+  await book(payment, session, {
+    key: `dispute-${to}:${existing._id}`,
+    lines: [
+      { account: 'disputes_held', side: 'debit', amount },
+      { account: release ? 'merchant_balance' : 'gateway_receivable', side: 'credit', amount },
+    ],
+  });
+  return { status: 'processed', merchantId };
+}
