@@ -9,7 +9,7 @@ from llm.sanitize import defang
 from rag.bm25 import tokenize
 
 IDK = "I don't know: the runbooks and docs I can search do not answer that."
-MIN_COVERAGE = 0.3
+MIN_COVERAGE = 0.35
 TOP_K = 5
 
 SYSTEM = (
