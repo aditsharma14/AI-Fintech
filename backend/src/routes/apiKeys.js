@@ -5,10 +5,11 @@ import { ok } from '../lib/envelope.js';
 import { KEY_SCOPES } from '../lib/permissions.js';
 import { actorOf, getPrincipal, getValidated } from '../lib/requestContext.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
+import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
 import * as apiKeyService from '../services/apiKeyService.js';
 
-export const createSchema = z.object({
+export const createSchema = z.strictObject({
   name: z.string().trim().min(1).max(80),
   // A subset of what a key may be limited to; omitted means the developer default (never key management).
   scopes: z
@@ -33,6 +34,7 @@ export function createApiKeysRouter(config) {
   router.post(
     '/',
     requirePermission('apikeys:manage'),
+    idempotent({ secret: true }),
     validate('body', createSchema),
     async (req, res) => {
       const body = /** @type {z.infer<typeof createSchema>} */ (getValidated(req, 'body'));
@@ -47,6 +49,7 @@ export function createApiKeysRouter(config) {
   router.post(
     '/:id/rotate',
     requirePermission('apikeys:manage'),
+    idempotent({ secret: true }),
     validate('body', rotateSchema),
     async (req, res) => {
       const body = /** @type {z.infer<typeof rotateSchema>} */ (getValidated(req, 'body'));
@@ -59,7 +62,7 @@ export function createApiKeysRouter(config) {
     },
   );
 
-  router.delete('/:id', requirePermission('apikeys:manage'), async (req, res) => {
+  router.delete('/:id', requirePermission('apikeys:manage'), idempotent(), async (req, res) => {
     await apiKeyService.revokeKey(actorOf(getPrincipal(req)), String(req.params.id));
     res.json(ok({ revoked: true }));
   });

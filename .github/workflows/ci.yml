@@ -131,6 +131,7 @@ jobs:
           done
           echo "CHAOS=true" >> "$GITHUB_ENV"
           echo "RL_LOGIN_IP_LIMIT=100000" >> "$GITHUB_ENV"
+          echo "RL_API_MERCHANT_LIMIT=100000" >> "$GITHUB_ENV"
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: node scripts/chaos.mjs
       - name: Compose logs

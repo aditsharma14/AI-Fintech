@@ -3,6 +3,7 @@ import { isDuplicateKey } from '../lib/mongoErrors.js';
 import { createHash } from 'node:crypto';
 import { RateLimit } from '../models/rateLimit.js';
 import { RateLimitedError } from '../lib/errors.js';
+import { tag } from '../lib/policy.js';
 
 /** Hashes caller-supplied parts (emails) so they are never stored as plain keys. @param {string} s */
 // Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by rateLimitUnit.test.js (checked by hand-mutating it, D63)
@@ -40,9 +41,11 @@ async function hit(key, windowMs) {
  * @returns {import('express').RequestHandler}
  */
 export function rateLimit({ name, limit, windowSeconds, keyOf }) {
-  return async (req, _res, next) => {
+  /** @type {import('../lib/policy.js').Handler} */
+  const handler = async (req, _res, next) => {
     const { count, retryAfterSeconds } = await hit(`${name}:${keyOf(req)}`, windowSeconds * 1000);
     if (count > limit) throw new RateLimitedError(retryAfterSeconds);
     next();
   };
+  return tag(handler, { kind: 'rateLimit', name });
 }

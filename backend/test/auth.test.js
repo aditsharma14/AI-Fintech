@@ -302,17 +302,21 @@ describe('api keys, roles and tenancy', () => {
       .expect(401);
   });
 
-  it('a body merchantId cannot override the token merchant', async () => {
+  it('a body merchantId cannot override the token merchant (rejected, creates nothing)', async () => {
     const a = await registerMerchant(app);
     const b = await registerMerchant(app);
     const created = await request(app)
       .post('/api/v1/api-keys')
       .set('Authorization', `Bearer ${a.token}`)
       .send({ name: 'k', merchantId: b.merchantId });
-    expect(created.status).toBe(201);
-    const bList = await request(app)
-      .get('/api/v1/api-keys')
-      .set('Authorization', `Bearer ${b.token}`);
-    expect(bList.body.data).toHaveLength(0);
+    // D73: the body schema is strict, so a smuggled merchantId is refused outright instead of silently ignored.
+    expect(created.status).toBe(400);
+    expect(created.body.error.code).toBe('VALIDATION_ERROR');
+    for (const who of [a, b]) {
+      const list = await request(app)
+        .get('/api/v1/api-keys')
+        .set('Authorization', `Bearer ${who.token}`);
+      expect(list.body.data).toHaveLength(0);
+    }
   });
 });

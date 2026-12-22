@@ -5,6 +5,7 @@ import { ok } from '../lib/envelope.js';
 import { notFound } from '../lib/errors.js';
 import { getPrincipal, getValidated } from '../lib/requestContext.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
+import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
 import * as service from '../services/investigationService.js';
 
@@ -48,6 +49,7 @@ export function createInvestigationsRouter(config, aiClient) {
   router.post(
     '/',
     requirePermission('ledger:read'),
+    idempotent(),
     validate('body', createSchema),
     async (req, res) => {
       const b = /** @type {z.infer<typeof createSchema>} */ (getValidated(req, 'body'));
@@ -64,6 +66,7 @@ export function createInvestigationsRouter(config, aiClient) {
   router.post(
     '/:id/decision',
     requirePermission('refunds:create'),
+    idempotent(),
     validate('body', decisionSchema),
     async (req, res) => {
       const b = /** @type {z.infer<typeof decisionSchema>} */ (getValidated(req, 'body'));

@@ -34,6 +34,11 @@ const schema = z.object({
   RL_LOGIN_WINDOW_SECONDS: z.coerce.number().int().default(900),
   RL_REGISTER_IP_LIMIT: z.coerce.number().int().default(20),
   RL_REGISTER_WINDOW_SECONDS: z.coerce.number().int().default(3600),
+  // Authenticated API calls per merchant (users and API keys share one bucket), so one noisy tenant cannot starve the rest.
+  RL_API_MERCHANT_LIMIT: z.coerce.number().int().default(3000),
+  // Refresh and logout take only a cookie, so they are limited per IP (generous: many users can share one address).
+  RL_SESSION_IP_LIMIT: z.coerce.number().int().default(600),
+  RL_API_WINDOW_SECONDS: z.coerce.number().int().default(60),
   RL_WEBHOOK_GATEWAY_LIMIT: z.coerce.number().int().default(6000),
   RL_WEBHOOK_WINDOW_SECONDS: z.coerce.number().int().default(60),
   // Browser origins allowed to call the API with credentials (comma separated, exact match); empty means none.
@@ -61,6 +66,8 @@ const TEST_LIMITS = /** @type {const} */ ([
   'RL_LOGIN_IP_LIMIT',
   'RL_REGISTER_IP_LIMIT',
   'RL_WEBHOOK_GATEWAY_LIMIT',
+  'RL_API_MERCHANT_LIMIT',
+  'RL_SESSION_IP_LIMIT',
 ]);
 
 /** @param {z.infer<typeof schema>} config @param {Record<string, string | undefined>} env */

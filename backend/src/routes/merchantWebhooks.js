@@ -5,6 +5,7 @@ import { ok } from '../lib/envelope.js';
 import { paginationShape } from '../lib/pagination.js';
 import { actorOf, getPrincipal, getValidated } from '../lib/requestContext.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
+import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
 import * as service from '../services/merchantWebhookService.js';
 
@@ -39,6 +40,7 @@ export function createMerchantWebhooksRouter(config) {
     '/webhook-endpoint',
     auth,
     requirePermission('webhooks:manage'),
+    idempotent({ secret: true }),
     validate('body', endpointSchema),
     async (req, res) => {
       const body = /** @type {z.infer<typeof endpointSchema>} */ (getValidated(req, 'body'));
@@ -75,6 +77,7 @@ export function createMerchantWebhooksRouter(config) {
     '/webhook-deliveries/:id/redeliver',
     auth,
     requirePermission('webhooks:manage'),
+    idempotent(),
     async (req, res) => {
       res.json(ok(await service.redeliver(getPrincipal(req).merchantId, String(req.params.id))));
     },

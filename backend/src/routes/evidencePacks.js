@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ok } from '../lib/envelope.js';
 import { getPrincipal, getValidated } from '../lib/requestContext.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
+import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
 import * as service from '../services/evidencePackService.js';
 
@@ -56,6 +57,7 @@ export function createEvidencePacksRouter(config, aiClient) {
   router.post(
     '/',
     requirePermission('refunds:create'),
+    idempotent(),
     validate('body', createSchema),
     async (req, res) => {
       const b = /** @type {z.infer<typeof createSchema>} */ (getValidated(req, 'body'));
@@ -76,6 +78,7 @@ export function createEvidencePacksRouter(config, aiClient) {
   router.patch(
     '/:id',
     requirePermission('refunds:create'),
+    idempotent(),
     validate('body', editSchema),
     async (req, res) => {
       const b = /** @type {z.infer<typeof editSchema>} */ (getValidated(req, 'body'));
@@ -84,12 +87,17 @@ export function createEvidencePacksRouter(config, aiClient) {
     },
   );
 
-  router.post('/:id/export', requirePermission('refunds:create'), async (req, res) => {
-    const { doc, markdown } = await service.exportPack(
-      getPrincipal(req).merchantId,
-      String(req.params.id),
-    );
-    res.json(ok({ ...view(doc), markdown }));
-  });
+  router.post(
+    '/:id/export',
+    requirePermission('refunds:create'),
+    idempotent(),
+    async (req, res) => {
+      const { doc, markdown } = await service.exportPack(
+        getPrincipal(req).merchantId,
+        String(req.params.id),
+      );
+      res.json(ok({ ...view(doc), markdown }));
+    },
+  );
   return router;
 }

@@ -5,6 +5,7 @@ import { ok } from '../lib/envelope.js';
 import { notFound } from '../lib/errors.js';
 import { getPrincipal, getValidated } from '../lib/requestContext.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
+import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
 import * as service from '../services/reconciliationService.js';
 
@@ -47,6 +48,7 @@ export function createReconciliationRouter(config) {
   router.post(
     '/exceptions/:id/resolve',
     requirePermission('refunds:create'),
+    idempotent(),
     validate('body', resolveSchema),
     async (req, res) => {
       const body = /** @type {z.infer<typeof resolveSchema>} */ (getValidated(req, 'body'));

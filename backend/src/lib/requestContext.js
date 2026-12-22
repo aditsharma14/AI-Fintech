@@ -20,6 +20,9 @@ export function setPrincipal(req, principal) {
   principals.set(req, principal);
 }
 
+/** True once this request has been authenticated (two routers can share a mount path). @param {object} req */
+export const hasPrincipal = (req) => principals.has(req);
+
 /** @param {object} req @returns {Principal} */
 export function getPrincipal(req) {
   const p = principals.get(req);

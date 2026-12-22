@@ -30,6 +30,7 @@ jobs:
           echo "WEBHOOK_SECRET_UPISLOW=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           echo "RL_WEBHOOK_GATEWAY_LIMIT=100000000" >> "$GITHUB_ENV"
           echo "RL_REGISTER_IP_LIMIT=100000000" >> "$GITHUB_ENV"
+          echo "RL_API_MERCHANT_LIMIT=100000000" >> "$GITHUB_ENV"
           echo "BALANCE_SNAPSHOTS=${{ inputs.snapshots }}" >> "$GITHUB_ENV"
       - name: Start the stack
         run: |

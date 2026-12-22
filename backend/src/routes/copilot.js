@@ -5,6 +5,7 @@ import { ok } from '../lib/envelope.js';
 import { AppError } from '../lib/errors.js';
 import { getValidated } from '../lib/requestContext.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
+import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
 
 export const askSchema = z.object({ question: z.string().trim().min(3).max(500) }).strict();
@@ -16,6 +17,7 @@ export function createCopilotRouter(config, aiClient) {
   router.post(
     '/ask',
     requirePermission('ledger:read'),
+    idempotent(),
     validate('body', askSchema),
     async (req, res) => {
       const { question } = /** @type {z.infer<typeof askSchema>} */ (getValidated(req, 'body'));

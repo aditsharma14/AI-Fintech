@@ -70,13 +70,20 @@ export function createAuthRouter(config) {
     res.json(ok(data));
   });
 
-  router.post('/refresh', async (req, res) => {
+  const sessionLimit = rateLimit({
+    name: 'session:ip',
+    limit: config.RL_SESSION_IP_LIMIT,
+    windowSeconds: config.RL_LOGIN_WINDOW_SECONDS,
+    keyOf: (req) => String(req.ip),
+  });
+
+  router.post('/refresh', sessionLimit, async (req, res) => {
     const { refreshToken, ...data } = await authService.refresh(config, req.cookies?.[COOKIE]);
     setRefreshCookie(config, res, refreshToken);
     res.json(ok(data));
   });
 
-  router.post('/logout', async (req, res) => {
+  router.post('/logout', sessionLimit, async (req, res) => {
     await authService.logout(config, req.cookies?.[COOKIE]);
     res.clearCookie(COOKIE, { path: '/api/v1/auth' });
     res.json(ok({ loggedOut: true }));

@@ -18,9 +18,20 @@ Local quirk: a single backend test file cannot be run alone on this machine ("fa
 - [x] Model-based test `money.model.test.js`: two tenants, expiry, late capture, refunds, disputes, replayed and reordered webhooks; the WHOLE ledger of each tenant is compared with an independent model after every command; non-vacuity guard; failing seeds saved to `test/fixtures/money-failing-seeds.json` and replayed. Proof it can fail: two injected bugs caught (`evidence/p1-model-MUTANT1-*.txt`, `MUTANT2-*.txt`). Crashes mid-step are NOT in this model (see next item).
 - [ ] Crash tests between every pair of steps (capture, refund, settlement)
 
-## Phases 2 to 9
+## Phase 3 security and concurrency
 
-Not started. Order of work: finish Phase 1, then 3 (route policy and race tests), 2, 4, 7, 6, 5, 8, 9.
+- [x] Route-walking policy test (`routePolicy.test.js`, D73): auth or stated reason, permission, rate limit, Idempotency-Key and strict body on writes. It found: 12 writes without Idempotency-Key, no rate limit on the authenticated API, none on refresh/logout, non-strict API-key body, and `authenticate` running twice on `/payments`. All fixed. Failing run `evidence/p3-route-policy-FAILING.txt`.
+- [x] Secret-returning writes accept an Idempotency-Key without storing the secret (`idempotencySecrets.test.js`)
+- [x] Per-merchant API rate limit and refresh/logout limit, with tests (`rateLimit.test.js`)
+- [ ] Operator objects ($ne, $in, $where) get 400 on every route; malformed `:id` returns 4xx not 5xx
+- [ ] Cross-tenant tests on every `:id` route; role and API-key scope matrix
+- [ ] Race tests (50+ runs): double refund, refund vs dispute, capture vs expiry, key revoked mid-request, member removed mid-request; recheck actor inside the transaction
+- [ ] Leases: heartbeat, claim token, retry limit, stale worker cannot write
+- [ ] Webhook secret encrypted at rest; rotation exists (D59); no-secret-in-logs test
+
+## Phases 2, 4 to 9
+
+Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 
 ## Test-environment notes (this Windows machine)
 

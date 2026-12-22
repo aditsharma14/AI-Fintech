@@ -1,7 +1,7 @@
 // Mongo-backed rate limiting: login per (email, IP) and per IP, register per IP, webhooks per gateway; 429 + Retry-After.
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
 import request from 'supertest';
-import { startTestApp, stopTestApp } from './helpers/testApp.js';
+import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
 import { fakeGateway } from './helpers/fakeGateway.js';
 import { event, SECRETS } from './helpers/webhooks.js';
 import { signHeader } from '../src/lib/webhookSignature.js';
@@ -124,5 +124,47 @@ describe('webhooks', () => {
     expect(blocked.status).toBe(429);
     expect(blocked.headers['retry-after']).toBeDefined();
     expect((await send('flakypay')).status).toBe(200);
+  });
+});
+
+describe('authenticated API (per merchant, D73)', () => {
+  const bearer = (/** @type {string} */ t) => ({ Authorization: `Bearer ${t}` });
+
+  it('the 4th call in a window is 429 with Retry-After for that merchant only; another merchant is unaffected', async () => {
+    const app = appWith({ RL_API_MERCHANT_LIMIT: '3' });
+    const a = await registerMerchant(app);
+    const b = await registerMerchant(app);
+    for (let i = 0; i < 3; i++)
+      expect((await request(app).get('/api/v1/payments').set(bearer(a.token))).status).toBe(200);
+    const blocked = await request(app).get('/api/v1/payments').set(bearer(a.token));
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe('RATE_LIMITED');
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+    expect((await request(app).get('/api/v1/payments').set(bearer(b.token))).status).toBe(200);
+  });
+
+  it('API keys and users of one merchant share one bucket', async () => {
+    const app = appWith({ RL_API_MERCHANT_LIMIT: '4' });
+    const m = await registerMerchant(app);
+    const created = await request(app)
+      .post('/api/v1/api-keys')
+      .set(bearer(m.token))
+      .send({ name: 'k', scopes: ['payments:read'] }); // 1
+    const key = created.body.data.secret;
+    expect((await request(app).get('/api/v1/payments').set('x-api-key', key)).status).toBe(200); // 2
+    expect((await request(app).get('/api/v1/payments').set(bearer(m.token))).status).toBe(200); // 3
+    expect((await request(app).get('/api/v1/payments').set('x-api-key', key)).status).toBe(200); // 4
+    expect((await request(app).get('/api/v1/payments').set(bearer(m.token))).status).toBe(429);
+    expect((await request(app).get('/api/v1/payments').set('x-api-key', key)).status).toBe(429);
+  });
+
+  it('a rejected credential never consumes a merchant bucket, and refresh is limited per IP', async () => {
+    const app = appWith({ RL_API_MERCHANT_LIMIT: '1', RL_SESSION_IP_LIMIT: '2', TRUST_PROXY: '1' });
+    expect((await request(app).get('/api/v1/payments').set('x-api-key', 'bogus')).status).toBe(401);
+    expect((await request(app).get('/api/v1/payments').set('x-api-key', 'bogus')).status).toBe(401);
+    const post = () => request(app).post('/api/v1/auth/refresh').set('X-Forwarded-For', '9.9.9.9');
+    expect((await post()).status).toBe(401);
+    expect((await post()).status).toBe(401);
+    expect((await post()).status).toBe(429);
   });
 });

@@ -4,18 +4,25 @@ import { createHash } from 'node:crypto';
 import { badRequest, conflict, unprocessable } from '../lib/errors.js';
 import { canonicalJson } from '../lib/canonicalJson.js';
 import { getPrincipal } from '../lib/requestContext.js';
+import { tag } from '../lib/policy.js';
 import * as repo from '../repositories/idempotencyRepo.js';
+
+const REDACTED = 'secretNotStored';
 
 /** Persists the outcome BEFORE the client sees it, so a retry can never observe "in progress" after success.
  * @param {import('express').Response} res @param {import('express').NextFunction} next
- * @param {{ merchantId: string, key: string, owner: string }} lease */
-function runAsOwner(res, next, { merchantId, key, owner }) {
+ * @param {{ merchantId: string, key: string, owner: string, secret: boolean }} lease */
+function runAsOwner(res, next, { merchantId, key, owner, secret }) {
   const send = res.json.bind(res);
   res.json = (body) => {
     const settle =
       res.statusCode >= 500
         ? repo.release(merchantId, key, owner) // server errors are not cached: the client may retry safely
-        : repo.complete(merchantId, key, owner, { status: res.statusCode, body });
+        : repo.complete(merchantId, key, owner, {
+            status: res.statusCode,
+            // A response that carries a secret is never stored (D73): the replay is refused instead of served.
+            body: secret ? { [REDACTED]: true } : body,
+          });
     settle.then(
       () => send(body),
       (err) => next(err),
@@ -48,6 +55,9 @@ async function resolveDuplicate(merchantId, key, requestHash) {
   );
 }
 
+/** @param {unknown} body */
+const isRedacted = (body) => typeof body === 'object' && body !== null && REDACTED in body;
+
 /** @param {import("express").Request} req @returns {string} */
 function fingerprint(req) {
   // Method + path are part of the fingerprint: the same key on another endpoint is a different request.
@@ -58,11 +68,12 @@ function fingerprint(req) {
 
 /**
  * Must run after authentication (needs the merchant) and body parsing.
- * @param {{ required?: boolean }} [opts]
+ * @param {{ required?: boolean, secret?: boolean }} [opts] `secret`: the response carries a secret, so it is not stored and a replay is refused
  * @returns {import('express').RequestHandler}
  */
 export function idempotent(opts = {}) {
-  return async (req, res, next) => {
+  /** @type {import('express').RequestHandler} */
+  const handler = async (req, res, next) => {
     const key = req.header('idempotency-key');
     if (!key) {
       if (opts.required)
@@ -79,12 +90,22 @@ export function idempotent(opts = {}) {
       if (!isDuplicateKey(err)) throw err;
       const resolved = await resolveDuplicate(merchantId, key, requestHash);
       if ('replay' in resolved) {
+        if (isRedacted(resolved.replay.responseBody))
+          throw conflict(
+            'This request already succeeded; its secret was shown once and is not stored. Rotate to get a new one.',
+            'IDEMPOTENT_REPLAY_SECRET_NOT_STORED',
+          );
         res.setHeader('Idempotent-Replayed', 'true');
         res.status(resolved.replay.responseStatus ?? 200).json(resolved.replay.responseBody);
         return;
       }
       owner = resolved.owner;
     }
-    runAsOwner(res, next, { merchantId, key, owner });
+    runAsOwner(res, next, { merchantId, key, owner, secret: opts.secret === true });
   };
+  return tag(handler, {
+    kind: 'idempotency',
+    required: opts.required === true,
+    secret: opts.secret === true,
+  });
 }
