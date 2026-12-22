@@ -367,6 +367,11 @@ describe('money model: two tenants, one payment each, every kind of event', () =
         seed,
         numRuns: Number(process.env.FC_RUNS ?? (process.env.CI ? 25 : 12)),
       });
+      // Not vacuous: every scenario was reached. Deterministic only with the fixed CI seed; a random local seed may miss a
+      // rare one. It lives in this test, not a separate one, because the flake-guard job shuffles test order.
+      console.log('money.model reached', JSON.stringify(reached));
+      if (process.env.CI)
+        for (const [name, n] of Object.entries(reached)) expect(n, name).toBeGreaterThan(0);
     } catch (err) {
       const m = /seed: (-?\d+), path: "([^"]+)"/.exec(String(/** @type {Error} */ (err).message));
       if (m && !process.env.CI) {
@@ -377,11 +382,4 @@ describe('money model: two tenants, one payment each, every kind of event', () =
       throw err;
     }
   }, 600_000);
-
-  it('was not vacuous: every scenario was reached at least once', () => {
-    console.log('money.model reached', JSON.stringify(reached));
-    // Deterministic only with the fixed CI seed; a random local seed may legitimately miss a rare scenario.
-    if (process.env.CI)
-      for (const [name, n] of Object.entries(reached)) expect(n, name).toBeGreaterThan(0);
-  });
 });
