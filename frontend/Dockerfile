@@ -1,5 +1,5 @@
 # Frontend image: builds the Vite app and serves it with nginx, proxying /api/v1 to the API.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm install
