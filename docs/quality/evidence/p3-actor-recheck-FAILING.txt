@@ -11733,7 +11733,7 @@ AssertionError: promise resolved "{ id: '6b2ace78fbbe7d0b6b15a25a', …(7) }" in
 +     "webhooks:manage",
 +     "apikeys:read",
 +   ],
-+   "secret": "ak_cFoqWLjAlmIiwslJVar3395kc2Fs4CpR",
++   "secret": "ak_REDACTED",
   }
 
  ❯ test/actorRecheck.test.js:130:6
