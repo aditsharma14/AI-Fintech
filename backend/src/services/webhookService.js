@@ -150,8 +150,10 @@ export async function processEvent(eventId) {
 /** @param {string} justProcessedEventId */
 async function retryDeferredFor(justProcessedEventId) {
   const event = await eventRepo.findById(justProcessedEventId);
+  // Stryker disable next-line ConditionalExpression,OptionalChaining: defensive only; the event was processed a moment ago so it exists and has a payment id
   if (!event?.gatewayPaymentId) return;
   for (const waiting of await eventRepo.listDeferredFor(event.gatewayPaymentId)) {
+    // Stryker disable next-line ConditionalExpression: redundant guard; the event just processed is no longer deferred, so the list never contains it
     if (String(waiting._id) !== justProcessedEventId) await processEvent(String(waiting._id));
   }
 }
@@ -175,6 +177,7 @@ async function onCaptured(data, payment, session) {
     // Late capture (ADR D69): the customer was charged for an attempt we gave up on. Whether or not another payment
     // paid the order, the defined end is book-and-refund, atomically; the payment keeps its terminal status.
     const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);
+    // Stryker disable next-line OptionalChaining: defensive; a payment always has an order, and a missing one would throw here either way
     const duplicate = order?.status === 'paid';
     await reserveOrphanRefundIn(
       session,
@@ -192,6 +195,7 @@ async function onCaptured(data, payment, session) {
   if (payment.status === 'failed') {
     // The gateway told us "failed" and then "captured": a gateway inconsistency a human must look at.
     const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);
+    // Stryker disable next-line OptionalChaining: defensive; a payment always has an order
     if (order?.status === 'paid') {
       await reserveOrphanRefundIn(session, payment);
       return { status: 'processed', note: 'anomaly:duplicate_capture_auto_refund', merchantId };

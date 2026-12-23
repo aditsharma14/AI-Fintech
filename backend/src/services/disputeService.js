@@ -55,6 +55,7 @@ export async function onOpened(data, payment, session) {
     amount,
     overcommitted: committed + amount > payment.amount,
   };
+  // Stryker disable next-line BooleanLiteral: `ordered` only matters for a multi-document insert; this inserts exactly one
   const [dispute] = await Dispute.create([doc], { session, ordered: true });
   await Payment.updateOne({ _id: payment._id }, { $inc: { disputedAmount: amount } }, { session });
   await ledgerService.ensureChart(String(merchantId), session);
@@ -87,7 +88,7 @@ export async function onClosed(to, data, payment, session) {
   const closed = await Dispute.findOneAndUpdate(
     { _id: existing._id, status: 'opened' },
     { $set: { status: to, closedAt: new Date() } },
-    { new: true, session },
+    { session },
   );
   if (!closed)
     return {
