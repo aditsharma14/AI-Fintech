@@ -107,3 +107,21 @@ export function mailedLink(to, path) {
   if (!link) throw new Error(`no ${path} link mailed to ${to} in the api log`);
   return link;
 }
+
+/** A pending payment held for a capture mismatch, with its open exception (what the gateway event handler leaves behind). @param {string} ownerEmail @returns {string} the payment id */
+export function seedHeldCapture(ownerEmail) {
+  const out = mongosh(`
+    const owner = db.users.findOne({ email: ${JSON.stringify(ownerEmail)} });
+    const now = new Date();
+    const r = db.payments.insertOne({ merchantId: owner.merchantId, orderId: new ObjectId(), gateway: 'swiftpay', amount: 49900,
+      refundedAmount: 0, refundPending: 0, currency: 'INR', status: 'pending', version: 1, riskPending: false,
+      captureHold: { reason: 'capture_mismatch', at: now }, createdAt: now, updatedAt: now });
+    db.reconexceptions.insertOne({ merchantId: owner.merchantId, gateway: 'swiftpay', date: now.toISOString().slice(0, 10),
+      reason: 'capture_mismatch', reference: r.insertedId.toString(), expected: 49900, actual: 40000, status: 'open',
+      createdAt: now, updatedAt: now });
+    print('ID=' + r.insertedId.toString());
+  `);
+  const id = /ID=([0-9a-f]{24})/.exec(out)?.[1];
+  if (!id) throw new Error(`no payment id in: ${out}`);
+  return id;
+}

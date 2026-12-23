@@ -7,6 +7,7 @@ import {
   seedCapturedPayment,
   seedDeadDelivery,
   seedException,
+  seedHeldCapture,
 } from './support/fixtures.js';
 
 const PASSWORD = 'correct-horse-1';
@@ -71,6 +72,29 @@ test('reconciliation: an open exception is resolved from the dashboard', async (
   await page.getByRole('button', { name: 'Resolve with note' }).click();
   await expect(page.getByText(reference)).toHaveCount(0);
   await expect(page.getByText('No open exceptions.')).toBeVisible();
+});
+
+test('reconciliation: a held capture needs an outcome, and resolving it ends the hold on the payment', async ({
+  page,
+}, info) => {
+  const email = emailFor(info, 'held');
+  await register(page, email, 'Held Stores');
+  const paymentId = seedHeldCapture(email);
+  await page.goto(`/payments/${paymentId}`);
+  await expect(page.getByText(/Held: the gateway reported a capture/)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Reconciliation', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Resolve' }).click();
+  await page.getByLabel('Note').fill('confirmed with the gateway');
+  // Without an outcome the action cannot be sent: the exception stays open.
+  await expect(page.getByRole('button', { name: 'Resolve with note' })).toBeDisabled();
+  await page.getByLabel('Outcome').selectOption('not_charged');
+  await page.getByRole('button', { name: 'Resolve with note' }).click();
+  await expect(page.getByText('No open exceptions.')).toBeVisible();
+
+  await page.goto(`/payments/${paymentId}`);
+  await expect(page.getByText(/Held: the gateway reported a capture/)).toHaveCount(0);
+  await expect(page.getByText('expired').first()).toBeVisible();
 });
 
 test('webhooks: configure the endpoint, then redeliver a dead-lettered event until it is delivered', async ({

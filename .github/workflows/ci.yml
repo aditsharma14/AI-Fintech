@@ -173,6 +173,7 @@ jobs:
           # Three browsers register many merchants from one IP: lift the per-IP auth limits for the run.
           echo "RL_REGISTER_IP_LIMIT=500" >> "$GITHUB_ENV"
           echo "RL_LOGIN_IP_LIMIT=500" >> "$GITHUB_ENV"
+          echo "RL_PASSWORD_IP_LIMIT=500" >> "$GITHUB_ENV"
           for gw in SWIFTPAY FLAKYPAY UPISLOW; do
             echo "WEBHOOK_SECRET_$gw=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           done
