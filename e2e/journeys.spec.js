@@ -67,6 +67,8 @@ test('reconciliation: an open exception is resolved from the dashboard', async (
   await expect(page.getByText(reference)).toBeVisible();
   await expectAccessible(page, 'reconciliation (open exception)');
   await page.getByRole('button', { name: 'Resolve' }).click();
+  await page.getByLabel('Note').fill('checked against the bank file');
+  await page.getByRole('button', { name: 'Resolve with note' }).click();
   await expect(page.getByText(reference)).toHaveCount(0);
   await expect(page.getByText('No open exceptions.')).toBeVisible();
 });

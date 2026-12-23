@@ -100,7 +100,15 @@ describe('request deadline', () => {
     expect(slow.status).toBe(503);
     expect(slow.headers['retry-after']).toBe('5');
     expect(slow.body.error.code).toBe('REQUEST_TIMEOUT');
-    expect((await request(tight).get('/api/v1/payments').set(bearer())).status).toBe(200);
+    // A fast request is untouched. Its budget must not be the 300 ms used to cut the hung one: on a loaded CI runner a real database call
+    // can take longer than that, which made this assertion fail for reasons unrelated to the deadline (CI run 51427926315). Same code, roomy deadline.
+    const roomy = createApp(
+      loadConfig({ NODE_ENV: 'test', BCRYPT_COST: '4', REQUEST_TIMEOUT_MS: '30000' }),
+      { gatewayClient: fakeGateway() },
+    );
+    const fast = await request(roomy).get('/api/v1/payments').set(bearer());
+    expect(fast.status).toBe(200);
+    expect(fast.headers['retry-after']).toBeUndefined();
   });
 
   it('the event stream is exempt (it is meant to stay open) and a finished request clears its timer', () => {

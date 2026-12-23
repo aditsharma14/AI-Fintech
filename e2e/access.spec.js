@@ -131,6 +131,10 @@ test('password: change it while signed in, then forget it and reset from the mai
   for (const who of ['nobody-here@example.com', email]) {
     await guest.getByLabel('Email').fill(who);
     await guest.getByRole('button', { name: 'Send reset link' }).click();
+    // Either the confirmation or an error shows; say which, with its text, instead of timing out blind.
+    await expect(guest.getByRole('status').or(guest.getByRole('alert')).first()).toBeVisible();
+    const shown = await guest.getByRole('alert').allInnerTexts();
+    expect(shown, `forgot-password for ${who} showed an error`).toEqual([]);
     answers.push(await guest.getByRole('status').innerText());
     await guest.goto('/forgot-password');
   }
