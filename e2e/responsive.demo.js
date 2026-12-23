@@ -18,6 +18,11 @@ const PAGES = [
   ['checkout', '/AI-Fintech/checkout', 'Test checkout'],
   ['copilot', '/AI-Fintech/copilot', 'Ops Copilot'],
   ['investigations', '/AI-Fintech/investigations', 'Investigations'],
+  ['disputes', '/AI-Fintech/disputes', 'Disputes'],
+  ['orders', '/AI-Fintech/orders', 'Orders'],
+  ['team', '/AI-Fintech/team', 'Team'],
+  ['audit-log', '/AI-Fintech/audit-log', 'Audit log'],
+  ['account', '/AI-Fintech/account', 'Account'],
 ];
 mkdirSync('screenshots', { recursive: true });
 

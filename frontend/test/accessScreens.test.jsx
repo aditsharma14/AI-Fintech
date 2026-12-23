@@ -90,21 +90,17 @@ describe('Team page', () => {
     await waitFor(() => expect(api.db.members).toHaveLength(1));
   });
 
-  it('says so when the last owner cannot be removed', async () => {
+  it('says so when the last owner is demoted or removed', async () => {
     const user = userEvent.setup();
     show(<TeamPage />);
-    const remove = await screen
-      .findByRole('button', { name: 'Remove demo@aegis.example' })
-      .catch(() => null);
-    if (remove) {
-      await user.click(remove);
-      await user.click(await screen.findByRole('button', { name: 'Remove member' }));
-      expect(await screen.findByText(/at least one owner/)).toBeTruthy();
-    } else {
-      const role = await screen.findByLabelText('Role for demo@aegis.example');
-      await user.selectOptions(role, 'viewer');
-      expect(await screen.findByText(/at least one owner/)).toBeTruthy();
-    }
+    await user.selectOptions(await screen.findByLabelText('Role for demo@aegis.example'), 'viewer');
+    expect(await screen.findByText(/at least one owner/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Remove demo@aegis.example' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove member' }));
+    await waitFor(() =>
+      expect(screen.getAllByText(/at least one owner/).length).toBeGreaterThan(0),
+    );
+    expect(api.db.members).toHaveLength(1);
     expect(api.db.members[0].role).toBe('owner');
   });
 });
@@ -187,7 +183,7 @@ describe('Access pages', () => {
     await user.type(screen.getByLabelText('Current password'), 'wrong');
     await user.type(screen.getByLabelText('New password'), 'password-3');
     await user.click(screen.getByRole('button', { name: 'Change password' }));
-    expect(await screen.findByText(/current password is wrong/i)).toBeTruthy();
+    expect(await screen.findByText(/current password is not right/i)).toBeTruthy();
     await user.clear(screen.getByLabelText('Current password'));
     await user.type(screen.getByLabelText('Current password'), 'demo-password');
     await user.click(screen.getByRole('button', { name: 'Change password' }));

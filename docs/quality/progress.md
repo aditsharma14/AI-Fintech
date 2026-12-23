@@ -58,7 +58,7 @@ Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 
 ## Phase 2 done (2026-12-23)
 
-- Razorpay test mode wired behind the gateway interface, off by default, live keys refused at startup (D80). `backend/test/razorpayWiring.test.js`, evidence `p2-razorpay-wiring-*.txt`. NOT RUN AGAINST RAZORPAY: fixtures are documented shapes, not recordings. Owner steps added to `docs/OWNER-TASKS.md`.
+- Razorpay test mode wired behind the gateway interface, off by default, live keys refused at startup (D80). `backend/test/razorpayWiring.test.js`, evidence `p2-razorpay-wiring-*.txt`. NEVER RUN AGAINST RAZORPAY: fixtures are documented shapes, not recordings. Owner steps added to `docs/OWNER-TASKS.md`.
 - Remaining order: Phase 7 (gates), 6 (AI), 5 (frontend), 8 (docs), 9 (audit prompt). Phase 1 still open: crash tests between every pair of steps (capture, refund, settlement), refund reconciliation wrong currency and late refund.
 
 ## Phase 7 in progress
@@ -82,9 +82,9 @@ Dies after each of the 5 write steps in capture and each of the 4 in refund sett
 
 ## Phase 5 gates added
 
-- `e2e/a11y.demo.js`: axe, **any** impact, zero violations on 8 pages x light/dark x 1280/360 px. First run failed 32/32 on one rule (`region`: the demo banner sat outside a landmark); fixed by making it an `<aside>`. Evidence: `p5-axe-zero-FAILING.txt`, `p5-axe-zero-PASSING.txt`.
+- `e2e/a11y.demo.js`: axe, **any** impact, zero violations on 13 pages (8, then 5 added in audit round 1) x light/dark x 1280/360 px. First run failed 32/32 on one rule (`region`: the demo banner sat outside a landmark); fixed by making it an `<aside>`. Evidence: `p5-axe-zero-FAILING.txt`, `p5-axe-zero-PASSING.txt`.
 - `e2e/keyboard.demo.js`: skip link first and working, every tab stop named and with a visible focus ring, phone menu opens with Enter and closes with Escape. Passed after fixing the probe (a date input's picker button sits in the browser's shadow tree; that was a probe artifact, not an app defect: `p5-keyboard-FAILING-probe-artifact.txt`).
-- `e2e/visual.demo.js` + `e2e/run-visual.sh`: 32 Linux baselines in `e2e/visual-baselines`, generated and verified in the pinned Playwright image (`mcr.microsoft.com/playwright:v1.65.2-noble`); a second run in a fresh container matched; a one-line CSS change fails it (`p5-visual-regression-CATCHES-CHANGE.txt`). CI job `visual` runs it in the same image. Baselines are Linux-only; the test skips elsewhere.
+- `e2e/visual.demo.js` + `e2e/run-visual.sh`: 52 Linux baselines in `e2e/visual-baselines` (32 before audit round 1; all regenerated because the navigation gained links, and 5 pages added), generated and verified in the pinned Playwright image (`mcr.microsoft.com/playwright:v1.65.2-noble`); a second run in a fresh container matched; a one-line CSS change fails it (`p5-visual-regression-CATCHES-CHANGE.txt`). CI job `visual` runs it in the same image. Baselines are Linux-only; the test skips elsewhere.
 - `frontend/test/viewerPermissions.test.jsx`: the viewer role sees no refund form, evidence button or endpoint form.
 
 ## Phase 7 mutation, round 1 result (run 51349949181, honest)
@@ -109,10 +109,16 @@ New: `docs/architecture.md` (diagrams, parts, guarantees), `docs/money-flows.md`
 
 ## Not proven
 
-- Razorpay: the adapter has never been run against Razorpay itself (no account, no keys); it is tested only against recorded synthetic fixtures. No real money or live keys.
+- Razorpay: the adapter has never been run against Razorpay itself (no account, no keys); it is tested only against fixtures written from the documented shapes (not recordings). No real money or live keys.
 - Mutation covers the 16 listed modules only; routes, models and the frontend are not mutation-tested.
-- Visual baselines are Linux-only and cover 8 pages in 2 themes and 2 widths; no real-device or screen-reader test.
+- Visual baselines are Linux-only and cover 13 pages in 2 themes and 2 widths; no real-device or screen-reader test.
 - The scheduled uptime and e2e-stability runs predate the last commit.
 - Dependabot PRs (about 30) are untriaged; none merged.
 - Local test-runner flake needed `--pool=vmThreads`; CI uses the default pool.
 - Items in `docs/known-limitations.md` remain open by design.
+
+## Audit round 1, item 5: screens and browser tests
+
+- New real-stack journeys (`e2e/access.spec.js`, chromium and firefox run locally, 5 passed in each; webkit is not installed on this machine and runs only in CI): team invite, accept, role change, session end, removal and last owner; password change and reset from the console-mail link; disputes; orders, audit log, key scopes and rotation, and the required reconciliation note. Demo browser tests: `e2e/access.demo.js`.
+- The first run found three real defects, fixed with the tests kept: a button whose accessible name did not contain its visible text on the team page (axe `label-content-name-mismatch`), the demo's reset link doing a full reload that wiped the in-memory API, and scope checkboxes smaller than 24 px and wider than a phone. The navigation overflowed at 768 px once it had 13 links, so it now collapses below 1024 px.
+- A contract test found the frontend list of key scopes missing `apikeys:read`.

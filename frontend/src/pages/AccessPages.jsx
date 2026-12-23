@@ -114,9 +114,9 @@ export function ForgotPasswordPage() {
           {demoMail && (
             <p className="break-all rounded bg-warn-bg p-2">
               Demo only, no mail is sent:{' '}
-              <a className="underline" href={demoMail.link}>
+              <Link className="underline" to={demoMail.path}>
                 {demoMail.link}
-              </a>
+              </Link>
             </p>
           )}
           <Link className="underline" to="/login">

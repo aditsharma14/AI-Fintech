@@ -44,7 +44,7 @@ export function Layout() {
           <strong>AEGIS Lite</strong>
           <button
             type="button"
-            className="ml-auto rounded border border-line px-3 py-1.5 md:hidden"
+            className="ml-auto rounded border border-line px-3 py-1.5 lg:hidden"
             aria-expanded={open}
             aria-controls="primary-links"
             onClick={() => setOpen((o) => !o)}
@@ -53,7 +53,7 @@ export function Layout() {
           </button>
           <div
             id="primary-links"
-            className={`${open ? 'flex' : 'hidden'} w-full flex-col gap-2 md:flex md:w-auto md:flex-row md:items-center md:gap-5`}
+            className={`${open ? 'flex' : 'hidden'} w-full flex-col gap-2 lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-5`}
           >
             {[...links, ...(user?.role === 'owner' ? ownerLinks : [])].map(([to, label]) => (
               <NavLink
@@ -68,7 +68,7 @@ export function Layout() {
               </NavLink>
             ))}
           </div>
-          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 md:ml-auto md:w-auto md:flex-nowrap">
+          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 lg:ml-auto lg:w-auto lg:flex-nowrap">
             <span className="break-all text-muted">
               <NavLink to="/account" className="underline">
                 {user?.email}

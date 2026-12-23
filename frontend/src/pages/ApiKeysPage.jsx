@@ -121,13 +121,14 @@ export function ApiKeysPage() {
               />
             )}
           </Field>
-          <fieldset className="text-sm">
+          <fieldset className="min-w-0 text-sm">
             <legend className="font-medium">Scopes</legend>
             <div className="flex flex-wrap gap-x-3">
               {KEY_SCOPES.map((s) => (
-                <label key={s} className="flex items-center gap-1">
+                <label key={s} className="flex min-h-6 items-center gap-1">
                   <input
                     type="checkbox"
+                    className="h-6 w-6"
                     checked={scopes.includes(s)}
                     onChange={(e) =>
                       setScopes((cur) =>

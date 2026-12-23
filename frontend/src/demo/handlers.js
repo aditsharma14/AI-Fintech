@@ -474,10 +474,10 @@ const BASE = String(/** @type {any} */ (import.meta).env?.BASE_URL ?? '/').repla
 const demoLink = (/** @type {string} */ path) =>
   `${globalThis.location?.origin ?? ''}${BASE}${path}`;
 
-/** The demo has no mail: the "sent" message is kept where the forgot-password page can show it. @param {string} to @param {string} link */
-const mail = (to, link) => {
+/** The demo has no mail: the "sent" message is kept where the forgot-password page can show it. @param {string} to @param {string} link @param {string} path the in-app route, so the demo can open it without a reload (a reload would wipe the in-memory API) */
+const mail = (to, link, path) => {
   const box = /** @type {any} */ (globalThis);
-  box.__demoMailbox = [...(box.__demoMailbox ?? []), { to, link }];
+  box.__demoMailbox = [...(box.__demoMailbox ?? []), { to, link, path }];
 };
 
 const memberView = (/** @type {any} */ m) => ({
@@ -597,7 +597,7 @@ export const access = {
   /** @param {Call} c */
   change: ({ db, body }) => {
     if (body.currentPassword !== db.password)
-      return fail(422, 'INVALID_CURRENT_PASSWORD', 'The current password is wrong');
+      return fail(422, 'INVALID_CURRENT_PASSWORD', 'The current password is not right');
     db.password = body.newPassword;
     return ok(session(db));
   },
@@ -607,7 +607,7 @@ export const access = {
     if (db.members.some((/** @type {any} */ x) => x.email === email)) {
       const token = `reset-${db.nextId()}`;
       db.resets.push(token);
-      mail(email, demoLink(`/reset-password?token=${token}`));
+      mail(email, demoLink(`/reset-password?token=${token}`), `/reset-password?token=${token}`);
     }
     return ok({ requested: true }, 202);
   },

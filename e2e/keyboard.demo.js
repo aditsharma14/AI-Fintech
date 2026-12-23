@@ -11,6 +11,11 @@ const PAGES = [
   'checkout',
   'copilot',
   'investigations',
+  'disputes',
+  'orders',
+  'team',
+  'audit-log',
+  'account',
 ];
 
 /** @param {import('@playwright/test').Page} page */

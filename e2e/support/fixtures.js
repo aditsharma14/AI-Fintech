@@ -77,3 +77,33 @@ export function seedCapturedPayment(ownerEmail) {
   if (!id) throw new Error(`no payment id in: ${out}`);
   return id;
 }
+
+/** An open dispute on a payment (the product has no way to open one: disputes come from the gateway). @param {string} ownerEmail @param {string} paymentId @param {number} amount */
+export function seedDispute(ownerEmail, paymentId, amount) {
+  mongosh(`
+    const owner = db.users.findOne({ email: ${JSON.stringify(ownerEmail)} });
+    const now = new Date();
+    db.disputes.insertOne({ merchantId: owner.merchantId, paymentId: new ObjectId(${JSON.stringify(paymentId)}), gateway: 'swiftpay',
+      gatewayDisputeId: 'dp_e2e_' + Date.now(), amount: ${amount}, status: 'opened', overcommitted: false, createdAt: now, updatedAt: now });
+    db.payments.updateOne({ _id: new ObjectId(${JSON.stringify(paymentId)}) }, { $set: { disputedAmount: ${amount} } });
+  `);
+}
+
+/** The most recent link in console mail sent to this address: the API prints it, there is no mail provider. @param {string} to @param {string} path e.g. "reset-password" */
+export function mailedLink(to, path) {
+  const logs = execFileSync(
+    'docker',
+    ['compose', 'logs', '--no-log-prefix', '--since', '10m', 'api'],
+    {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
+  const re = new RegExp(`https?://[^\\s"\\\\]*/${path}\\?token=[A-Za-z0-9_-]+`, 'g');
+  const mine = logs.split('\n').filter((l) => l.includes(to));
+  const found = mine.flatMap((l) => l.match(re) ?? []);
+  const link = found.at(-1);
+  if (!link) throw new Error(`no ${path} link mailed to ${to} in the api log`);
+  return link;
+}

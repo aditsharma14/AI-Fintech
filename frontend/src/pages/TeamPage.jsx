@@ -107,7 +107,7 @@ function Lists({ team, me, onRemove, onRole, onRevoke }) {
             render: (m) => (
               <button
                 className="min-h-6 min-w-6 px-1 underline"
-                aria-label={`Remove ${m.email}`}
+                aria-label={`${m.id === me ? 'Leave' : 'Remove'} ${m.email}`}
                 onClick={() => onRemove(m)}
               >
                 {m.id === me ? 'Leave' : 'Remove'}
