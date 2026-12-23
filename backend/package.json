@@ -20,7 +20,7 @@
     "cookie-parser": "^1.4.7",
     "express": "^5.0.0",
     "jsonwebtoken": "^9.0.3",
-    "mongodb": "^7.10.0",
+    "mongodb": "^7.10.1",
     "mongoose": "^9.13.3",
     "pino": "^9.0.0",
     "zod": "^4.6.7"
