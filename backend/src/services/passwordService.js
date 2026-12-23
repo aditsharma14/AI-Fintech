@@ -12,6 +12,10 @@ import * as authService from './authService.js';
 export const RESET_TTL_MS = 30 * 60 * 1000;
 const RESET_INVALID = () => badRequest('This reset link is not valid', 'RESET_INVALID');
 
+/** Every outstanding reset link of the account stops working, inside the caller's transaction. @param {unknown} userId @param {import('mongoose').ClientSession} session */
+const cancelResetLinks = (userId, session) =>
+  PasswordReset.updateMany({ userId, usedAt: null }, { $set: { usedAt: new Date() } }, { session });
+
 /**
  * Signed-in change: needs the current password, ends every session, and starts a fresh one for this device.
  * @param {import('../config.js').Config} config @param {string} userId @param {{ currentPassword: string, newPassword: string }} input
@@ -26,6 +30,7 @@ export async function changePassword(config, userId, { currentPassword, newPassw
   try {
     await withCountedTransaction(session, 'password_change', async () => {
       await User.updateOne({ _id: userId }, { $set: { passwordHash } }, { session });
+      await cancelResetLinks(userId, session);
       await authRepo.revokeUserSessions(userId, config.ACCESS_TOKEN_TTL_SECONDS, session);
     });
   } finally {
@@ -43,16 +48,18 @@ export async function requestReset(email) {
   const token = randomToken(32);
   const user = await User.findOne({ email: email.toLowerCase() }).lean();
   if (!user) return null;
-  // One live link per account: an older one stops working.
-  await PasswordReset.updateMany(
-    { userId: user._id, usedAt: null },
-    { $set: { usedAt: new Date() } },
+  // One row per account, replaced atomically: an older link stops working and two requests at once leave one live link.
+  await PasswordReset.updateOne(
+    { userId: user._id },
+    {
+      $set: {
+        tokenHash: sha256(token),
+        expiresAt: new Date(Date.now() + RESET_TTL_MS),
+        usedAt: null,
+      },
+    },
+    { upsert: true },
   );
-  await PasswordReset.create({
-    userId: user._id,
-    tokenHash: sha256(token),
-    expiresAt: new Date(Date.now() + RESET_TTL_MS),
-  });
   return { token, email: user.email };
 }
 
@@ -69,6 +76,7 @@ export async function resetPassword(config, { token, password }) {
       );
       if (!claimed) throw RESET_INVALID();
       await User.updateOne({ _id: claimed.userId }, { $set: { passwordHash } }, { session });
+      await cancelResetLinks(claimed.userId, session);
       await authRepo.revokeUserSessions(
         String(claimed.userId),
         config.ACCESS_TOKEN_TTL_SECONDS,
