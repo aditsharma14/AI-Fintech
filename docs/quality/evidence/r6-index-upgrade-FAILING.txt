@@ -1,0 +1,26 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+ ❯ test/indexUpgrade.test.js (1 test | 1 failed) 742ms
+   ❯ an older database with a plain userId index and several reset rows per account (1)
+     × is upgraded on start: one row per account is kept (the newest) and the unique index exists 58ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/indexUpgrade.test.js > an older database with a plain userId index and several reset rows per account > is upgraded on start: one row per account is kept (the newest) and the unique index exists
+MongoServerError: An existing index has the same name as the requested index. When index names are not specified, they are auto generated and can cause conflicts. Please refer to our documentation. Requested index: { v: 2, unique: true, key: { userId: 1 }, name: "userId_1" }, existing index: { v: 2, key: { userId: 1 }, name: "userId_1" }
+ ❯ Connection.sendCommand node_modules/mongoose/node_modules/mongodb/src/cmap/connection.ts:563:17
+ ❯ Connection.command node_modules/mongoose/node_modules/mongodb/src/cmap/connection.ts:636:22
+ ❯ Server.command node_modules/mongoose/node_modules/mongodb/src/sdam/server.ts:351:21
+ ❯ executeOperationWithRetries node_modules/mongoose/node_modules/mongodb/src/operations/execute_operation.ts:289:24
+ ❯ executeOperation node_modules/mongoose/node_modules/mongodb/src/operations/execute_operation.ts:127:12
+ ❯ Collection.createIndex node_modules/mongoose/node_modules/mongodb/src/collection.ts:702:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  02:47:53
+   Duration  5.26s (import 50%, tests 23%, transform 15%, setup 11%)
+
