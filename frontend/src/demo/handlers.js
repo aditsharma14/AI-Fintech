@@ -7,9 +7,22 @@ import { DEMO_SCOPES } from './seed.js';
 
 const session = (/** @type {any} */ db) => ({ accessToken: 'demo-access-token', user: db.user });
 
+/** What the real API returns for a payment's money: pending refunds, disputes held and what is still refundable. @param {any} db @param {any} p */
+const withMoney = (db, p) => {
+  const refundPending = db.refunds
+    .filter((/** @type {any} */ r) => r.paymentId === p.id && r.status === 'pending')
+    .reduce((/** @type {number} */ t, /** @type {any} */ r) => t + r.amount, 0);
+  const disputedAmount = p.disputedAmount ?? 0;
+  const refundableAmount = Math.max(
+    0,
+    p.amount - p.refundedAmount - refundPending - disputedAmount,
+  );
+  return { ...p, refundPending, disputedAmount, refundableAmount };
+};
+
 /** @param {any} db @param {any} p */
 const detail = (db, p) => ({
-  ...p,
+  ...withMoney(db, p),
   refunds: db.refunds
     .filter((/** @type {any} */ r) => r.paymentId === p.id)
     .map((/** @type {any} */ { paymentId: _p, ...r }) => r),
@@ -80,7 +93,7 @@ export const payments = {
   /** @param {Call} c */
   list: ({ db, query }) =>
     page(
-      db.payments.map(summary),
+      db.payments.map((/** @type {any} */ p) => summary(withMoney(db, p))),
       query,
       (p) =>
         (!query.status || p.status === query.status) &&
@@ -131,16 +144,13 @@ export const payments = {
       ],
     };
     db.payments.unshift(p);
-    return ok(summary(p), 201);
+    return ok(summary(withMoney(db, p)), 201);
   },
   /** @param {Call} c */
   refund: ({ db, m, body }) => {
     const p = find(db.payments, m[1]);
     if (!p) return notFound('Payment');
-    const pending = db.refunds
-      .filter((/** @type {any} */ r) => r.paymentId === p.id && r.status === 'pending')
-      .reduce((/** @type {number} */ t, /** @type {any} */ r) => t + r.amount, 0);
-    const left = p.amount - p.refundedAmount - pending;
+    const left = withMoney(db, p).refundableAmount;
     const amount = body.amount ?? left;
     if (!['captured', 'partially_refunded'].includes(p.status))
       return fail(409, 'INVALID_TRANSITION', `A ${p.status} payment cannot be refunded`);

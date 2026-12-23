@@ -51,6 +51,9 @@ describe('paymentView', () => {
       gateway: 'swiftpay',
       amount: 100,
       refundedAmount: 0,
+      refundPending: 0,
+      disputedAmount: 0,
+      refundableAmount: 100,
       currency: 'INR',
       status: 'pending',
       gatewayPaymentId: null,
@@ -195,5 +198,16 @@ describe('getPayment', () => {
         createdAt: expect.any(Date),
       },
     ]);
+  });
+});
+
+describe('refundableOf', () => {
+  it('takes refunded, in-flight and disputed amounts out, and never goes below zero', async () => {
+    const { refundableOf } = await import('../src/lib/refundable.js');
+    expect(
+      refundableOf({ amount: 1000, refundedAmount: 100, refundPending: 200, disputedAmount: 300 }),
+    ).toBe(400);
+    expect(refundableOf({ amount: 1000 })).toBe(1000);
+    expect(refundableOf({ amount: 1000, refundedAmount: 900, disputedAmount: 400 })).toBe(0);
   });
 });

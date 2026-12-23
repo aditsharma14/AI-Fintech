@@ -2,6 +2,7 @@
 import mongoose from 'mongoose';
 import { withCountedTransaction } from '../db/transaction.js';
 import { badRequest, conflict, notFound, GatewayError } from '../lib/errors.js';
+import { refundableOf } from '../lib/refundable.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
 import * as ledgerRepo from '../repositories/ledgerRepo.js';
@@ -149,7 +150,7 @@ export async function requestRefund(deps, merchantId, paymentId, input) {
   const payment = await paymentRepo.findById(merchantId, paymentId);
   if (!payment) throw notFound('Payment not found');
   // No amount means "refund whatever is still refundable".
-  const amount = input.amount ?? payment.amount - payment.refundedAmount - payment.refundPending;
+  const amount = input.amount ?? refundableOf(payment);
   if (amount <= 0) throw badRequest('Nothing left to refund', 'REFUND_EXCEEDS_CAPTURED');
   const refund = await reserveRefundFor(merchantId, paymentId, {
     amount,

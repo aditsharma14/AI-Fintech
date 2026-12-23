@@ -15,6 +15,7 @@ const payment = {
   gateway: 'swiftpay',
   amount: 49900,
   refundedAmount: 0,
+  refundableAmount: 49900,
   status: 'captured',
   refunds: [],
   ledgerEntries: [],

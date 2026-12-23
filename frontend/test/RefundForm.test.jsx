@@ -5,7 +5,14 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RefundForm } from '../src/components/RefundForm.jsx';
 
-const payment = { id: 'pay1', amount: 100000, refundedAmount: 20000, status: 'partially_refunded' }; // ₹800 refundable
+// The server says what is refundable; the form must not recompute it.
+const payment = {
+  id: 'pay1',
+  amount: 100000,
+  refundedAmount: 20000,
+  refundableAmount: 80000,
+  status: 'partially_refunded',
+}; // ₹800 refundable
 const ok = {
   ok: true,
   status: 202,
@@ -25,6 +32,17 @@ function renderForm(props = {}) {
     </QueryClientProvider>,
   );
 }
+
+describe('RefundForm and open disputes', () => {
+  it('offers the server refundable amount (disputes already taken out), not amount minus refunded', async () => {
+    const held = { ...payment, refundedAmount: 0, disputedAmount: 40000, refundableAmount: 60000 };
+    renderForm({ payment: held });
+    expect(screen.getByLabelText(/blank for full ₹600\.00/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Amount/), '600.01');
+    await userEvent.click(screen.getByRole('button', { name: 'Refund' }));
+    expect(await screen.findByText('Cannot exceed ₹600.00')).toBeInTheDocument();
+  });
+});
 
 describe('RefundForm', () => {
   /** @type {import('vitest').Mock} */
@@ -74,7 +92,7 @@ describe('RefundForm', () => {
   });
 
   it('reserved (pending) refunds reduce what can be refunded', async () => {
-    renderForm({ refundPendingPaise: 30000 });
+    renderForm({ payment: { ...payment, refundPending: 30000, refundableAmount: 50000 } });
     expect(screen.getByText(/full ₹500.00/)).toBeInTheDocument();
   });
 
@@ -98,7 +116,7 @@ describe('RefundForm', () => {
   });
 
   it('shows nothing to refund when fully refunded', () => {
-    renderForm({ payment: { ...payment, refundedAmount: 100000 } });
+    renderForm({ payment: { ...payment, refundedAmount: 100000, refundableAmount: 0 } });
     expect(screen.getByText('Nothing left to refund.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Refund' })).not.toBeInTheDocument();
   });
@@ -114,7 +132,7 @@ describe('RefundForm', () => {
     // The refetched payment now carries the whole remaining amount as pending.
     view.rerender(
       <QueryClientProvider client={client}>
-        <RefundForm payment={payment} refundPendingPaise={80000} />
+        <RefundForm payment={{ ...payment, refundableAmount: 0 }} />
       </QueryClientProvider>,
     );
     expect(screen.getByRole('status')).toHaveTextContent('Refund accepted');

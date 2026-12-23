@@ -1,0 +1,151 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/frontend
+
+ ❯ test/RefundForm.test.jsx (8 tests | 2 failed) 1336ms
+   ❯ RefundForm and open disputes (1)
+     × offers the server refundable amount (disputes already taken out), not amount minus refunded 110ms
+   ❯ RefundForm (7)
+     × keeps the confirmation visible after the accepted refund reserves everything that was left 44ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/RefundForm.test.jsx > RefundForm and open disputes > offers the server refundable amount (disputes already taken out), not amount minus refunded
+TestingLibraryElementError: Unable to find a label with the text of: /blank for full ₹600\.00/
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<form[39m
+      [33maria-label[39m=[32m"Refund"[39m
+      [33mclass[39m=[32m"space-y-2"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex flex-col gap-1 text-sm"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"font-medium"[39m
+          [33mfor[39m=[32m"_r_0_"[39m
+        [36m>[39m
+          [0mAmount (₹), blank for full ₹1,000.00[0m
+        [36m</label>[39m
+        [36m<input[39m
+          [33mclass[39m=[32m"rounded border border-line bg-surface px-2 py-1.5 text-sm text-fg"[39m
+          [33mid[39m=[32m"_r_0_"[39m
+          [33minputmode[39m=[32m"decimal"[39m
+          [33mname[39m=[32m"amount"[39m
+        [36m/>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex flex-col gap-1 text-sm"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"font-medium"[39m
+          [33mfor[39m=[32m"_r_1_"[39m
+        [36m>[39m
+          [0mReason[0m
+        [36m</label>[39m
+        [36m<input[39m
+          [33mclass[39m=[32m"rounded border border-line bg-surface px-2 py-1.5 text-sm text-fg"[39m
+          [33mid[39m=[32m"_r_1_"[39m
+          [33mname[39m=[32m"reason"[39m
+        [36m/>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"rounded border border-transparent bg-primary px-3 py-1.5 text-sm font-medium text-primary-fg disabled:opacity-50"[39m
+        [33mtype[39m=[32m"submit"[39m
+      [36m>[39m
+        [0mRefund[0m
+      [36m</button>[39m
+    [36m</form>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getAllByLabelText node_modules/@testing-library/dom/dist/queries/label-text.js:111:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ test/RefundForm.test.jsx:40:19
+     38|     const held = { ...payment, refundedAmount: 0, disputedAmount: 4000…
+     39|     renderForm({ payment: held });
+     40|     expect(screen.getByLabelText(/blank for full ₹600\.00/)).toBeInThe…
+       |                   ^
+     41|     await userEvent.type(screen.getByLabelText(/Amount/), '600.01');
+     42|     await userEvent.click(screen.getByRole('button', { name: 'Refund' …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/RefundForm.test.jsx > RefundForm > keeps the confirmation visible after the accepted refund reserves everything that was left
+TestingLibraryElementError: Unable to find an element with the text: Nothing left to refund.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<form[39m
+      [33maria-label[39m=[32m"Refund"[39m
+      [33mclass[39m=[32m"space-y-2"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex flex-col gap-1 text-sm"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"font-medium"[39m
+          [33mfor[39m=[32m"_r_c_"[39m
+        [36m>[39m
+          [0mAmount (₹), blank for full ₹800.00[0m
+        [36m</label>[39m
+        [36m<input[39m
+          [33mclass[39m=[32m"rounded border border-line bg-surface px-2 py-1.5 text-sm text-fg"[39m
+          [33mid[39m=[32m"_r_c_"[39m
+          [33minputmode[39m=[32m"decimal"[39m
+          [33mname[39m=[32m"amount"[39m
+        [36m/>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex flex-col gap-1 text-sm"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"font-medium"[39m
+          [33mfor[39m=[32m"_r_d_"[39m
+        [36m>[39m
+          [0mReason[0m
+        [36m</label>[39m
+        [36m<input[39m
+          [33mclass[39m=[32m"rounded border border-line bg-surface px-2 py-1.5 text-sm text-fg"[39m
+          [33mid[39m=[32m"_r_d_"[39m
+          [33mname[39m=[32m"reason"[39m
+        [36m/>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"rounded border border-transparent bg-primary px-3 py-1.5 text-sm font-medium text-primary-fg disabled:opacity-50"[39m
+        [33mtype[39m=[32m"submit"[39m
+      [36m>[39m
+        [0mRefund[0m
+      [36m</button>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"text-sm text-ok"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [0mRefund accepted, waiting for the gateway.[0m
+      [36m</p>[39m
+    [36m</form>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ test/RefundForm.test.jsx:139:19
+    137|     );
+    138|     expect(screen.getByRole('status')).toHaveTextContent('Refund accep…
+    139|     expect(screen.getByText('Nothing left to refund.')).toBeInTheDocum…
+       |                   ^
+    140|   });
+    141| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  23:05:13
+   Duration  4.18s (environment 39%, tests 33%, setup 13%, import 12%, worker 3%)
+

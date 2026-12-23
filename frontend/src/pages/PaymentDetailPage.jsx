@@ -123,9 +123,6 @@ export function PaymentDetailPage() {
   } = useQuery({ queryKey: ['payment', id], queryFn: () => api(`/payments/${id}`) });
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (isPending) return <Loading label="Loading payment…" />;
-  const reserved = p.refunds
-    .filter((/** @type {Record<string, any>} */ r) => r.status === 'pending')
-    .reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + r.amount, 0);
   const refundable = p.status === 'captured' || p.status === 'partially_refunded';
 
   return (
@@ -141,11 +138,7 @@ export function PaymentDetailPage() {
       {canWrite && (refundable || refundAccepted) && (
         <>
           <h2 className="mb-2 font-medium">Refund</h2>
-          <RefundForm
-            payment={p}
-            refundPendingPaise={reserved}
-            onDone={() => setRefundAccepted(true)}
-          />
+          <RefundForm payment={p} onDone={() => setRefundAccepted(true)} />
         </>
       )}
       {canWrite && (

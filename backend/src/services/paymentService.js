@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { GatewayError, conflict, notFound } from '../lib/errors.js';
 import { buildPage } from '../lib/pagination.js';
+import { refundableOf } from '../lib/refundable.js';
 import * as orderRepo from '../repositories/orderRepo.js';
 import { runTransaction } from '../db/transaction.js';
 import * as commands from './gatewayCommands.js';
@@ -12,7 +13,7 @@ import { transition } from './paymentStateMachine.js';
 
 /** @typedef {import('../lib/gatewayClient.js').GatewayClient} GatewayClient */
 /** @typedef {import('../lib/aiClient.js').AiClient} AiClient */
-/** @typedef {{ _id: unknown, orderId: unknown, gateway: string, amount: number, refundedAmount?: number | null, currency: string, status: string, gatewayPaymentId?: string | null, checkoutUrl?: string | null, riskScore?: number | null, riskDecision?: string | null, riskReasons?: string[] | null, riskModelVersion?: string | null, createdAt?: Date, updatedAt?: Date }} PaymentLike */
+/** @typedef {{ _id: unknown, orderId: unknown, gateway: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, disputedAmount?: number | null, currency: string, status: string, gatewayPaymentId?: string | null, checkoutUrl?: string | null, riskScore?: number | null, riskDecision?: string | null, riskReasons?: string[] | null, riskModelVersion?: string | null, createdAt?: Date, updatedAt?: Date }} PaymentLike */
 
 /** @param {PaymentLike} p */
 export const paymentView = (p) => ({
@@ -21,6 +22,9 @@ export const paymentView = (p) => ({
   gateway: p.gateway,
   amount: p.amount,
   refundedAmount: p.refundedAmount ?? 0,
+  refundPending: p.refundPending ?? 0,
+  disputedAmount: p.disputedAmount ?? 0,
+  refundableAmount: refundableOf(p),
   currency: p.currency,
   status: p.status,
   gatewayPaymentId: p.gatewayPaymentId ?? null,

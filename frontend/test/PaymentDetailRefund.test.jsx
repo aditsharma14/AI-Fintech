@@ -39,8 +39,8 @@ describe('payment detail refund', () => {
         }
         return reply(
           refunded
-            ? { ...base, status: 'refunded', refundedAmount: 49900 }
-            : { ...base, status: 'captured', refundedAmount: 0 },
+            ? { ...base, status: 'refunded', refundedAmount: 49900, refundableAmount: 0 }
+            : { ...base, status: 'captured', refundedAmount: 0, refundableAmount: 49900 },
         );
       }),
     );
@@ -64,7 +64,9 @@ describe('payment detail refund', () => {
   it('does not mount the evidence panel until the operator asks for it', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => reply({ ...base, status: 'captured', refundedAmount: 0 })),
+      vi.fn(async () =>
+        reply({ ...base, status: 'captured', refundedAmount: 0, refundableAmount: 49900 }),
+      ),
     );
     render(
       <QueryClientProvider

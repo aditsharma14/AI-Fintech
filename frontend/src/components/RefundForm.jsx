@@ -25,9 +25,9 @@ const makeSchema = (refundablePaise) =>
     reason: z.string().max(200, 'Max 200 characters'),
   });
 
-/** @param {{ payment: { id: string, amount: number, refundedAmount: number, status: string }, refundPendingPaise?: number, onDone?: () => void }} props */
-export function RefundForm({ payment, refundPendingPaise = 0, onDone }) {
-  const refundable = payment.amount - payment.refundedAmount - refundPendingPaise;
+/** @param {{ payment: { id: string, refundableAmount: number }, onDone?: () => void }} props `refundableAmount` is the server's figure: refunds in flight and disputes are already taken out. */
+export function RefundForm({ payment, onDone }) {
+  const refundable = payment.refundableAmount;
   const queryClient = useQueryClient();
   // One key per logical refund: a double click or network retry reuses it, so the API refunds only once.
   const keyRef = useRef(crypto.randomUUID());
