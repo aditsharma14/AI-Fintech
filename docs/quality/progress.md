@@ -75,3 +75,7 @@ Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 ## Phase 1 crash pairs (backend/test/crashPairs.test.js)
 
 Dies after each of the 5 write steps in capture and each of the 4 in refund settlement; 9 tests. No defect found: all passed on the first run (`evidence/p1-crash-pairs-PASSING.txt`). The injection is proven live because each test first asserts the webhook answered 5xx and the books are unchanged. Settlement here means refund settlement (settlementService); there is no separate payout batch.
+
+## Phase 5: strict JSDoc checking of the frontend
+
+`tsconfig.frontend.json` (strict, checkJs) is part of `npm run typecheck` and CI. First run: 81 errors (`evidence/p5-frontend-typecheck-FAILING.txt`), now 0. It found one real bug: `demo/start.js` passed `onUnhandledRequest`, which msw 3 does not have (it is `onUnhandledFrame`), so the setting was silently ignored. Limit: API response objects are typed as `Record<string, any>` in page callbacks, not generated from the OpenAPI spec.

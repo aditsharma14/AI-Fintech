@@ -13,6 +13,7 @@ const TONE = {
   info: 'border-info text-info',
 };
 
+/** @param {{ children?: import('react').ReactNode }} props */
 export function ToastProvider({ children }) {
   const [items, setItems] = useState(
     /** @type {{ id: number, title: string, tone: 'ok'|'danger'|'info', ms: number }[]} */ ([]),
@@ -47,6 +48,7 @@ export function ToastProvider({ children }) {
   );
 }
 
+/** @param {{ item: { id: number, title: string, tone: keyof typeof TONE, ms: number }, onDone: (id: number) => void }} props */
 function ToastItem({ item, onDone }) {
   useEffect(() => {
     const timer = setTimeout(() => onDone(item.id), item.ms);

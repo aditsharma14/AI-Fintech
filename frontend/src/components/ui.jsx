@@ -4,6 +4,7 @@ import { useId } from 'react';
 export { Badge, Dialog, EmptyState } from './kit/index.js';
 export { Table as ResponsiveTable } from './kit/index.js';
 
+/** @param {{ title: string, actions?: import('react').ReactNode, children?: import('react').ReactNode }} props */
 export function Page({ title, actions, children }) {
   return (
     <section>
@@ -16,6 +17,7 @@ export function Page({ title, actions, children }) {
   );
 }
 
+/** @param {{ error?: { message?: string } | null }} props */
 export const ErrorText = ({ error }) =>
   error ? (
     <p role="alert" className="mt-2 text-sm text-danger">
@@ -66,6 +68,7 @@ export const Loading = ({ label = 'Loading…' }) => (
   </p>
 );
 
+/** @param {{ error?: { message?: string } | null, onRetry?: () => void }} props */
 export const ErrorState = ({ error, onRetry }) => (
   <div role="alert" className="rounded border border-danger bg-danger-bg p-4 text-sm text-danger">
     <p>{error?.message ?? 'Something went wrong.'}</p>

@@ -46,7 +46,7 @@ function Timeline({ p }) {
     <>
       <h2 className="mb-2 font-medium">Timeline</h2>
       <ol className="mb-6 space-y-1 text-sm">
-        {p.timeline.map((h, i) => (
+        {p.timeline.map((/** @type {Record<string, any>} */ h, /** @type {number} */ i) => (
           <li key={i}>
             <Badge value={h.to} />{' '}
             <span className="text-muted">
@@ -68,14 +68,14 @@ function LedgerEntries({ p }) {
         <p className="mb-6 text-sm text-muted">No postings yet.</p>
       ) : (
         <div className="mb-6 space-y-2">
-          {p.ledgerEntries.map((e) => (
+          {p.ledgerEntries.map((/** @type {Record<string, any>} */ e) => (
             <table key={e.id} className="w-full rounded bg-surface text-sm shadow">
               <caption className="p-2 text-left text-xs text-muted">
                 Entry {e.id.slice(-8)}
                 {e.reversalOf ? ' (reversal)' : ''}
               </caption>
               <tbody>
-                {e.lines.map((l, i) => (
+                {e.lines.map((/** @type {Record<string, any>} */ l, /** @type {number} */ i) => (
                   <tr key={i} className="border-t">
                     <td className="p-1.5">{l.account}</td>
                     <td>{l.side === 'debit' ? formatPaise(l.amount) : ''}</td>
@@ -124,8 +124,8 @@ export function PaymentDetailPage() {
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (isPending) return <Loading label="Loading payment…" />;
   const reserved = p.refunds
-    .filter((r) => r.status === 'pending')
-    .reduce((t, r) => t + r.amount, 0);
+    .filter((/** @type {Record<string, any>} */ r) => r.status === 'pending')
+    .reduce((/** @type {number} */ t, /** @type {Record<string, any>} */ r) => t + r.amount, 0);
   const refundable = p.status === 'captured' || p.status === 'partially_refunded';
 
   return (

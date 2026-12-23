@@ -68,6 +68,7 @@ function EndpointForm() {
   );
 }
 
+/** @param {{ id: string }} props */
 function Attempts({ id }) {
   const { data } = useQuery({
     queryKey: ['delivery', id],
@@ -76,7 +77,7 @@ function Attempts({ id }) {
   if (!data) return null;
   return (
     <ul className="mt-1 text-xs text-muted">
-      {data.attemptLog.map((a) => (
+      {data.attemptLog.map((/** @type {Record<string, any>} */ a) => (
         <li key={a.attempt}>
           #{a.attempt} {a.ok ? 'ok' : 'failed'} {a.statusCode ?? a.error}
         </li>

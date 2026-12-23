@@ -36,7 +36,7 @@ export function RefundForm({ payment, refundPendingPaise = 0, onDone }) {
     defaultValues: { amount: '', reason: '' },
   });
   const refund = useMutation({
-    mutationFn: (values) =>
+    mutationFn: (/** @type {{ amount: string, reason: string }} */ values) =>
       mutate(
         `/payments/${payment.id}/refunds`,
         {

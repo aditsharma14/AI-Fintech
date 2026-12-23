@@ -19,10 +19,16 @@ export function TestCheckoutPage() {
   const { canWrite } = useAuth();
   const { register, handleSubmit, formState } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { amount: '499', gateway: 'swiftpay' },
+    defaultValues:
+      /** @type {{ amount: string, gateway: 'swiftpay' | 'flakypay' | 'upislow' }} */ ({
+        amount: '499',
+        gateway: 'swiftpay',
+      }),
   });
   const pay = useMutation({
-    mutationFn: async (v) => {
+    mutationFn: async (
+      /** @type {{ amount: string, gateway: 'swiftpay' | 'flakypay' | 'upislow' }} */ v,
+    ) => {
       const order = await mutate('/orders', { amount: rupeesToPaise(v.amount) });
       return mutate(`/orders/${order.id}/payments`, { gateway: v.gateway });
     },

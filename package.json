@@ -8,7 +8,7 @@
   "type": "module",
   "scripts": {
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.frontend.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "dup": "jscpd",

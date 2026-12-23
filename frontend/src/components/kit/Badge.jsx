@@ -22,7 +22,9 @@ export const STATUS_TONE = {
 
 /** @param {{ value?: string, tone?: keyof typeof TONES, children?: import('react').ReactNode }} props */
 export function Badge({ value, tone, children }) {
-  const t = tone ?? STATUS_TONE[/** @type {keyof typeof STATUS_TONE} */ (value ?? '')] ?? 'neutral';
+  const t = /** @type {keyof typeof TONES} */ (
+    tone ?? STATUS_TONE[/** @type {keyof typeof STATUS_TONE} */ (value ?? '')] ?? 'neutral'
+  );
   return (
     <span className={`rounded px-2 py-0.5 text-xs font-medium ${TONES[t]}`}>
       {children ?? value}

@@ -14,6 +14,7 @@ import {
   inputClass,
 } from '../components/ui.jsx';
 
+/** @type {Record<string, string>} */
 const CAUSES = {
   gateway_create_unresolved: 'Gateway payment creation is unresolved',
   awaiting_gateway_confirmation: 'Waiting on a silent gateway',
@@ -26,6 +27,7 @@ const CAUSES = {
   no_fault_found: 'No fault found',
   inconclusive: 'Inconclusive',
 };
+/** @type {Record<string, string>} */
 const ACTIONS = {
   none: 'No action proposed',
   wait_and_recheck: 'Wait and recheck',
@@ -34,6 +36,7 @@ const ACTIONS = {
   review_recon_exception: 'Review the reconciliation exception',
 };
 
+/** @param {{ item: Record<string, any>, onDecide: (id: string, decision: string) => void, deciding: boolean }} props */
 function Card({ item, onDecide, deciding }) {
   return (
     <li className="rounded border border-line bg-surface p-3 text-sm">
@@ -42,7 +45,7 @@ function Card({ item, onDecide, deciding }) {
       <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted">
         Evidence:
         {item.evidence.length === 0 ? ' none' : null}
-        {item.evidence.map((e) => (
+        {item.evidence.map((/** @type {string} */ e) => (
           <code key={e} className="rounded bg-subtle px-1.5 py-0.5">
             {e}
           </code>
@@ -144,11 +147,15 @@ export function InvestigationsPage() {
     onSuccess: refresh,
   });
   const decide = useMutation({
-    mutationFn: ({ id, decision }) => mutate(`/investigations/${id}/decision`, { decision }),
+    mutationFn: (/** @type {{ id: string, decision: string }} */ { id, decision }) =>
+      mutate(`/investigations/${id}/decision`, { decision }),
     onSuccess: refresh,
   });
   const items = list.data ?? [];
-  const shown = run.data && !items.some((i) => i.id === run.data.id) ? [run.data, ...items] : items;
+  const shown =
+    run.data && !items.some((/** @type {Record<string, any>} */ i) => i.id === run.data.id)
+      ? [run.data, ...items]
+      : items;
   return (
     <Page title="Investigations">
       <p className="mb-3 text-sm text-muted">
@@ -163,12 +170,14 @@ export function InvestigationsPage() {
         <EmptyState title="No investigations yet." />
       ) : null}
       <ul className="flex flex-col gap-3 sm:max-w-2xl" aria-live="polite">
-        {shown.map((i) => (
+        {shown.map((/** @type {Record<string, any>} */ i) => (
           <Card
             key={i.id}
             item={i}
             deciding={decide.isPending}
-            onDecide={(id, decision) => decide.mutate({ id, decision })}
+            onDecide={(/** @type {string} */ id, /** @type {string} */ decision) =>
+              decide.mutate({ id, decision })
+            }
           />
         ))}
       </ul>

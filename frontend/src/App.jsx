@@ -23,6 +23,7 @@ const InvestigationsPage = page(
 const CopilotPage = page(() => import('./pages/CopilotPage.jsx'), 'CopilotPage');
 const TestCheckoutPage = page(() => import('./pages/TestCheckoutPage.jsx'), 'TestCheckoutPage');
 
+/** @param {{ children: import('react').ReactElement }} props */
 function Protected({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <p className="p-6">Loading…</p>;

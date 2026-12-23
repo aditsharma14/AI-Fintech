@@ -17,6 +17,7 @@ const registerSchema = z.object({
   ...credentials,
 });
 
+/** @param {{ title: string, schema: import('zod').ZodType<any>, fields: [string, string, string][], onSubmit: (v: any) => Promise<unknown>, footer?: import('react').ReactNode }} props */
 function AuthForm({ title, schema, fields, onSubmit, footer }) {
   const navigate = useNavigate();
   const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(schema) });
@@ -26,7 +27,11 @@ function AuthForm({ title, schema, fields, onSubmit, footer }) {
       <h1 className="mb-4 text-xl font-semibold">{title}</h1>
       <form onSubmit={handleSubmit((v) => m.mutate(v))} className="space-y-3">
         {fields.map(([name, label, type]) => (
-          <Field key={name} label={label} error={formState.errors[name]?.message}>
+          <Field
+            key={name}
+            label={label}
+            error={/** @type {string | undefined} */ (formState.errors[name]?.message)}
+          >
             {(p) => (
               <input
                 {...p}

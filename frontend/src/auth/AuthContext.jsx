@@ -3,13 +3,16 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api, refreshSession, setAccessToken, setOnAuthLost } from '../api/client.js';
 
 const AuthContext = createContext(
-  /** @type {{ user: {id: string, email: string, role: string} | null, loading: boolean, login: Function, register: Function, logout: Function, canWrite: boolean } | null} */ (
+  /** @type {{ user: {id: string, email: string, role: string} | null, loading: boolean, login: (body: object) => Promise<void>, register: (body: object) => Promise<void>, logout: () => Promise<void>, canWrite: boolean } | null} */ (
     null
   ),
 );
 
+/** @param {{ children?: import('react').ReactNode }} props */
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(
+    /** @type {{ id: string, email: string, role: string, merchantId?: string } | null} */ (null),
+  );
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -20,7 +23,7 @@ export function AuthProvider({ children }) {
     });
   }, []);
 
-  const start = useCallback((data) => {
+  const start = useCallback((/** @type {{ accessToken: string, user: any }} */ data) => {
     setAccessToken(data.accessToken);
     setUser(data.user);
   }, []);

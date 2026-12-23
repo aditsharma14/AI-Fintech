@@ -80,7 +80,7 @@ export function ApiKeysPage() {
         <EmptyState title="No API keys yet." hint="Create one to call the API from your server." />
       ) : (
         <ul className="space-y-2 text-sm">
-          {keys.data.map((k) => (
+          {keys.data.map((/** @type {Record<string, any>} */ k) => (
             <li
               key={k.id}
               className="flex flex-wrap items-center gap-3 rounded bg-surface p-3 shadow"

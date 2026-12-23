@@ -1,0 +1,81 @@
+frontend/src/App.jsx(26,22): error TS7031: Binding element 'children' implicitly has an 'any' type.
+frontend/src/auth/AuthContext.jsx(11,32): error TS7031: Binding element 'children' implicitly has an 'any' type.
+frontend/src/auth/AuthContext.jsx(18,15): error TS2345: Argument of type '{ id: string; email: string; role: string; merchantId: string; } | null' is not assignable to parameter of type 'SetStateAction<null>'.
+frontend/src/auth/AuthContext.jsx(23,30): error TS7006: Parameter 'data' implicitly has an 'any' type.
+frontend/src/auth/AuthContext.jsx(33,23): error TS2339: Property 'role' does not exist on type 'never'.
+frontend/src/auth/AuthContext.jsx(33,49): error TS2339: Property 'role' does not exist on type 'never'.
+frontend/src/components/EvidencePack.jsx(40,14): error TS2554: Expected 2-3 arguments, but got 1.
+frontend/src/components/kit/Badge.jsx(27,65): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ ok: string; warn: string; danger: string; info: string; neutral: string; }'.
+frontend/src/components/kit/Toast.jsx(16,33): error TS7031: Binding element 'children' implicitly has an 'any' type.
+frontend/src/components/kit/Toast.jsx(50,22): error TS7031: Binding element 'item' implicitly has an 'any' type.
+frontend/src/components/kit/Toast.jsx(50,28): error TS7031: Binding element 'onDone' implicitly has an 'any' type.
+frontend/src/components/kit/Toast.jsx(58,105): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ ok: string; danger: string; info: string; }'.
+frontend/src/components/Layout.jsx(70,64): error TS2322: Type 'Function' is not assignable to type 'MouseEventHandler<HTMLButtonElement>'.
+frontend/src/components/RefundForm.jsx(43,22): error TS2339: Property 'amount' does not exist on type 'void'.
+frontend/src/components/RefundForm.jsx(43,62): error TS2339: Property 'amount' does not exist on type 'void'.
+frontend/src/components/RefundForm.jsx(44,22): error TS2339: Property 'reason' does not exist on type 'void'.
+frontend/src/components/RefundForm.jsx(44,48): error TS2339: Property 'reason' does not exist on type 'void'.
+frontend/src/components/RefundForm.jsx(69,51): error TS2345: Argument of type '{ amount: string; reason: string; }' is not assignable to parameter of type 'void'.
+frontend/src/components/ui.jsx(7,24): error TS7031: Binding element 'title' implicitly has an 'any' type.
+frontend/src/components/ui.jsx(7,31): error TS7031: Binding element 'actions' implicitly has an 'any' type.
+frontend/src/components/ui.jsx(7,40): error TS7031: Binding element 'children' implicitly has an 'any' type.
+frontend/src/components/ui.jsx(19,29): error TS7031: Binding element 'error' implicitly has an 'any' type.
+frontend/src/components/ui.jsx(69,30): error TS7031: Binding element 'error' implicitly has an 'any' type.
+frontend/src/components/ui.jsx(69,37): error TS7031: Binding element 'onRetry' implicitly has an 'any' type.
+frontend/src/demo/start.js(26,42): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
+frontend/src/demo/start.js(27,5): error TS2353: Object literal may only specify known properties, and 'onUnhandledRequest' does not exist in type 'StartOptions'.
+frontend/src/main.jsx(18,17): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
+frontend/src/main.jsx(23,12): error TS2345: Argument of type 'HTMLElement | null' is not assignable to parameter of type 'Container'.
+frontend/src/main.jsx(26,44): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
+frontend/src/pages/ApiKeysPage.jsx(40,6): error TS2741: Property 'actions' is missing in type '{ children: (false | Element)[]; title: string; }' but required in type '{ title: any; actions: any; children: any; }'.
+frontend/src/pages/ApiKeysPage.jsx(83,27): error TS7006: Parameter 'k' implicitly has an 'any' type.
+frontend/src/pages/AuthPages.jsx(20,21): error TS7031: Binding element 'title' implicitly has an 'any' type.
+frontend/src/pages/AuthPages.jsx(20,28): error TS7031: Binding element 'schema' implicitly has an 'any' type.
+frontend/src/pages/AuthPages.jsx(20,36): error TS7031: Binding element 'fields' implicitly has an 'any' type.
+frontend/src/pages/AuthPages.jsx(20,44): error TS7031: Binding element 'onSubmit' implicitly has an 'any' type.
+frontend/src/pages/AuthPages.jsx(20,54): error TS7031: Binding element 'footer' implicitly has an 'any' type.
+frontend/src/pages/AuthPages.jsx(28,23): error TS7031: Binding element 'name' implicitly has an 'any' type.
+frontend/src/pages/AuthPages.jsx(28,29): error TS7031: Binding element 'label' implicitly has an 'any' type.
+frontend/src/pages/AuthPages.jsx(28,36): error TS7031: Binding element 'type' implicitly has an 'any' type.
+frontend/src/pages/AuthPages.jsx(29,43): error TS2322: Type 'string | FieldError | Merge<FieldError, FieldErrorsImpl<any>> | undefined' is not assignable to type 'string | undefined'.
+frontend/src/pages/CopilotPage.jsx(12,6): error TS2741: Property 'actions' is missing in type '{ children: Element[]; title: string; }' but required in type '{ title: any; actions: any; children: any; }'.
+frontend/src/pages/CopilotPage.jsx(21,55): error TS2345: Argument of type 'string' is not assignable to parameter of type 'void'.
+frontend/src/pages/CopilotPage.jsx(51,36): error TS7006: Parameter 's' implicitly has an 'any' type.
+frontend/src/pages/CopilotPage.jsx(51,39): error TS7006: Parameter 'i' implicitly has an 'any' type.
+frontend/src/pages/CopilotPage.jsx(55,33): error TS7006: Parameter 'c' implicitly has an 'any' type.
+frontend/src/pages/DeliveriesPage.jsx(71,21): error TS7031: Binding element 'id' implicitly has an 'any' type.
+frontend/src/pages/DeliveriesPage.jsx(79,29): error TS7006: Parameter 'a' implicitly has an 'any' type.
+frontend/src/pages/DeliveriesPage.jsx(103,25): error TS2554: Expected 2-3 arguments, but got 1.
+frontend/src/pages/DeliveriesPage.jsx(107,6): error TS2741: Property 'actions' is missing in type '{ children: (false | Element | null)[]; title: string; }' but required in type '{ title: any; actions: any; children: any; }'.
+frontend/src/pages/InvestigationsPage.jsx(37,17): error TS7031: Binding element 'item' implicitly has an 'any' type.
+frontend/src/pages/InvestigationsPage.jsx(37,23): error TS7031: Binding element 'onDecide' implicitly has an 'any' type.
+frontend/src/pages/InvestigationsPage.jsx(37,33): error TS7031: Binding element 'deciding' implicitly has an 'any' type.
+frontend/src/pages/InvestigationsPage.jsx(40,35): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ gateway_create_unresolved: string; awaiting_gateway_confirmation: string; webhook_deferred: string; refund_outcome_unknown: string; refund_call_incomplete: string; merchant_endpoint_failing: string; settlement_mismatch: string; gateway_rejected: string; no_fault_found: string; inconclusive: string; }'.
+frontend/src/pages/InvestigationsPage.jsx(45,29): error TS7006: Parameter 'e' implicitly has an 'any' type.
+frontend/src/pages/InvestigationsPage.jsx(52,28): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ none: string; wait_and_recheck: string; escalate_to_gateway: string; retry_outbox_delivery: string; review_recon_exception: string; }'.
+frontend/src/pages/InvestigationsPage.jsx(147,20): error TS2339: Property 'id' does not exist on type 'void'.
+frontend/src/pages/InvestigationsPage.jsx(147,24): error TS2339: Property 'decision' does not exist on type 'void'.
+frontend/src/pages/InvestigationsPage.jsx(151,42): error TS7006: Parameter 'i' implicitly has an 'any' type.
+frontend/src/pages/InvestigationsPage.jsx(153,6): error TS2741: Property 'actions' is missing in type '{ children: (Element | null)[]; title: string; }' but required in type '{ title: any; actions: any; children: any; }'.
+frontend/src/pages/InvestigationsPage.jsx(166,21): error TS7006: Parameter 'i' implicitly has an 'any' type.
+frontend/src/pages/InvestigationsPage.jsx(171,24): error TS7006: Parameter 'id' implicitly has an 'any' type.
+frontend/src/pages/InvestigationsPage.jsx(171,28): error TS7006: Parameter 'decision' implicitly has an 'any' type.
+frontend/src/pages/InvestigationsPage.jsx(171,55): error TS2345: Argument of type '{ id: any; decision: any; }' is not assignable to parameter of type 'void'.
+frontend/src/pages/LedgerPage.jsx(78,6): error TS2741: Property 'actions' is missing in type '{ children: any[]; title: string; }' but required in type '{ title: any; actions: any; children: any; }'.
+frontend/src/pages/PaymentDetailPage.jsx(49,26): error TS7006: Parameter 'h' implicitly has an 'any' type.
+frontend/src/pages/PaymentDetailPage.jsx(49,29): error TS7006: Parameter 'i' implicitly has an 'any' type.
+frontend/src/pages/PaymentDetailPage.jsx(71,33): error TS7006: Parameter 'e' implicitly has an 'any' type.
+frontend/src/pages/PaymentDetailPage.jsx(78,31): error TS7006: Parameter 'l' implicitly has an 'any' type.
+frontend/src/pages/PaymentDetailPage.jsx(78,34): error TS7006: Parameter 'i' implicitly has an 'any' type.
+frontend/src/pages/PaymentDetailPage.jsx(127,14): error TS7006: Parameter 'r' implicitly has an 'any' type.
+frontend/src/pages/PaymentDetailPage.jsx(128,14): error TS7006: Parameter 't' implicitly has an 'any' type.
+frontend/src/pages/PaymentDetailPage.jsx(128,17): error TS7006: Parameter 'r' implicitly has an 'any' type.
+frontend/src/pages/PaymentsPage.jsx(51,16): error TS7006: Parameter 'key' implicitly has an 'any' type.
+frontend/src/pages/PaymentsPage.jsx(51,25): error TS7006: Parameter 'e' implicitly has an 'any' type.
+frontend/src/pages/PaymentsPage.jsx(54,6): error TS2741: Property 'actions' is missing in type '{ children: (false | Element)[]; title: string; }' but required in type '{ title: any; actions: any; children: any; }'.
+frontend/src/pages/ReconciliationPage.jsx(39,6): error TS2741: Property 'actions' is missing in type '{ children: Element[]; title: string; }' but required in type '{ title: any; actions: any; children: any; }'.
+frontend/src/pages/TestCheckoutPage.jsx(21,5): error TS2322: Type 'Resolver<{ amount: string; gateway: "swiftpay" | "flakypay" | "upislow"; }, any, { amount: string; gateway: "swiftpay" | "flakypay" | "upislow"; }>' is not assignable to type 'Resolver<{ amount: string; gateway: string; }, any, { amount: string; gateway: "swiftpay" | "flakypay" | "upislow"; }>'.
+frontend/src/pages/TestCheckoutPage.jsx(26,71): error TS2339: Property 'amount' does not exist on type 'void'.
+frontend/src/pages/TestCheckoutPage.jsx(27,66): error TS2339: Property 'gateway' does not exist on type 'void'.
+frontend/src/pages/TestCheckoutPage.jsx(33,6): error TS2741: Property 'actions' is missing in type '{ children: Element; title: string; }' but required in type '{ title: any; actions: any; children: any; }'.
+frontend/src/pages/TestCheckoutPage.jsx(34,54): error TS2345: Argument of type '{ amount: string; gateway: "swiftpay" | "flakypay" | "upislow"; }' is not assignable to parameter of type 'void'.

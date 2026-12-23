@@ -48,7 +48,10 @@ export function PaymentsPage() {
     getNextPageParam: (last) => last.nextCursor,
   });
   const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
-  const set = (key) => (e) => setFilters((f) => ({ ...f, [key]: e.target.value }));
+  const set =
+    (/** @type {string} */ key) =>
+    (/** @type {import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement>} */ e) =>
+      setFilters((f) => ({ ...f, [key]: e.target.value }));
 
   return (
     <Page title="Payments">

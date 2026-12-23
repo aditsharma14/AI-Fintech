@@ -6,7 +6,9 @@ import { ErrorText, Field, Page, buttonClass, inputClass } from '../components/u
 
 export function CopilotPage() {
   const [question, setQuestion] = useState('');
-  const ask = useMutation({ mutationFn: (q) => mutate('/copilot/ask', { question: q }) });
+  const ask = useMutation({
+    mutationFn: (/** @type {string} */ q) => mutate('/copilot/ask', { question: q }),
+  });
   const answer = ask.data;
   return (
     <Page title="Ops Copilot">
@@ -48,18 +50,20 @@ export function CopilotPage() {
         ) : null}
         {answer?.answerable ? (
           <ul className="flex flex-col gap-3">
-            {answer.sentences.map((s, i) => (
-              <li key={i} className="rounded border border-line bg-surface p-3 text-sm">
-                <p>{s.text}</p>
-                <p className="mt-1 flex flex-wrap gap-1 text-xs text-muted">
-                  {s.cites.map((c) => (
-                    <code key={c} className="rounded bg-subtle px-1.5 py-0.5">
-                      {c}
-                    </code>
-                  ))}
-                </p>
-              </li>
-            ))}
+            {answer.sentences.map(
+              (/** @type {Record<string, any>} */ s, /** @type {number} */ i) => (
+                <li key={i} className="rounded border border-line bg-surface p-3 text-sm">
+                  <p>{s.text}</p>
+                  <p className="mt-1 flex flex-wrap gap-1 text-xs text-muted">
+                    {s.cites.map((/** @type {string} */ c) => (
+                      <code key={c} className="rounded bg-subtle px-1.5 py-0.5">
+                        {c}
+                      </code>
+                    ))}
+                  </p>
+                </li>
+              ),
+            )}
           </ul>
         ) : null}
       </div>

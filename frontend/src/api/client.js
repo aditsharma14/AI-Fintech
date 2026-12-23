@@ -82,7 +82,7 @@ export const apiList = async (path) => {
 };
 /**
  * POST/PUT with an Idempotency-Key. Pass the same `key` when retrying one logical action.
- * @param {string} path @param {unknown} payload @param {{ method?: string, key?: string }} [opts]
+ * @param {string} path @param {unknown} [payload] @param {{ method?: string, key?: string }} [opts]
  */
 export const mutate = async (path, payload, opts = {}) =>
   (

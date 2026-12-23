@@ -1,0 +1,3 @@
+tsc --noEmit -p tsconfig.frontend.json
+0 errors (was 81, see p5-frontend-typecheck-FAILING.txt)
+frontend tests: 19 files, 142 passed
