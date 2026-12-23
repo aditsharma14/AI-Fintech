@@ -69,6 +69,10 @@ const evidenceBody = z.object({
   dropped: z.number().int().min(0),
 });
 
+/** A record id (24 hex characters) in AI-written text that was not in what we sent. It could point a person at another tenant's record, so it is replaced. @param {string} text @param {Set<string>} [known] */
+export const scrubIds = (text, known = new Set()) =>
+  text.replace(/\b[0-9a-f]{24}\b/gi, (id) => (known.has(id) ? id : '[unknown id]'));
+
 /** A claim may cite only ids of the bundle we sent, and must cite something. The AI's own checks are not trusted. */
 function guardEvidence(
   /** @type {z.infer<typeof evidenceBody>} */ body,
@@ -78,7 +82,7 @@ function guardEvidence(
     (c) => c.cites.length > 0 && c.cites.every((i) => knownIds.has(i)),
   );
   return {
-    claims,
+    claims: claims.map((c) => ({ ...c, text: scrubIds(c.text, knownIds) })),
     facts: body.facts.filter((f) => knownIds.has(f.id)),
     dropped: body.dropped + (body.claims.length - claims.length),
   };
@@ -120,7 +124,13 @@ function guardInvestigation(
     };
   }
   return {
-    report: { ...body.report, rootCause, evidence, proposal },
+    report: {
+      ...body.report,
+      summary: scrubIds(body.report.summary, knownIds),
+      rootCause,
+      evidence,
+      proposal: { ...proposal, reason: scrubIds(proposal.reason, knownIds) },
+    },
     trace: body.trace,
     steps: body.steps,
   };
@@ -129,9 +139,9 @@ function guardInvestigation(
 /** Never trust the model's citations: keep a sentence only if it cites ids the AI service says it retrieved. */
 function guardCopilot(/** @type {z.infer<typeof copilotBody>} */ body) {
   const known = new Set(body.retrieved);
-  const sentences = body.sentences.filter(
-    (s) => s.cites.length > 0 && s.cites.every((c) => known.has(c)),
-  );
+  const sentences = body.sentences
+    .filter((s) => s.cites.length > 0 && s.cites.every((c) => known.has(c)))
+    .map((s) => ({ ...s, text: scrubIds(s.text) }));
   const dropped = body.sentences.length - sentences.length;
   if (!body.answerable || sentences.length === 0)
     return { ...body, answerable: false, sentences: [], answer: IDK, dropped };

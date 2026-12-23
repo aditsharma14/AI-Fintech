@@ -29,6 +29,9 @@ function Summary({ p }) {
       <div>
         <dt className="text-muted">Risk</dt>
         <dd>{p.riskDecision ? `${p.riskDecision} (${p.riskScore ?? '-'})` : 'not scored'}</dd>
+        <dd className="text-xs text-muted">
+          Advisory only. The model is trained on synthetic data and never blocks a payment.
+        </dd>
         {p.riskReasons?.length > 0 && (
           <dd className="text-xs text-muted">{p.riskReasons.join(', ')}</dd>
         )}

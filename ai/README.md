@@ -20,7 +20,7 @@ bundle it uses the model and explains scores with coefficients (logistic regress
 ## Notebooks
 
 1. `notebooks/01_fraud_eda.ipynb`: class balance, fraud by type, amount/hour patterns, balance error.
-2. `notebooks/02_fraud_model.ipynb`: Logistic Regression baseline vs XGBoost, precision / recall / PR-AUC, cost-based
+2. `notebooks/02_fraud_model.ipynb`: Logistic Regression baseline vs XGBoost on PaySim (a synthetic simulator), precision / recall / PR-AUC, cost-based
    threshold, SHAP top features, saves `model/model.joblib` with joblib.
 
 ```bash
@@ -52,7 +52,7 @@ The model Flask serves is `merchant_v1`: features in `fraud/merchant.py` (veloci
 
 Every metric above is measured on data from **our own generator**, so it shows that the model recovers the generator's rules, not how it would perform on real fraud. Two checks (both committed with outputs in the notebook and in `reports/merchant_fraud_eval.json`) probe how fragile that is:
 
-- **Shifted holdout** (`fraud.merchant.generate_shifted`): 5% fraud, a noisier legitimate population, and a fourth attack (IP-spraying probes) that training never produces. Scored at the in-distribution thresholds, no re-tuning. XGBoost PR-AUC falls from 0.827 to 0.575, and it flags only 8% of the new attack (77% of the known attacks); the logistic regression falls from 0.805 to 0.724 but flags all of the new attack.
+- **Shifted holdout** (synthetic data, `fraud.merchant.generate_shifted`): 5% fraud, a noisier legitimate population, and a fourth attack (IP-spraying probes) that training never produces. Scored at the in-distribution thresholds, no re-tuning. XGBoost PR-AUC falls from 0.827 to 0.575, and it flags only 8% of the new attack (77% of the known attacks); the logistic regression falls from 0.805 to 0.724 but flags all of the new attack.
 - **Calibration** (reliability curve, Brier score vs predicting the base rate, ECE): XGBoost is well calibrated in-distribution (Brier 0.0044 vs 0.0186 baseline, ECE 0.001) and degrades on the shifted data (Brier 0.033 vs 0.047). The balanced logistic regression is poorly calibrated (Brier 0.055, worse than the 0.019 baseline): use its scores for ranking only.
 
 Serving uses the same code as training: `fraud/merchant.py` builds features for both, `tests/test_honest_eval.py` checks that Flask goes through `merchant.row_features` and gets the same probability as the batch path. Every `/score` response and `/health` carries `modelVersion` (`schema.kind.hash` of the model, hyperparameters, feature list and generator source, or `heuristic-v1`); the backend stores it on the payment as `riskModelVersion`.

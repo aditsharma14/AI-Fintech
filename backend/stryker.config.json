@@ -10,7 +10,15 @@
     "src/middleware/idempotency.js",
     "src/services/webhookService.js",
     "src/lib/ssrf.js",
-    "src/middleware/rateLimit.js"
+    "src/middleware/rateLimit.js",
+    "src/services/reconciliationService.js",
+    "src/services/disputeService.js",
+    "src/services/paymentService.js",
+    "src/services/actorGuard.js",
+    "src/lib/secretBox.js",
+    "src/lib/shutdown.js",
+    "src/workers/scheduler.js",
+    "src/workers/outboxDispatcher.js"
   ],
   "reporters": ["clear-text", "json", "progress-append-only"],
   "jsonReporter": {

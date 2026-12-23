@@ -66,3 +66,8 @@ Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 - Done: workflow and container policy test (D81): timeouts, SHA pins, permissions, Dependabot, CodeQL workflow, Trivy workflow, non-root read-only containers (verified with a local `docker compose up`).
 - To check in CI after push: first runs of `codeql` and `image-scan` (a red first run is a real finding to fix).
 - Still open in Phase 7: coverage floors for middleware, routes, repositories, workers; per-file Stryker floors for reconciliation, dispute and payment services; Schemathesis with no 5xx.
+
+## Phase 6 done (2026-12-23)
+
+- AI safety matrix, exact data flow (`docs/ai-data-flow.md`), foreign ids scrubbed from AI text, synthetic-label test, UI label (D83).
+- Phase 7 additions: coverage gate over all src (D82), Schemathesis in CI (found: compose api had no AI_URL, so Copilot, investigations and evidence packs were 503 in the stack; fixed). Stryker floors for new files: the local dry run timed out twice while other work was running; add the files to `backend/stryker.config.json` and let the scheduled mutation workflow measure them.
