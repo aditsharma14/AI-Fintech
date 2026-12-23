@@ -1,6 +1,8 @@
 // Barrel that registers every Mongoose model and ensures their indexes exist.
 import mongoose from 'mongoose';
 import './merchant.js';
+import './invite.js';
+import './passwordReset.js';
 import './user.js';
 import './refreshToken.js';
 import './revokedSession.js';

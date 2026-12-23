@@ -11,11 +11,12 @@ export const PERMISSIONS = {
   'apikeys:read': ['owner', 'developer'],
   'apikeys:manage': ['owner'],
   'audit:read': ['owner'],
+  'team:manage': ['owner'],
 };
 
 /** What an API key may be limited to: every permission except those that manage keys or read the audit log (a key never escalates). */
 export const KEY_SCOPES = Object.keys(PERMISSIONS).filter(
-  (p) => p !== 'apikeys:manage' && p !== 'audit:read',
+  (p) => p !== 'apikeys:manage' && p !== 'audit:read' && p !== 'team:manage',
 );
 
 /** A key created without explicit scopes gets what a developer can do, minus key management. */

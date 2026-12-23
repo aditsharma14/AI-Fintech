@@ -46,6 +46,12 @@ const publicUser = (user) => ({
   merchantId: String(user.merchantId),
 });
 
+/** A fresh session for a user: access token, refresh token and the public user. @param {Config} config @param {Parameters<typeof issueTokens>[1] & { email: string }} user */
+export async function startSession(config, user) {
+  const tokens = await issueTokens(config, user, randomToken(16));
+  return { ...tokens, user: publicUser(user) };
+}
+
 /** @param {Config} config @param {{ merchantName: string, email: string, password: string }} input */
 export async function register(config, input) {
   const passwordHash = await bcrypt.hash(input.password, config.BCRYPT_COST);

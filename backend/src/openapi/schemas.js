@@ -5,7 +5,7 @@ import { GATEWAYS } from '../lib/gateways.js';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/);
 const date = z.iso.datetime();
-const paise = z.number().int();
+export const paise = z.number().int();
 const nullableDate = date.nullable();
 
 /** Successful envelope around `data`; `meta` is an object (empty, or the page info for lists). */
@@ -78,6 +78,51 @@ export const payment = z.object({
   riskModelVersion: z.string().nullable(),
   createdAt: date,
   updatedAt: date,
+});
+export const member = z.object({
+  id,
+  email: z.string(),
+  role: z.enum(['owner', 'developer', 'viewer']),
+  createdAt: date,
+});
+export const invite = z.object({
+  id,
+  email: z.string(),
+  role: z.enum(['developer', 'viewer']),
+  expiresAt: date,
+  createdAt: date,
+});
+export const team = z.object({ members: z.array(member), invites: z.array(invite) });
+export const inviteCreated = invite.extend({ token: z.string() });
+export const inviteLookup = z.object({
+  email: z.string(),
+  role: z.enum(['developer', 'viewer']),
+  businessName: z.string(),
+});
+export const dispute = z.object({
+  id,
+  paymentId: id,
+  gateway: z.string(),
+  gatewayDisputeId: z.string(),
+  amount: paise,
+  status: z.enum(['opened', 'won', 'lost']),
+  heldAmount: paise,
+  overcommitted: z.boolean(),
+  createdAt: date,
+  closedAt: date.nullable(),
+});
+export const disputeDetail = dispute.extend({
+  payment: z
+    .object({
+      id,
+      status: z.string(),
+      currency: z.string(),
+      amount: paise,
+      refundedAmount: paise,
+      disputedAmount: paise,
+      refundableAmount: paise,
+    })
+    .nullable(),
 });
 export const refund = z.object({
   id,

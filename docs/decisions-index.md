@@ -90,3 +90,5 @@ Every architecture decision record in [decisions.md](decisions.md), one line eac
 | D84 | One capture check for every path, and a mismatch is held, not expired                                           |
 | D85 | A refund the gateway processed must match ours in amount and currency                                           |
 | D86 | Every path that changes money state applies the same gateway-fact checks                                        |
+| D87 | Team invitations and password resets are single-use hashed tokens, and mail is printed, not sent                |
+| D88 | Resolving a reconciliation exception needs a note, and the new screens are read from the API, not around it     |

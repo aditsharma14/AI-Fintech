@@ -58,6 +58,10 @@ const schema = z.object({
   // When set, GET /metrics requires `Authorization: Bearer <token>`.
   METRICS_TOKEN: z.string().optional(),
   CORS_ORIGINS: z.string().default(''),
+  // Where the web app lives: the links in invitation and password-reset mail point here.
+  APP_URL: z.string().url().default('http://localhost:8080'),
+  // Per client address, for the public password and invite endpoints (window: RL_LOGIN_WINDOW_SECONDS).
+  RL_PASSWORD_IP_LIMIT: z.coerce.number().int().default(20),
   JSON_BODY_LIMIT: z.string().default('100kb'),
   // Express "trust proxy" setting; only enable behind a proxy that overwrites X-Forwarded-For (nginx in compose).
   TRUST_PROXY: z.string().default('false'),
@@ -78,6 +82,7 @@ const TEST_LIMITS = /** @type {const} */ ([
   'RL_LOGIN_EMAIL_IP_LIMIT',
   'RL_LOGIN_IP_LIMIT',
   'RL_REGISTER_IP_LIMIT',
+  'RL_PASSWORD_IP_LIMIT',
   'RL_WEBHOOK_GATEWAY_LIMIT',
   'RL_API_MERCHANT_LIMIT',
   'RL_SESSION_IP_LIMIT',

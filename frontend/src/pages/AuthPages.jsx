@@ -76,6 +76,10 @@ export function LoginPage() {
           <Link className="underline" to="/register">
             Register
           </Link>
+          {' · '}
+          <Link className="underline" to="/forgot-password">
+            Forgot password?
+          </Link>
         </>
       }
     />

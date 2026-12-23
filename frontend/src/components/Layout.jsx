@@ -7,6 +7,8 @@ import { LiveIndicator, useLiveUpdates } from './LiveUpdates.jsx';
 
 const links = [
   ['/payments', 'Payments'],
+  ['/orders', 'Orders'],
+  ['/disputes', 'Disputes'],
   ['/ledger', 'Ledger'],
   ['/reconciliation', 'Reconciliation'],
   ['/deliveries', 'Webhooks'],
@@ -14,6 +16,11 @@ const links = [
   ['/investigations', 'Investigations'],
   ['/copilot', 'Ops Copilot'],
   ['/checkout', 'Test checkout'],
+];
+/** Only owners can use these, so only owners see them. */
+const ownerLinks = [
+  ['/team', 'Team'],
+  ['/audit-log', 'Audit log'],
 ];
 
 export function Layout() {
@@ -48,7 +55,7 @@ export function Layout() {
             id="primary-links"
             className={`${open ? 'flex' : 'hidden'} w-full flex-col gap-2 md:flex md:w-auto md:flex-row md:items-center md:gap-5`}
           >
-            {links.map(([to, label]) => (
+            {[...links, ...(user?.role === 'owner' ? ownerLinks : [])].map(([to, label]) => (
               <NavLink
                 key={to}
                 to={to}
@@ -63,7 +70,10 @@ export function Layout() {
           </div>
           <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 md:ml-auto md:w-auto md:flex-nowrap">
             <span className="break-all text-muted">
-              {user?.email} ({user?.role})
+              <NavLink to="/account" className="underline">
+                {user?.email}
+              </NavLink>{' '}
+              ({user?.role})
             </span>
             <LiveIndicator state={live} />
             <ThemeToggle />

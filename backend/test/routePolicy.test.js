@@ -23,6 +23,13 @@ const PUBLIC = /** @type {Record<string, string>} */ ({
   'POST /api/v1/auth/login': 'creates the session',
   'POST /api/v1/auth/refresh': 'authenticated by the refresh cookie',
   'POST /api/v1/auth/logout': 'authenticated by the refresh cookie',
+  'POST /api/v1/auth/password/forgot':
+    'the person has forgotten the password; same answer for every address, rate limited',
+  'POST /api/v1/auth/password/reset': 'authenticated by the single-use reset token in the body',
+  'POST /api/v1/auth/invites/lookup':
+    'authenticated by the single-use invitation token in the body',
+  'POST /api/v1/auth/invites/accept':
+    'authenticated by the single-use invitation token in the body',
 });
 
 describe('route inventory', () => {
@@ -77,6 +84,8 @@ describe('every write is validated strictly and idempotent', () => {
     'DELETE /api/v1/api-keys/:id': 'revokes the key named in the path; no other input',
     'POST /api/v1/webhook-deliveries/:id/redeliver': 'acts on the delivery named in the path',
     'POST /api/v1/evidence-packs/:id/export': 'acts on the pack named in the path',
+    'DELETE /api/v1/team/invites/:id': 'revokes the invitation named in the path; no other input',
+    'DELETE /api/v1/team/members/:id': 'removes the member named in the path; no other input',
   });
   it.each(writes.map((r) => [key(r), r]))('%s', (_name, r) => {
     const route = /** @type {(typeof routes)[number]} */ (r);

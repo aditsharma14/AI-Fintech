@@ -51,6 +51,26 @@ export async function revokeFamily(familyId, accessTtlSeconds) {
   await RefreshToken.updateMany({ familyId, revokedAt: null }, { $set: { revokedAt: new Date() } });
 }
 
+/**
+ * Ends every session of a user, inside the caller's transaction (removal, role change, password change or reset).
+ * @param {string} userId @param {number} accessTtlSeconds @param {Session} session
+ */
+export async function revokeUserSessions(userId, accessTtlSeconds, session) {
+  const families = await RefreshToken.distinct('familyId', { userId }).session(session);
+  for (const familyId of families) {
+    await RevokedSession.updateOne(
+      { familyId },
+      { $setOnInsert: { expiresAt: new Date(Date.now() + (accessTtlSeconds + 60) * 1000) } },
+      { upsert: true, session },
+    );
+  }
+  await RefreshToken.updateMany(
+    { userId, revokedAt: null },
+    { $set: { revokedAt: new Date() } },
+    { session },
+  );
+}
+
 /** @param {string} familyId */
 export const isFamilyRevoked = async (familyId) =>
   (await RevokedSession.exists({ familyId })) !== null;

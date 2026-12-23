@@ -1,0 +1,315 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:20672) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ ❯ test/team.test.js (19 tests | 19 failed) 1666ms
+   ❯ inviting (6)
+     × an owner invites a developer; the token is shown once and only its hash is stored 234ms
+     × only an owner can invite: developers, viewers and API keys get 403 45ms
+     × cannot invite an owner, or anyone with a bad address, or with extra fields 30ms
+     × cannot invite an address that already has an account 78ms
+     × a second invite for the same address replaces the first, which stops working 51ms
+     × an owner can revoke a pending invite 46ms
+   ❯ accepting (7)
+     × creates the user with the invited role in the inviting merchant, and signs them in 42ms
+     × works once: the same link a second time is refused with the same answer as a made-up token 41ms
+     × two people racing on one link: exactly one account is created 35ms
+     × an expired link is refused 33ms
+     × a weak password is refused and does not use up the link 33ms
+     × if the address registered meanwhile, accepting is a 409 and the link is not consumed 64ms
+     × the preview tells the invitee what they are joining, and says nothing about a bad token 30ms
+   ❯ roles and removal (5)
+     × an owner changes a role; the member session ends so the new role applies at once 38ms
+     × removing a member deletes the account and ends every session 37ms
+     × the last owner can be neither demoted nor removed 35ms
+     × with two owners one may step down, but two owners stepping down together never leave none 30ms
+     × cannot touch another merchant: unknown ids are 404, never 403 34ms
+   ❯ the audit trail (1)
+     × records invites, role changes and removals without any token 31ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 19 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/team.test.js > inviting > an owner invites a developer; the token is shown once and only its hash is stored
+AssertionError: expected 404 to be 201 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 404[39m
+
+ ❯ test/team.test.js:57:24
+     55|     const to = email('dev');
+     56|     const res = await invite(owner.token, to);
+     57|     expect(res.status).toBe(201);
+       |                        ^
+     58|     const { token, id, expiresAt } = res.body.data;
+     59|     expect(token.length).toBeGreaterThan(30);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/19]⎯
+
+ FAIL  test/team.test.js > inviting > only an owner can invite: developers, viewers and API keys get 403
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ team test/team.test.js:41:45
+     39|   const to = email('member');
+     40|   const inv = await invite(owner.token, to, role);
+     41|   const joined = await accept(inv.body.data.token);
+       |                                             ^
+     42|   return {
+     43|     owner,
+ ❯ test/team.test.js:73:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/19]⎯
+
+ FAIL  test/team.test.js > inviting > cannot invite an owner, or anyone with a bad address, or with extra fields
+AssertionError: expected 404 to be 400 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 404[39m
+
+ ❯ test/team.test.js:89:71
+     87|         .set('Idempotency-Key', key())
+     88|         .send(body);
+     89|     expect((await post({ email: email('o'), role: 'owner' })).status).…
+       |                                                                       ^
+     90|     expect((await post({ email: 'nope', role: 'viewer' })).status).toB…
+     91|     expect((await post({ email: email('o'), role: 'viewer', merchantId…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/19]⎯
+
+ FAIL  test/team.test.js > inviting > cannot invite an address that already has an account
+AssertionError: expected 404 to be 409 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 409[39m
+[31m+ 404[39m
+
+ ❯ test/team.test.js:97:61
+     95|     const owner = await registerMerchant(app);
+     96|     const other = await registerMerchant(app);
+     97|     expect((await invite(owner.token, other.email)).status).toBe(409);
+       |                                                             ^
+     98|   });
+     99|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/19]⎯
+
+ FAIL  test/team.test.js > inviting > a second invite for the same address replaces the first, which stops working
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ test/team.test.js:105:42
+    103|     const first = await invite(owner.token, to);
+    104|     const second = await invite(owner.token, to);
+    105|     expect((await accept(first.body.data.token)).status).toBe(400);
+       |                                          ^
+    106|     expect((await accept(second.body.data.token)).status).toBe(201);
+    107|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/19]⎯
+
+ FAIL  test/team.test.js > inviting > an owner can revoke a pending invite
+TypeError: Cannot read properties of null (reading 'id')
+ ❯ test/team.test.js:113:53
+    111|     const res = await invite(owner.token, email('rev'));
+    112|     const del = await request(app)
+    113|       .delete(`/api/v1/team/invites/${res.body.data.id}`)
+       |                                                     ^
+    114|       .set(bearer(owner.token));
+    115|     expect(del.status).toBe(200);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/19]⎯
+
+ FAIL  test/team.test.js > accepting > creates the user with the invited role in the inviting merchant, and signs them in
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ team test/team.test.js:41:45
+     39|   const to = email('member');
+     40|   const inv = await invite(owner.token, to, role);
+     41|   const joined = await accept(inv.body.data.token);
+       |                                             ^
+     42|   return {
+     43|     owner,
+ ❯ test/team.test.js:122:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/19]⎯
+
+ FAIL  test/team.test.js > accepting > works once: the same link a second time is refused with the same answer as a made-up token
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ test/team.test.js:132:40
+    130|     const owner = await registerMerchant(app);
+    131|     const res = await invite(owner.token, email('once'));
+    132|     expect((await accept(res.body.data.token)).status).toBe(201);
+       |                                        ^
+    133|     const again = await accept(res.body.data.token);
+    134|     const bogus = await accept('x'.repeat(43));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/19]⎯
+
+ FAIL  test/team.test.js > accepting > two people racing on one link: exactly one account is created
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ test/team.test.js:143:60
+    141|     const res = await invite(owner.token, email('race'));
+    142|     const results = await Promise.all(
+    143|       Array.from({ length: 5 }, () => accept(res.body.data.token)),
+       |                                                            ^
+    144|     );
+    145|     expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+ ❯ test/team.test.js:143:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/19]⎯
+
+ FAIL  test/team.test.js > accepting > an expired link is refused
+TypeError: Cannot read properties of null (reading 'id')
+ ❯ test/team.test.js:152:49
+    150|     const owner = await registerMerchant(app);
+    151|     const res = await invite(owner.token, email('late'));
+    152|     await Invite.updateOne({ _id: res.body.data.id }, { $set: { expire…
+       |                                                 ^
+    153|     expect((await accept(res.body.data.token)).status).toBe(400);
+    154|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/19]⎯
+
+ FAIL  test/team.test.js > accepting > a weak password is refused and does not use up the link
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ test/team.test.js:159:40
+    157|     const owner = await registerMerchant(app);
+    158|     const res = await invite(owner.token, email('weak'));
+    159|     expect((await accept(res.body.data.token, 'short')).status).toBe(4…
+       |                                        ^
+    160|     expect((await accept(res.body.data.token)).status).toBe(201);
+    161|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/19]⎯
+
+ FAIL  test/team.test.js > accepting > if the address registered meanwhile, accepting is a 409 and the link is not consumed
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ test/team.test.js:168:40
+    166|     const res = await invite(owner.token, to);
+    167|     await registerMerchant(app, to);
+    168|     expect((await accept(res.body.data.token)).status).toBe(409);
+       |                                        ^
+    169|     expect((await Invite.findById(res.body.data.id).lean())?.usedAt ??…
+    170|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/19]⎯
+
+ FAIL  test/team.test.js > accepting > the preview tells the invitee what they are joining, and says nothing about a bad token
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ test/team.test.js:176:101
+    174|     const to = email('look');
+    175|     const res = await invite(owner.token, to, 'viewer');
+    176|     const look = await request(app).post('/api/v1/auth/invites/lookup'…
+       |                                                                                                     ^
+    177|     expect(look.body.data).toEqual({ email: to, role: 'viewer', busine…
+    178|     expect((await request(app).post('/api/v1/auth/invites/lookup').sen…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/19]⎯
+
+ FAIL  test/team.test.js > roles and removal > an owner changes a role; the member session ends so the new role applies at once
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ team test/team.test.js:41:45
+     39|   const to = email('member');
+     40|   const inv = await invite(owner.token, to, role);
+     41|   const joined = await accept(inv.body.data.token);
+       |                                             ^
+     42|   return {
+     43|     owner,
+ ❯ test/team.test.js:184:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/19]⎯
+
+ FAIL  test/team.test.js > roles and removal > removing a member deletes the account and ends every session
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ team test/team.test.js:41:45
+     39|   const to = email('member');
+     40|   const inv = await invite(owner.token, to, role);
+     41|   const joined = await accept(inv.body.data.token);
+       |                                             ^
+     42|   return {
+     43|     owner,
+ ❯ test/team.test.js:198:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/19]⎯
+
+ FAIL  test/team.test.js > roles and removal > the last owner can be neither demoted nor removed
+TypeError: Cannot read properties of null (reading 'members')
+ ❯ test/team.test.js:214:92
+    212|   it('the last owner can be neither demoted nor removed', async () => {
+    213|     const owner = await registerMerchant(app);
+    214|     const id = (await request(app).get('/api/v1/team').set(bearer(owne…
+       |                                                                                            ^
+    215|     const demote = await request(app)
+    216|       .patch(`/api/v1/team/members/${id}`)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/19]⎯
+
+ FAIL  test/team.test.js > roles and removal > with two owners one may step down, but two owners stepping down together never leave none
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ team test/team.test.js:41:45
+     39|   const to = email('member');
+     40|   const inv = await invite(owner.token, to, role);
+     41|   const joined = await accept(inv.body.data.token);
+       |                                             ^
+     42|   return {
+     43|     owner,
+ ❯ test/team.test.js:227:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/19]⎯
+
+ FAIL  test/team.test.js > roles and removal > cannot touch another merchant: unknown ids are 404, never 403
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ team test/team.test.js:41:45
+     39|   const to = email('member');
+     40|   const inv = await invite(owner.token, to, role);
+     41|   const joined = await accept(inv.body.data.token);
+       |                                             ^
+     42|   return {
+     43|     owner,
+ ❯ test/team.test.js:253:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/19]⎯
+
+ FAIL  test/team.test.js > the audit trail > records invites, role changes and removals without any token
+TypeError: Cannot read properties of null (reading 'token')
+ ❯ team test/team.test.js:41:45
+     39|   const to = email('member');
+     40|   const inv = await invite(owner.token, to, role);
+     41|   const joined = await accept(inv.body.data.token);
+       |                                             ^
+     42|   return {
+     43|     owner,
+ ❯ test/team.test.js:268:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/19]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  19 failed (19)
+   Start at  23:28:31
+   Duration  6.06s (import 37%, tests 37%, transform 11%, setup 10%, worker 3%, environment 2%)
+

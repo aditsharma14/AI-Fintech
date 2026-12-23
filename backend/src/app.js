@@ -16,9 +16,12 @@ import { createInvestigationsRouter } from './routes/investigations.js';
 import { createEvidencePacksRouter } from './routes/evidencePacks.js';
 import { createCopilotRouter } from './routes/copilot.js';
 import { createReconciliationRouter } from './routes/reconciliation.js';
+import { createDisputesRouter } from './routes/disputes.js';
+import { createTeamRouter } from './routes/team.js';
 import { createLedgerRouter } from './routes/ledger.js';
 import { createAiClient } from './lib/aiClient.js';
 import { createDocsRouter } from './routes/docs.js';
+import { createConsoleMailer } from './lib/mailer.js';
 import { createGatewayClient } from './lib/gatewayClient.js';
 import { webhookLimit } from './middleware/webhookLimit.js';
 import { createMetricsRouter } from './routes/metrics.js';
@@ -30,15 +33,35 @@ import { deadline } from './middleware/deadline.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './lib/errors.js';
 
+/** Every JSON API route. @param {import('express').Express} app @param {import('./config.js').Config} config @param {{ gatewayClient: import('./lib/gatewayClient.js').GatewayClient, aiClient: import('./lib/aiClient.js').AiClient, mailer: import('./lib/mailer.js').Mailer }} deps */
+function mountApiRoutes(app, config, deps) {
+  app.use('/api/v1/auth', createAuthRouter(config, deps));
+  app.use('/api/v1/api-keys', createApiKeysRouter(config));
+  app.use('/api/v1/audit-log', createAuditLogRouter(config));
+  app.use('/api/v1/team', createTeamRouter(config, deps));
+  app.use('/api/v1/orders', createOrdersRouter(config, deps));
+  app.use('/api/v1/payments/stream', createPaymentStreamRouter(config)); // before /payments so "stream" is not read as an id
+  app.use('/api/v1/payments', createRefundsRouter(config, deps));
+  app.use('/api/v1/payments', createPaymentsRouter(config));
+  app.use('/api/v1', createMerchantWebhooksRouter(config));
+  app.use('/api/v1/disputes', createDisputesRouter(config));
+  app.use('/api/v1/ledger', createLedgerRouter(config));
+  app.use('/api/v1/reconciliation', createReconciliationRouter(config));
+  app.use('/api/v1/investigations', createInvestigationsRouter(config, deps.aiClient));
+  app.use('/api/v1/evidence-packs', createEvidencePacksRouter(config, deps.aiClient));
+  app.use('/api/v1/copilot', createCopilotRouter(config, deps.aiClient));
+}
+
 /**
  * @param {import('./config.js').Config} [config]
- * @param {{ gatewayClient?: import('./lib/gatewayClient.js').GatewayClient, aiClient?: import('./lib/aiClient.js').AiClient }} [overrides] tests inject fakes here
+ * @param {{ gatewayClient?: import('./lib/gatewayClient.js').GatewayClient, aiClient?: import('./lib/aiClient.js').AiClient, mailer?: import('./lib/mailer.js').Mailer }} [overrides] tests inject fakes here
  */
 export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides = {}) {
   configureSecrets(config);
   const deps = {
     gatewayClient: overrides.gatewayClient ?? createGatewayClient(config),
     aiClient: overrides.aiClient ?? createAiClient(config),
+    mailer: overrides.mailer ?? createConsoleMailer(),
   };
   const app = express();
   app.disable('x-powered-by');
@@ -80,19 +103,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   app.use(createMetricsRouter(config));
   app.use('/api/v1', healthRouter);
   app.use('/api/v1', createDocsRouter());
-  app.use('/api/v1/auth', createAuthRouter(config));
-  app.use('/api/v1/api-keys', createApiKeysRouter(config));
-  app.use('/api/v1/audit-log', createAuditLogRouter(config));
-  app.use('/api/v1/orders', createOrdersRouter(config, deps));
-  app.use('/api/v1/payments/stream', createPaymentStreamRouter(config)); // before /payments so "stream" is not read as an id
-  app.use('/api/v1/payments', createRefundsRouter(config, deps));
-  app.use('/api/v1/payments', createPaymentsRouter(config));
-  app.use('/api/v1', createMerchantWebhooksRouter(config));
-  app.use('/api/v1/ledger', createLedgerRouter(config));
-  app.use('/api/v1/reconciliation', createReconciliationRouter(config));
-  app.use('/api/v1/investigations', createInvestigationsRouter(config, deps.aiClient));
-  app.use('/api/v1/evidence-packs', createEvidencePacksRouter(config, deps.aiClient));
-  app.use('/api/v1/copilot', createCopilotRouter(config, deps.aiClient));
+  mountApiRoutes(app, config, deps);
   app.use((_req, _res, next) => next(notFound('Route not found')));
   app.use(errorHandler);
   return app;

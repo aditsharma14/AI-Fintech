@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { fakeGateway } from './fakeGateway.js';
+import { createOutboxMailer } from '../../src/lib/mailer.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { connectDb, disconnectDb } from '../../src/db/connect.js';
@@ -13,7 +14,8 @@ export async function startTestApp(gatewayClient = fakeGateway()) {
   if (!url) throw new Error('TEST_MONGO_URL missing: globalSetup did not run');
   await connectDb(url, `t_${randomUUID().replaceAll('-', '')}`, { applyValidator: true });
   const config = loadConfig({ NODE_ENV: 'test', BCRYPT_COST: '4' });
-  return { app: createApp(config, { gatewayClient }), config };
+  const mailer = createOutboxMailer();
+  return { app: createApp(config, { gatewayClient, mailer }), config, mailer };
 }
 
 export async function stopTestApp() {

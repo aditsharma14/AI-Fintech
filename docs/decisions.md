@@ -636,3 +636,22 @@ Known limit: the refund reservation stays held until a human resolves it; see `d
 ## D86: Every path that changes money state applies the same gateway-fact checks
 
 Status: accepted (audit round 1, item 4). Sweep of every writer (`docs/money-state-paths.md`): the webhook, poller, refund resolver and sweeper reach money only through `settlementService`, `refundService` and `disputeService`; the first two now share one capture check (D84) and one refund check (D85). The sweep found one more path without the check: disputes (`dispute.opened/won/lost`) held, released or gave away INR for an event in any currency, or with none. They now compare currency like captures do (`disputeCurrency.test.js`, failing first: `evidence/r4-dispute-currency-FAILING.txt`). `backend/test/moneyPaths.test.js` fails when a new source file writes money state without being listed in the doc, or when the webhook, poller or resolver call the primitives directly; it was shown to catch a new writer (`evidence/r4-money-paths-CATCHES-NEW-WRITER.txt`). Not covered: reconciliation files have no currency column (known limitation).
+
+## D87: Team invitations and password resets are single-use hashed tokens, and mail is printed, not sent
+
+Status: accepted (audit round 1, item 5b and 5c). An owner invites a developer or viewer; the invitee opens a link, chooses a password and joins. A forgotten password is reset through a link.
+
+Decision:
+
+- The token is 32 random bytes. Only its SHA-256 hash is stored (`Invite`, `PasswordReset`); the raw value exists in the link and, for an invitation, in the one response that created it. Invitations expire after 7 days, resets after 30 minutes; both work once, and a new invitation for the same address revokes the earlier one.
+- Every bad token (unknown, used, revoked, expired) gives the same answer (`INVITE_INVALID`, `RESET_INVALID`), so a token cannot be probed for its state. "Forgot password" answers 202 `{requested: true}` for every address.
+- There is no mail provider, so `lib/mailer.js` has a console mailer: the message, including the secret link, goes to the API log. That is the one place a secret is logged on purpose; it is a development stand-in and is listed in `docs/known-limitations.md` and `docs/OWNER-TASKS.md`. The outbox mailer is the seam for a real provider.
+- A password change, a password reset, a role change and a member removal end that user's sessions (`authRepo.revokeUserSessions`). A password change starts a fresh session for the caller.
+- The last owner cannot be demoted or removed (`LAST_OWNER`). Two owners demoting each other at once is a write-skew, so each change also bumps `Merchant.teamVersion` in the same transaction and the loser retries.
+- `team:manage` is owner-only and is not a scope an API key can carry.
+
+Evidence: `backend/test/team.test.js`, `password.test.js` (failing first: `evidence/r5b-team-FAILING.txt`, `r5c-password-FAILING.txt`), and browser tests in `e2e/`.
+
+## D88: Resolving a reconciliation exception needs a note, and the new screens are read from the API, not around it
+
+Status: accepted (audit round 1, item 5a and 5d). Resolving an exception without saying why leaves no record for the next person, so `resolve` now requires a trimmed note of 1 to 500 characters (`reconNote.test.js`; the dialog asks for it). Disputes, orders, team, audit log, key scopes and rotation, and the account page are screens over endpoints that already enforce permission, tenancy and idempotency; the disputes screens are read-only because there is no endpoint that changes a dispute from the UI (disputes arrive from the gateway). The demo API serves all of them and `demoApi.test.js` checks each response against the OpenAPI document.

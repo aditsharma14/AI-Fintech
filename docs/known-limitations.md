@@ -109,3 +109,33 @@ What this system does not do, why, what that risks, and what to do about it toda
 - **Reason:** the settlement file format (`SettlementRow`) has amounts but no currency column.
 - **Risk:** a settlement in another currency would be compared by amount only.
 - **Workaround:** every capture, refund and dispute is already currency-checked when it arrives (`docs/money-state-paths.md`); reconcile one gateway account per currency.
+
+## Mail is printed to the API log, not sent
+
+- **Reason:** there is no mail provider (it needs an account; see `docs/OWNER-TASKS.md`). Invitation and password-reset messages go through the console mailer.
+- **Risk:** anyone who can read the API log can read a live invitation or reset link. In the public demo the forgot-password page shows the link itself; that is demo-only.
+- **Workaround:** read the link from `docker compose logs api`. Do not run this configuration with real users until a provider is wired to the outbox mailer.
+
+## Forgot password may differ in timing between known and unknown addresses
+
+- **Reason:** the answer body is identical, but the known-address path writes a reset record and queues mail; the unknown path does not. Response time has not been measured or equalised.
+- **Risk:** a patient attacker with precise timing might learn which addresses have accounts.
+- **Workaround:** the endpoint is rate limited per IP. Not mitigated beyond that.
+
+## A role change or removal signs the person out
+
+- **Reason:** sessions are ended so that a stale role cannot be used (D87). There is no in-place refresh of the role.
+- **Risk:** a person mid-task is sent to the sign-in page.
+- **Workaround:** none needed; sign in again.
+
+## Team management is small
+
+- **Reason:** invitations are for developer or viewer only; an owner cannot be invited, only promoted. There is no resend (invite again to replace), no email verification and no way to change an account's email.
+- **Risk:** a mistyped address means a link nobody can use until it expires or is revoked.
+- **Workaround:** revoke the invitation and send a new one.
+
+## Disputes are read-only in the product
+
+- **Reason:** disputes arrive from the gateway and close from the gateway. There is no screen or endpoint to accept, contest or attach evidence.
+- **Risk:** a merchant must use the gateway dashboard to answer a dispute.
+- **Workaround:** the page shows what is held and what is still refundable; the evidence pack can be drafted from the payment.

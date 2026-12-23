@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api, refreshSession, setAccessToken, setOnAuthLost } from '../api/client.js';
 
 const AuthContext = createContext(
-  /** @type {{ user: {id: string, email: string, role: string} | null, loading: boolean, login: (body: object) => Promise<void>, register: (body: object) => Promise<void>, logout: () => Promise<void>, canWrite: boolean } | null} */ (
+  /** @type {{ user: {id: string, email: string, role: string} | null, loading: boolean, login: (body: object) => Promise<void>, register: (body: object) => Promise<void>, adopt: (data: { accessToken: string, user: any }) => void, logout: () => Promise<void>, canWrite: boolean } | null} */ (
     null
   ),
 );
@@ -38,6 +38,8 @@ export function AuthProvider({ children }) {
         start(await api('/auth/login', { method: 'POST', body: JSON.stringify(body) })),
       register: async (/** @type {object} */ body) =>
         start(await api('/auth/register', { method: 'POST', body: JSON.stringify(body) })),
+      // A session the server just issued (invitation accepted, password changed): sign in with it.
+      adopt: start,
       logout: async () => {
         await api('/auth/logout', { method: 'POST' }).catch(() => {});
         setAccessToken(null);

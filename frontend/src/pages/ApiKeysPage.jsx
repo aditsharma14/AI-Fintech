@@ -16,18 +16,82 @@ import {
   inputClass,
 } from '../components/ui.jsx';
 
+/** What a key can be limited to; the backend's KEY_SCOPES (a test keeps the two equal). */
+export const KEY_SCOPES = [
+  'payments:read',
+  'payments:create',
+  'refunds:create',
+  'ledger:read',
+  'webhooks:read',
+  'webhooks:manage',
+  'apikeys:read',
+];
+const OVERLAPS = /** @type {const} */ ([
+  [0, 'Retire the old key now'],
+  [3600, 'Keep the old key for 1 hour'],
+  [86400, 'Keep the old key for 1 day'],
+  [604800, 'Keep the old key for 7 days'],
+]);
+
+/** @param {{ target: any, overlap: number, setOverlap: (n: number) => void, rotate: { mutate: () => void, isPending: boolean, error: any }, onClose: () => void }} props */
+function RotateDialog({ target, overlap, setOverlap, rotate, onClose }) {
+  return (
+    <Dialog open={target !== null} title={`Rotate ${target?.name ?? ''}`} onClose={onClose}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          rotate.mutate();
+        }}
+      >
+        <Field label="Old key">
+          {(p) => (
+            <select
+              {...p}
+              className={inputClass}
+              value={overlap}
+              onChange={(e) => setOverlap(Number(e.target.value))}
+            >
+              {OVERLAPS.map(([secs, label]) => (
+                <option key={secs} value={secs}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <button className={buttonClass} disabled={rotate.isPending}>
+          Rotate key
+        </button>
+        <ErrorText error={rotate.error} />
+      </form>
+    </Dialog>
+  );
+}
+
 export function ApiKeysPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [secret, setSecret] = useState(null);
+  const [scopes, setScopes] = useState(/** @type {string[]} */ (['payments:read']));
+  const [rotating, setRotating] = useState(/** @type {any} */ (null));
+  const [overlap, setOverlap] = useState(86400);
   const keys = useQuery({ queryKey: ['api-keys'], queryFn: () => api('/api-keys') });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['api-keys'] });
   const create = useMutation({
-    mutationFn: () => mutate('/api-keys', { name }),
+    mutationFn: () => mutate('/api-keys', { name, scopes }),
     onSuccess: (k) => {
       setSecret(k.secret);
       setName('');
+      refresh();
+    },
+  });
+  const rotate = useMutation({
+    mutationFn: () => mutate(`/api-keys/${rotating.id}/rotate`, { overlapSeconds: overlap }),
+    onSuccess: (k) => {
+      setRotating(null);
+      setSecret(k.secret);
       refresh();
     },
   });
@@ -57,7 +121,26 @@ export function ApiKeysPage() {
               />
             )}
           </Field>
-          <button className={buttonClass} disabled={create.isPending}>
+          <fieldset className="text-sm">
+            <legend className="font-medium">Scopes</legend>
+            <div className="flex flex-wrap gap-x-3">
+              {KEY_SCOPES.map((s) => (
+                <label key={s} className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={scopes.includes(s)}
+                    onChange={(e) =>
+                      setScopes((cur) =>
+                        e.target.checked ? [...cur, s] : cur.filter((x) => x !== s),
+                      )
+                    }
+                  />
+                  {s}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <button className={buttonClass} disabled={create.isPending || scopes.length === 0}>
             Create key
           </button>
         </form>
@@ -71,6 +154,13 @@ export function ApiKeysPage() {
           I have copied it
         </button>
       </Dialog>
+      <RotateDialog
+        target={rotating}
+        overlap={overlap}
+        setOverlap={setOverlap}
+        rotate={rotate}
+        onClose={() => setRotating(null)}
+      />
       <ErrorText error={create.error ?? revoke.error} />
       {keys.error ? (
         <ErrorState error={keys.error} onRetry={() => keys.refetch()} />
@@ -87,7 +177,20 @@ export function ApiKeysPage() {
             >
               <span className="font-medium">{k.name}</span>
               <code>{k.prefix}…</code>
+              <span className="text-muted">{(k.scopes ?? []).join(', ')}</span>
+              {k.expiresAt && (
+                <span className="text-muted">retires {new Date(k.expiresAt).toLocaleString()}</span>
+              )}
               {k.revoked && <Badge value="dead" />}
+              {isOwner && !k.revoked && (
+                <button
+                  className="min-h-6 min-w-6 px-1 underline"
+                  aria-label={`Rotate key ${k.name}`}
+                  onClick={() => setRotating(k)}
+                >
+                  Rotate
+                </button>
+              )}
               {isOwner && !k.revoked && (
                 <button
                   className="min-h-6 min-w-6 px-1 underline"

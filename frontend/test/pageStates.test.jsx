@@ -13,6 +13,7 @@ import { LedgerPage } from '../src/pages/LedgerPage.jsx';
 import { ReconciliationPage } from '../src/pages/ReconciliationPage.jsx';
 import { DeliveriesPage } from '../src/pages/DeliveriesPage.jsx';
 import { ApiKeysPage } from '../src/pages/ApiKeysPage.jsx';
+import { DisputesPage } from '../src/pages/DisputesPage.jsx';
 import { PaymentDetailPage } from '../src/pages/PaymentDetailPage.jsx';
 
 const ok = (data, meta = { nextCursor: null }) => ({
@@ -57,6 +58,12 @@ const pages = [
     element: () => <DeliveriesPage />,
     empty: (url) => (String(url).includes('endpoint') ? ok(null) : ok([])),
     text: /No deliveries yet/,
+  },
+  {
+    name: 'Disputes',
+    element: () => <DisputesPage />,
+    empty: () => ok([]),
+    text: /No disputes/,
   },
   {
     name: 'API keys',

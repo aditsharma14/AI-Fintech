@@ -156,6 +156,48 @@ function refundOn(s, p, { amount, status, reason }) {
   }
 }
 
+/** One open, one won and one lost dispute, with the postings the real ledger makes. @param {Seed} s @param {any[]} caps */
+function seedDisputes(s, caps) {
+  const specs = /** @type {const} */ ([
+    ['opened', 20000],
+    ['won', 15000],
+    ['lost', 10000],
+  ]);
+  specs.forEach(([status, amount], i) => {
+    const p = caps[i];
+    const openedAt = Date.parse(p.updatedAt) + 20 * MIN;
+    const d = {
+      id: oid(),
+      paymentId: p.id,
+      gateway: 'swiftpay',
+      gatewayDisputeId: `dp_demo_${i + 1}`,
+      amount,
+      status,
+      overcommitted: false,
+      createdAt: iso(openedAt),
+      closedAt: status === 'opened' ? null : iso(openedAt + 60 * MIN),
+    };
+    s.db.disputes.unshift(d);
+    entry(s, { reference: p.id, key: `dispute-open:${d.id}`, at: openedAt }, [
+      ['merchant_balance', 'debit', amount],
+      ['disputes_held', 'credit', amount],
+    ]);
+    if (status === 'opened') p.disputedAmount = amount;
+    if (status === 'won')
+      entry(s, { reference: p.id, key: `dispute-won:${d.id}`, at: openedAt + 60 * MIN }, [
+        ['disputes_held', 'debit', amount],
+        ['merchant_balance', 'credit', amount],
+      ]);
+    if (status === 'lost') {
+      p.disputedAmount = amount;
+      entry(s, { reference: p.id, key: `dispute-lost:${d.id}`, at: openedAt + 60 * MIN }, [
+        ['disputes_held', 'debit', amount],
+        ['gateway_receivable', 'credit', amount],
+      ]);
+    }
+  });
+}
+
 /** One delivered, one dead (the incident to investigate), one pending. @param {Seed} s @param {any[]} caps */
 function seedDeliveries({ db, now }, caps) {
   const dlv = (
@@ -214,6 +256,10 @@ function emptyStore(now) {
     refunds: [],
     entries: [],
     deliveries: [],
+    disputes: [],
+    members: [{ ...user, createdAt: iso(now - 30 * 86400_000) }],
+    invites: [],
+    resets: [],
     exceptions: [],
     apiKeys: [
       {
@@ -255,6 +301,7 @@ export function createSeed(now = Date.now()) {
   refundOn(s, full, { amount: full.amount, status: 'processed', reason: 'duplicate order' });
   const caps = db.payments.filter((/** @type {any} */ p) => p.status === 'captured');
   seedDeliveries(s, caps);
+  seedDisputes(s, caps);
   db.exceptions.push(
     exceptionFor(s, caps[3], {
       reason: 'amount_mismatch',

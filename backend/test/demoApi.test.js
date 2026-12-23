@@ -4,7 +4,7 @@ import { createDemoApi } from '../../frontend/src/demo/api.js';
 import { checkResponse } from './helpers/contract.js';
 import { buildSpec } from '../src/openapi/spec.js';
 
-const NOT_IN_THE_DEMO = new Set(['receiveGatewayWebhook', 'listOrders', 'getOrder']); // gateway-facing or not used by any page
+const NOT_IN_THE_DEMO = new Set(['receiveGatewayWebhook']); // gateway-facing, not used by any page
 
 /** Runs a request against the demo API and validates the response against the spec; returns the parsed body. */
 function makeCaller() {
@@ -26,6 +26,54 @@ function makeCaller() {
     return res;
   };
   return { api, call, seen };
+}
+
+/** Orders, team, invitations and passwords: every operation, plus the rules the UI relies on. @param {(m: string, p: string, b?: any, q?: Record<string,string>) => Promise<any>} call @param {any} api */
+async function teamJourney(call, api) {
+  const orders = await call('GET', '/orders', undefined, { limit: '5' });
+  await call('GET', `/orders/${orders.body.data[0].id}`);
+  const team = await call('GET', '/team');
+  const owner = team.body.data.members[0];
+  expect((await call('PATCH', `/team/members/${owner.id}`, { role: 'viewer' })).status).toBe(409);
+  expect((await call('DELETE', `/team/members/${owner.id}`)).status).toBe(409);
+  const inv = await call('POST', '/team/invites', { email: 'dev@example.com', role: 'developer' });
+  expect(inv.status).toBe(201);
+  const other = await call('POST', '/team/invites', { email: 'gone@example.com', role: 'viewer' });
+  await call('DELETE', `/team/invites/${other.body.data.id}`);
+  await call('POST', '/auth/invites/lookup', { token: inv.body.data.token });
+  expect((await call('POST', '/auth/invites/lookup', { token: 'nope' })).status).toBe(400);
+  const accepted = await call('POST', '/auth/invites/accept', {
+    token: inv.body.data.token,
+    password: 'password-2',
+  });
+  expect(accepted.body.data.user.role).toBe('developer');
+  expect((await call('POST', '/auth/invites/lookup', { token: inv.body.data.token })).status).toBe(
+    400,
+  );
+  await call('PATCH', `/team/members/${accepted.body.data.user.id}`, { role: 'viewer' });
+  await call('DELETE', `/team/members/${accepted.body.data.user.id}`);
+  expect(api.db.members).toHaveLength(1);
+  expect(
+    (
+      await call('POST', '/auth/password/change', {
+        currentPassword: 'x',
+        newPassword: 'password-3',
+      })
+    ).status,
+  ).toBe(422);
+  await call('POST', '/auth/password/change', {
+    currentPassword: 'demo-password',
+    newPassword: 'password-3',
+  });
+  const known = await call('POST', '/auth/password/forgot', { email: 'demo@aegis.example' });
+  const unknown = await call('POST', '/auth/password/forgot', { email: 'nobody@example.com' });
+  expect(unknown.body).toEqual(known.body);
+  expect(api.db.resets).toHaveLength(1);
+  const token = api.db.resets[0];
+  await call('POST', '/auth/password/reset', { token, password: 'password-4' });
+  expect(
+    (await call('POST', '/auth/password/reset', { token, password: 'password-5' })).status,
+  ).toBe(400);
 }
 
 describe('demo API conforms to the OpenAPI document', () => {
@@ -67,6 +115,11 @@ describe('demo API conforms to the OpenAPI document', () => {
       (await call('POST', `/payments/${captured.id}/refunds`, { amount: 99999999 })).status,
     ).toBe(422);
 
+    const disputes = await call('GET', '/disputes', undefined, { limit: '20' });
+    expect(disputes.body.data.length).toBeGreaterThanOrEqual(3);
+    expect(disputes.body.meta.totalHeld).toBe(20000);
+    await call('GET', `/disputes/${disputes.body.data[0].id}`);
+
     const bal = await call('GET', '/ledger/balances');
     expect(bal.body.data.balanced).toBe(true);
     await call('GET', '/ledger/entries', undefined, { limit: '20' });
@@ -84,6 +137,7 @@ describe('demo API conforms to the OpenAPI document', () => {
       'api_key.rotate',
       'api_key.create',
     ]);
+    await teamJourney(call, api);
     await call('GET', '/webhook-endpoint');
     await call('PUT', '/webhook-endpoint', { url: 'https://example.com/h', rotateSecret: true });
     await call('GET', '/webhook-deliveries', undefined, { limit: '20' });

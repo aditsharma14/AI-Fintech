@@ -4,6 +4,8 @@ import * as s from './schemas.js';
 import * as apiKeys from '../routes/apiKeys.js';
 import * as auditLog from '../routes/auditLog.js';
 import * as auth from '../routes/auth.js';
+import * as disputes from '../routes/disputes.js';
+import * as team from '../routes/team.js';
 import * as ledger from '../routes/ledger.js';
 import * as hooks from '../routes/merchantWebhooks.js';
 import * as orders from '../routes/orders.js';
@@ -52,7 +54,7 @@ function queryParams(schema) {
  *   method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, id: string, tag: string, summary: string,
  *   permission?: string, public?: boolean, idempotency?: 'optional' | 'required',
  *   pathParams?: string[], query?: z.ZodType, body?: z.ZodType,
- *   status?: number, data: z.ZodType, list?: boolean, notes?: string,
+ *   status?: number, data: z.ZodType, list?: boolean, meta?: typeof s.pageMeta, notes?: string,
  * }} Operation
  */
 
@@ -118,6 +120,123 @@ export const OPERATIONS = [
     summary: 'Revoke the refresh token',
     public: true,
     data: z.object({ loggedOut: z.literal(true) }),
+  },
+  {
+    method: 'post',
+    path: '/auth/password/change',
+    id: 'changePassword',
+    tag: 'Auth',
+    summary: 'Change your password (ends every session, starts a new one here)',
+    permission: 'payments:read',
+    idempotency: 'optional',
+    body: auth.changeSchema,
+    data: s.session,
+    notes:
+      'A wrong current password is 422 INVALID_CURRENT_PASSWORD. Sets the httpOnly refresh cookie.',
+  },
+  {
+    method: 'post',
+    path: '/auth/password/forgot',
+    id: 'forgotPassword',
+    tag: 'Auth',
+    summary: 'Ask for a reset link',
+    public: true,
+    body: auth.forgotSchema,
+    status: 202,
+    data: z.object({ requested: z.literal(true) }),
+    notes:
+      'Known and unknown addresses get the same answer. Mail is printed to the API log; there is no mail provider.',
+  },
+  {
+    method: 'post',
+    path: '/auth/password/reset',
+    id: 'resetPassword',
+    tag: 'Auth',
+    summary: 'Set a new password with the mailed token (single use, 30 minutes)',
+    public: true,
+    body: auth.resetSchema,
+    data: z.object({ reset: z.literal(true) }),
+    notes: 'Ends every session of the account. A bad, used or expired token is 400 RESET_INVALID.',
+  },
+  {
+    method: 'post',
+    path: '/auth/invites/lookup',
+    id: 'lookupInvite',
+    tag: 'Auth',
+    summary: 'What an invitation token is for (the invitee sees this before choosing a password)',
+    public: true,
+    body: auth.inviteTokenSchema,
+    data: s.inviteLookup,
+    notes: 'A used, revoked, expired or unknown token all answer 400 INVITE_INVALID.',
+  },
+  {
+    method: 'post',
+    path: '/auth/invites/accept',
+    id: 'acceptInvite',
+    tag: 'Auth',
+    summary: 'Accept an invitation by choosing a password',
+    public: true,
+    body: auth.acceptSchema,
+    status: 201,
+    data: s.session,
+    notes: 'Works once. Sets the httpOnly refresh cookie.',
+  },
+  {
+    method: 'get',
+    path: '/team',
+    id: 'listTeam',
+    tag: 'Team',
+    summary: 'Members and pending invitations',
+    permission: 'team:manage',
+    data: s.team,
+  },
+  {
+    method: 'post',
+    path: '/team/invites',
+    id: 'createInvite',
+    tag: 'Team',
+    summary: 'Invite a developer or viewer',
+    permission: 'team:manage',
+    idempotency: 'optional',
+    body: team.inviteSchema,
+    status: 201,
+    data: s.inviteCreated,
+    notes:
+      'The token is returned once and only its hash is stored. A new invitation for the same address replaces the old one. Mail is printed to the API log; there is no mail provider.',
+  },
+  {
+    method: 'delete',
+    path: '/team/invites/{id}',
+    id: 'revokeInvite',
+    tag: 'Team',
+    summary: 'Revoke a pending invitation',
+    permission: 'team:manage',
+    pathParams: ['id'],
+    data: z.object({ revoked: z.literal(true) }),
+  },
+  {
+    method: 'patch',
+    path: '/team/members/{id}',
+    id: 'changeMemberRole',
+    tag: 'Team',
+    summary: 'Change a member role (ends their sessions)',
+    permission: 'team:manage',
+    idempotency: 'optional',
+    pathParams: ['id'],
+    body: team.roleSchema,
+    data: s.member,
+    notes: 'The last owner cannot be demoted: 409 LAST_OWNER.',
+  },
+  {
+    method: 'delete',
+    path: '/team/members/{id}',
+    id: 'removeMember',
+    tag: 'Team',
+    summary: 'Remove a member and end their sessions',
+    permission: 'team:manage',
+    pathParams: ['id'],
+    data: z.object({ removed: z.literal(true) }),
+    notes: 'The last owner cannot be removed: 409 LAST_OWNER.',
   },
   {
     method: 'post',
@@ -254,6 +373,29 @@ export const OPERATIONS = [
     status: 202,
     data: s.refund,
     notes: 'Accepted: the payment status changes only when the gateway confirms by webhook.',
+  },
+  {
+    method: 'get',
+    path: '/disputes',
+    id: 'listDisputes',
+    tag: 'Disputes',
+    summary: 'List disputes (read-only) with the amount each still holds',
+    permission: 'payments:read',
+    query: disputes.listSchema,
+    list: true,
+    meta: s.pageMeta.extend({ totalHeld: s.paise }),
+    data: s.dispute,
+    notes: 'meta.totalHeld is the money held by all open disputes.',
+  },
+  {
+    method: 'get',
+    path: '/disputes/{id}',
+    id: 'getDispute',
+    tag: 'Disputes',
+    summary: 'Get a dispute with its payment amounts',
+    permission: 'payments:read',
+    pathParams: ['id'],
+    data: s.disputeDetail,
   },
   {
     method: 'get',
@@ -477,7 +619,7 @@ function operationDescription(op) {
 function buildOperation(op) {
   const envelope = s.okEnvelope(
     op.list ? z.array(op.data) : op.data,
-    op.list ? s.pageMeta : undefined,
+    op.list ? (op.meta ?? s.pageMeta) : undefined,
   );
   const error = {
     description: 'Error',

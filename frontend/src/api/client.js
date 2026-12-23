@@ -78,7 +78,7 @@ export const api = async (path, init) => (await request(path, init)).data;
 /** @param {string} path returns `{ data, meta }` for paginated lists */
 export const apiList = async (path) => {
   const body = await request(path);
-  return { items: body.data, nextCursor: body.meta?.nextCursor ?? null };
+  return { items: body.data, nextCursor: body.meta?.nextCursor ?? null, meta: body.meta ?? {} };
 };
 /**
  * POST/PUT with an Idempotency-Key. Pass the same `key` when retrying one logical action.

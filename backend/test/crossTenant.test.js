@@ -13,6 +13,9 @@ import { ReconException } from '../src/models/reconException.js';
 import { Investigation } from '../src/models/investigation.js';
 import { EvidencePack } from '../src/models/evidencePack.js';
 import { JournalEntry } from '../src/models/journalEntry.js';
+import { Dispute } from '../src/models/dispute.js';
+import { Invite } from '../src/models/invite.js';
+import { User } from '../src/models/user.js';
 import { pendingPayment } from './helpers/webhooks.js';
 
 /** @type {import('express').Express} */
@@ -68,6 +71,27 @@ beforeAll(async () => {
     paymentId: payment.id,
     reason: 'general',
   });
+  const dispute = await Dispute.create({
+    merchantId: A.merchantId,
+    paymentId: payment.id,
+    gateway: 'swiftpay',
+    gatewayDisputeId: 'dp_ct_1',
+    amount: 100,
+  });
+  const member = await User.create({
+    merchantId: A.merchantId,
+    email: 'ct-member@example.com',
+    passwordHash: 'x',
+    role: 'viewer',
+  });
+  const invite = await Invite.create({
+    merchantId: A.merchantId,
+    email: 'ct-invitee@example.com',
+    role: 'viewer',
+    tokenHash: 'ct-hash',
+    expiresAt: new Date(Date.now() + 1e6),
+    invitedBy: A.merchantId,
+  });
   /** @type {Array<[string, string, { findById: any }]>} */
   const entries = [
     ['order', payment.orderId, Order],
@@ -77,6 +101,9 @@ beforeAll(async () => {
     ['exception', String(exception._id), ReconException],
     ['investigation', String(investigation._id), Investigation],
     ['pack', String(pack._id), EvidencePack],
+    ['dispute', String(dispute._id), Dispute],
+    ['member', String(member._id), User],
+    ['invite', String(invite._id), Invite],
   ];
   for (const [name, id, model] of entries) a[name] = { id, snapshot: snap(model, id) };
 });
@@ -84,19 +111,25 @@ afterAll(stopTestApp);
 
 /** Which of A's resources a route's :id names. @param {string} path */
 const kind = (path) =>
-  path.startsWith('/api/v1/orders')
-    ? 'order'
-    : path.startsWith('/api/v1/payments')
-      ? 'payment'
-      : path.startsWith('/api/v1/api-keys')
-        ? 'apikey'
-        : path.startsWith('/api/v1/webhook-deliveries')
-          ? 'delivery'
-          : path.startsWith('/api/v1/reconciliation')
-            ? 'exception'
-            : path.startsWith('/api/v1/investigations')
-              ? 'investigation'
-              : 'pack';
+  path.startsWith('/api/v1/team/invites')
+    ? 'invite'
+    : path.startsWith('/api/v1/team')
+      ? 'member'
+      : path.startsWith('/api/v1/disputes')
+        ? 'dispute'
+        : path.startsWith('/api/v1/orders')
+          ? 'order'
+          : path.startsWith('/api/v1/payments')
+            ? 'payment'
+            : path.startsWith('/api/v1/api-keys')
+              ? 'apikey'
+              : path.startsWith('/api/v1/webhook-deliveries')
+                ? 'delivery'
+                : path.startsWith('/api/v1/reconciliation')
+                  ? 'exception'
+                  : path.startsWith('/api/v1/investigations')
+                    ? 'investigation'
+                    : 'pack';
 
 /** A valid body per route, so a 404 comes from tenancy and not from validation. @type {Record<string, object>} */
 const BODIES = {
@@ -106,6 +139,7 @@ const BODIES = {
   'POST /api/v1/reconciliation/exceptions/:id/resolve': { note: 'x' },
   'POST /api/v1/investigations/:id/decision': { decision: 'approved' },
   'PATCH /api/v1/evidence-packs/:id': { claims: [] },
+  'PATCH /api/v1/team/members/:id': { role: 'viewer' },
 };
 
 const routes = listRoutes(createApp()).filter(
@@ -116,11 +150,15 @@ describe('every :id route is closed to another tenant', () => {
   it('covers the whole set of :id routes (a new one must be added to kind())', () => {
     expect(routes.map((r) => `${r.method} ${r.path}`).sort()).toEqual([
       'DELETE /api/v1/api-keys/:id',
+      'DELETE /api/v1/team/invites/:id',
+      'DELETE /api/v1/team/members/:id',
+      'GET /api/v1/disputes/:id',
       'GET /api/v1/evidence-packs/:id',
       'GET /api/v1/orders/:id',
       'GET /api/v1/payments/:id',
       'GET /api/v1/webhook-deliveries/:id',
       'PATCH /api/v1/evidence-packs/:id',
+      'PATCH /api/v1/team/members/:id',
       'POST /api/v1/api-keys/:id/rotate',
       'POST /api/v1/evidence-packs/:id/export',
       'POST /api/v1/investigations/:id/decision',
