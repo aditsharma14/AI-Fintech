@@ -1,0 +1,65 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(node:11424) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:11424) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:11424) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:11424) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:11424) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:11424) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ ❯ test/reconNote.test.js (2 tests | 2 failed) 1009ms
+   ❯ resolving an exception (2)
+     × without a note is refused and the exception stays open 262ms
+     × with a note closes it and keeps the note (trimmed) 68ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/reconNote.test.js > resolving an exception > without a note is refused and the exception stays open
+AssertionError: {}: expected 200 to be 400 // Object.is equality
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 200[39m
+
+ ❯ test/reconNote.test.js:37:66
+     35|     const { ex, resolve } = await openException();
+     36|     for (const body of [{}, { note: '' }, { note: '   ' }])
+     37|       expect((await resolve(body)).status, JSON.stringify(body)).toBe(…
+       |                                                                  ^
+     38|     expect((await ReconException.findById(ex._id))?.status).toBe('open…
+     39|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/reconNote.test.js > resolving an exception > with a note closes it and keeps the note (trimmed)
+AssertionError: expected { …(10) } to match object { status: 'resolved', …(1) }
+(8 matching properties omitted from actual)
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "note": "gateway corrected the file",[39m
+[31m+   "note": "  gateway corrected the file  ",[39m
+[2m    "status": "resolved",[22m
+[2m  }[22m
+
+ ❯ test/reconNote.test.js:45:27
+     43|     const res = await resolve({ note: '  gateway corrected the file  '…
+     44|     expect(res.status).toBe(200);
+     45|     expect(res.body.data).toMatchObject({ status: 'resolved', note: 'g…
+       |                           ^
+     46|     expect((await ReconException.findById(ex._id))?.note).toBe('gatewa…
+     47|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  23:58:30
+   Duration  5.44s (import 47%, tests 26%, transform 13%, setup 9%, worker 4%, environment 2%)
+

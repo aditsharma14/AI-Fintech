@@ -1,8 +1,13 @@
 // Reconciliation page: open exceptions from the three-way match (settlement file vs ledger vs bank) and a resolve action.
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mutate } from '../api/client.js';
 import { formatPaise } from '../lib/money.js';
 import {
+  Dialog,
+  Field,
+  buttonClass,
+  inputClass,
   EmptyState,
   ErrorState,
   ErrorText,
@@ -34,14 +39,46 @@ export function ReconciliationPage() {
     queryKey: ['recon-exceptions'],
     queryFn: () => api('/reconciliation/exceptions?status=open'),
   });
+  const [target, setTarget] = useState(/** @type {any} */ (null));
+  const [note, setNote] = useState('');
   const resolve = useMutation({
-    mutationFn: (/** @type {string} */ id) =>
-      mutate(`/reconciliation/exceptions/${id}/resolve`, { note: 'resolved from dashboard' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['recon-exceptions'] }),
+    mutationFn: () =>
+      mutate(`/reconciliation/exceptions/${target.id}/resolve`, { note: note.trim() }),
+    onSuccess: () => {
+      setTarget(null);
+      setNote('');
+      client.invalidateQueries({ queryKey: ['recon-exceptions'] });
+    },
   });
   return (
     <Page title="Reconciliation">
-      <ErrorText error={resolve.error} />
+      <Dialog open={target !== null} title="Resolve exception" onClose={() => setTarget(null)}>
+        <p className="mb-2 text-sm">Say why this is closed. The note stays on the record.</p>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (note.trim()) resolve.mutate();
+          }}
+        >
+          <Field label="Note">
+            {(p) => (
+              <textarea
+                {...p}
+                className={`${inputClass} w-full`}
+                rows={3}
+                maxLength={500}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            )}
+          </Field>
+          <button className={buttonClass} disabled={resolve.isPending || !note.trim()}>
+            Resolve with note
+          </button>
+          <ErrorText error={resolve.error} />
+        </form>
+      </Dialog>
       {list.error ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : list.isPending ? (
@@ -82,7 +119,7 @@ export function ReconciliationPage() {
                 <button
                   className="min-h-6 min-w-6 px-1 text-info underline"
                   aria-describedby={`ref-${e.id}`}
-                  onClick={() => resolve.mutate(e.id)}
+                  onClick={() => setTarget(e)}
                 >
                   Resolve
                 </button>

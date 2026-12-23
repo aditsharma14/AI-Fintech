@@ -54,12 +54,15 @@ describe('ReconciliationPage', () => {
     expect(screen.getByText(/400\.00/)).toBeTruthy();
     expect(screen.getByText(/405\.00/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Resolve' }));
-    await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.some((c) =>
-          String(c[0]).endsWith('/reconciliation/exceptions/e1/resolve'),
-        ),
-      ).toBe(true),
-    );
+    const submit = screen.getByRole('button', { name: 'Resolve with note' });
+    expect(/** @type {HTMLButtonElement} */ (submit).disabled).toBe(true);
+    await userEvent.type(screen.getByLabelText('Note'), '  checked against the bank file  ');
+    await userEvent.click(submit);
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find((c) =>
+        String(c[0]).endsWith('/reconciliation/exceptions/e1/resolve'),
+      );
+      expect(JSON.parse(call?.[1]?.body)).toEqual({ note: 'checked against the bank file' });
+    });
   });
 });
