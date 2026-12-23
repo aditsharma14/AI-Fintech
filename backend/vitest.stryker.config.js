@@ -19,6 +19,7 @@ export default mergeConfig(
         'test/workflowPolicy.test.js', // reads workflows, compose and Dockerfiles outside backend/
         'test/mutationScores.test.js',
         'test/noSecretsInLogs.test.js', // spawns a process that needs the shared Mongo URL
+        'test/syntheticLabel.test.js', // scans docs outside backend/
         'test/concurrency.proof.test.js', // spawns processes
         'test/linearize.test.js',
         'test/payments.model.test.js', // random and slow; Stryker needs deterministic, fast tests
