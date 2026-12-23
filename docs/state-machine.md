@@ -6,7 +6,7 @@ entry and the outbox row in one Mongo transaction.
 
 | From               | Allowed next                                   |
 | ------------------ | ---------------------------------------------- |
-| created            | pending                                        |
+| created            | pending, failed                                |
 | pending            | captured, failed, expired                      |
 | captured           | partially_refunded, refunded                   |
 | partially_refunded | partially_refunded (another partial), refunded |

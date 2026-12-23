@@ -4,12 +4,16 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const files = [
-  'README.md',
-  ...readdirSync(join(root, 'docs'))
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => `docs/${f}`),
-];
+/** @param {string} dir @returns {string[]} every markdown file under dir, as repo-relative paths */
+const markdownUnder = (dir) =>
+  readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? markdownUnder(`${dir}/${e.name}`)
+      : e.name.endsWith('.md')
+        ? [`${dir}/${e.name}`]
+        : [],
+  );
+const files = ['README.md', 'ai/README.md', ...markdownUnder('docs')];
 const LINK = /\[[^\]]*\]\(([^)\s]+)\)/g;
 
 /** @param {string} file @param {string} text @param {string} [base] @returns {string[]} */

@@ -61,8 +61,7 @@ The reservation is undone with a reversing entry (`LedgerService.reverse`) and `
 
 ## Anomalies (never silently posted)
 
-A capture webhook for a payment that is already `failed`, or with an amount that differs from the
-payment, is stored with status `ignored` and note `anomaly:*` for reconciliation. It is never applied.
+A capture webhook with an amount that differs from the payment, or for a payment that is already `failed` while its order is not paid, is stored with status `ignored` and note `anomaly:*` for reconciliation. It is never applied. A capture for a `failed` payment whose order another payment already paid is booked and refunded in full, like a late capture (below).
 A capture for an `expired` payment is booked and refunded in full (D69): Dr gateway_receivable / Cr refunds_payable A when it arrives, then Dr refunds_payable / Cr gateway_receivable A when the gateway confirms the refund; `merchant_balance` is never touched.
 
 ## Disputes (webhooks `dispute.opened|won|lost`), amount D (D71)

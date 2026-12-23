@@ -1,0 +1,18 @@
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+ ❯ test/docsConsistency.test.js (0 test)
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/docsConsistency.test.js [ test/docsConsistency.test.js ]
+Error: ENOENT: no such file or directory, open 'C:\MyCode\AI-Fintech\docs\known-limitations.md'
+ ❯ read test/docsConsistency.test.js:9:43
+      7|
+      8| const root = resolve(import.meta.dirname, '..', '..');
+      9| const read = (/** @type {string} */ f) => readFileSync(join(root, f), …
+       |                                           ^
+     10|
+     11| /** @param {string} dir @returns {string[]} */
+ ❯ test/docsConsistency.test.js:99:16
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  20:59:43
+   Duration  3.26s (setup 63%, worker 24%, environment 11%, transform 3%)

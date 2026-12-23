@@ -54,10 +54,28 @@ Scope: the five attacker-reachable paths of AEGIS Lite. Each mitigation points a
 | Supply chain          | Vulnerable dependencies        | `npm audit` and `pip-audit` in CI (D27)                                                                | `.github/workflows/ci.yml` node and ai jobs                                         |
 | Fraud model abuse     | Adversary games advisory score | Score never blocks or approves a payment                                                               | ai > a "block" decision does NOT block the payment                                  |
 
+## Controls added in the quality round (D73 to D83)
+
+| Threat                                                        | Control                                                                                            | Proof                                                                       |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| A route ships without auth, permission, limit or validation   | Every route carries a policy tag; a test walks the whole router (D73)                              | `backend/test/routePolicy.test.js`                                          |
+| Operator objects in a JSON body (`{"$ne": null}`)             | Strict schemas reject unknown and non-scalar fields with 400                                       | `backend/test/routeInjection.test.js`                                       |
+| One merchant reads or changes another's data                  | Tenant comes only from the credential; every read and write is filtered by it                      | `backend/test/crossTenant.test.js`, `backend/test/permissionMatrix.test.js` |
+| A revoked key or demoted user finishes a money change         | The actor is re-read inside the transaction (D74)                                                  | `backend/test/actorRecheck.test.js`                                         |
+| A stalled worker overwrites a newer outcome                   | The outbox outcome is written through a claim token (D78)                                          | `backend/test/outboxLease.test.js`                                          |
+| Webhook signing secrets leak from the database                | AES-256-GCM at rest, key in the environment, rotation with overlap (D79)                           | `backend/test/secretsAtRest.test.js`                                        |
+| Secrets or passwords written to logs                          | A child process logs real traffic and the output is searched for every secret                      | `backend/test/noSecretsInLogs.test.js`                                      |
+| A secret returned once is replayed from the idempotency store | Responses carrying a secret are never stored; the replay is refused                                | `backend/test/idempotencySecrets.test.js`                                   |
+| A database outage looks like a wrong answer                   | 503 with `Retry-After`, a readiness probe, a request deadline (D75)                                | `backend/test/unavailable.test.js`, `backend/test/databaseGone.test.js`     |
+| A live payment key is configured by mistake                   | Startup refuses non-test Razorpay keys, always (D80)                                               | `backend/test/razorpayWiring.test.js`                                       |
+| A malicious or broken AI moves money or leaks a tenant        | The AI client is advisory; every output is re-validated and foreign ids are scrubbed (D83)         | `backend/test/aiSafety.test.js`                                             |
+| A compromised CI action or a vulnerable image                 | Actions pinned by SHA, scoped permissions, CodeQL, image scan, non-root read-only containers (D81) | `backend/test/workflowPolicy.test.js`, `.github/workflows/image-scan.yml`   |
+| Two validators disagree and a client input becomes a 5xx      | Schemathesis fuzzes every documented operation with a real login; no 5xx allowed                   | `.github/workflows/ci.yml` (docker job); the first run found one (copilot)  |
+
 ## Accepted risks (not mitigated)
 
 - **No MFA, no password reset, no email verification.** A phished password is a full merchant compromise.
-- **Gateway webhook secrets are shared symmetric keys** held by the API process and the mock gateway; compromise of the API host compromises them. No rotation procedure is implemented.
+- **Gateway webhook secrets are shared symmetric keys** held by the API process and the mock gateway; compromise of the API host compromises them. Rotation with an overlap window is implemented and tested (`backend/test/webhookSecretRotation.test.js`), but it is a manual procedure.
 - **Rate limits are per fixed window in Mongo**, so bursts of up to 2x the limit across a window boundary are possible. Limits keyed on IP can be bypassed by botnets and can hit users behind shared NAT.
 - **`TRUST_PROXY=1` in compose** trusts one proxy hop; a deployment with a different topology must change it, or IP limits are spoofable. Only the nginx path is tested (smoke), and the unproxied spoofing case in rateLimit.test.js.
 - **Risk hashes have no secret pepper**: a DB leak plus a guess over the small IPv4 space can recover IPs (D33).

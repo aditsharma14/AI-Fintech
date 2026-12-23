@@ -20,6 +20,7 @@ export default mergeConfig(
         'test/mutationScores.test.js',
         'test/noSecretsInLogs.test.js', // spawns a process that needs the shared Mongo URL
         'test/syntheticLabel.test.js', // scans docs outside backend/
+        'test/docsConsistency.test.js', // reads docs and the whole repository outside backend/
         'test/concurrency.proof.test.js', // spawns processes
         'test/linearize.test.js',
         'test/payments.model.test.js', // random and slow; Stryker needs deterministic, fast tests
