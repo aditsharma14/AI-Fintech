@@ -120,7 +120,7 @@ describe('createPayment', () => {
     const doc = await Payment.findById(view.id).lean();
     expect(doc?.status).toBe('pending');
     expect(doc?.history.at(-1)?.reason).toBe('gateway_accepted');
-    const ttl = /** @type {Date} */ (doc?.expiresAt).getTime() - t0;
+    const ttl = Number(doc?.expiresAt?.getTime()) - t0;
     expect(ttl).toBeGreaterThan(14 * 60 * 1000);
     expect(ttl).toBeLessThan(16 * 60 * 1000);
     expect((await GatewayCommand.findOne({ aggregateId: view.id }).lean())?.status).toBe(

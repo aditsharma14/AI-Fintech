@@ -56,7 +56,9 @@ describe('refusals name what was wrong', () => {
       gateway: 'razorpay',
       reason: 'mismatch',
     });
-    await expect(receiveRazorpay(rzpConfig, '{"a":1}', 'f'.repeat(64), 'evt')).rejects.toMatchObject({
+    await expect(
+      receiveRazorpay(rzpConfig, '{"a":1}', 'f'.repeat(64), 'evt'),
+    ).rejects.toMatchObject({
       status: 401,
       message: 'Invalid webhook signature',
     });
