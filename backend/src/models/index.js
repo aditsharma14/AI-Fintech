@@ -29,12 +29,12 @@ import './webhookDelivery.js';
 
 /**
  * Reset links were once many rows per account behind a plain userId index; they are now one row per account behind a unique one.
- * Keep each account's newest row and drop the plain index, so createIndexes can build the unique one. A no-op on a new database.
+ * Keep each account's newest row so the unique index can be built beside the old one (the app role cannot drop indexes). A no-op once it exists.
  */
 async function upgradePasswordResetIndex() {
   const col = mongoose.models.PasswordReset.collection;
   const existing = await col.indexes().catch(() => []);
-  if (!existing.some((i) => i.name === 'userId_1' && !i.unique)) return;
+  if (existing.length === 0 || existing.some((i) => i.name === 'userId_unique')) return;
   const rows = await col.find({}, { projection: { userId: 1, updatedAt: 1 } }).toArray();
   /** @type {Map<string, { _id: import('mongodb').ObjectId, at: number }>} */
   const newest = new Map();
@@ -45,7 +45,6 @@ async function upgradePasswordResetIndex() {
   }
   const keep = [...newest.values()].map((v) => v._id);
   await col.deleteMany({ _id: { $nin: keep } });
-  await col.dropIndex('userId_1');
 }
 
 /** Unique indexes are correctness (rules 4, 5), so wait for them before serving traffic. */

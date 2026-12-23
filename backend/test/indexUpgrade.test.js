@@ -35,7 +35,7 @@ describe('an older database with a plain userId index and several reset rows per
 
     const rows = await col.find({ userId }).toArray();
     expect(rows.map((r) => r.tokenHash)).toEqual(['b']);
-    const idx = (await col.indexes()).find((i) => i.name === 'userId_1');
+    const idx = (await col.indexes()).find((i) => i.name === 'userId_unique');
     expect(idx?.unique).toBe(true);
   });
 });
