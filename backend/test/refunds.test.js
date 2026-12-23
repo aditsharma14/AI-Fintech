@@ -207,7 +207,23 @@ describe('concurrency', () => {
       Array.from({ length: 50 }, () => refund(token, payment.id, { amount: 2000 })),
     );
     expect(results.every((r) => r.status === 202)).toBe(true);
-    await Promise.all(results.map((r) => confirm(payment, r.body.data.id, 2000)));
+    // Fifty events hit one payment at once, so some lose a write conflict and answer 5xx. A real gateway redelivers the SAME
+    // event until it gets a 200, so do that (same event id) and assert the end state, which must not depend on the retries.
+    await Promise.all(
+      results.map(async (r) => {
+        const body = event('refund.processed', {
+          gatewayPaymentId: payment.gatewayPaymentId,
+          refundId: `gw_${r.body.data.id}`,
+          reference: r.body.data.id,
+          amount: 2000,
+        });
+        for (let i = 0; i < 30; i++) {
+          if ((await postWebhook(app, 'swiftpay', body)).status === 200) return;
+          await new Promise((r) => setTimeout(r, 25 * (i + 1) + Math.random() * 100)); // a gateway backs off between redeliveries
+        }
+        throw new Error('gateway gave up redelivering');
+      }),
+    );
     const p = await Payment.findById(payment.id);
     expect([p?.status, p?.refundedAmount, p?.refundPending]).toEqual(['refunded', 100000, 0]);
     expect((await balances(merchantId)).merchant_balance).toBe(0);
