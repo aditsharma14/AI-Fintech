@@ -92,18 +92,6 @@ What this system does not do, why, what that risks, and what to do about it toda
 **Risk:** A visual change that only appears with live data, or on another OS, is not caught by this check.
 **Workaround:** The e2e journeys and the axe check run against the live stack; regenerate baselines only on purpose, with the same script.
 
-## A held capture mismatch does not release itself
-
-- **Reason:** `captureHold` is cleared by no code path yet; resolving the `capture_mismatch` exception only marks it resolved.
-- **Risk:** a payment held after a mismatch stays `pending` until an operator fixes it in the database, and the order stays unpaid.
-- **Workaround:** refund at the gateway if money was taken, then unset `captureHold` on the payment so the poller can expire it.
-
-## A held refund mismatch keeps its reservation
-
-- **Reason:** a `refund_mismatch` exception leaves the refund unsettled and the amount reserved; nothing resolves it automatically.
-- **Risk:** the merchant balance stays reduced by the reservation until an operator acts.
-- **Workaround:** compare with the gateway dashboard, then cancel the reservation or settle by hand, and resolve the exception.
-
 ## Reconciliation files carry no currency
 
 - **Reason:** the settlement file format (`SettlementRow`) has amounts but no currency column.
@@ -139,3 +127,9 @@ What this system does not do, why, what that risks, and what to do about it toda
 - **Reason:** disputes arrive from the gateway and close from the gateway. There is no screen or endpoint to accept, contest or attach evidence.
 - **Risk:** a merchant must use the gateway dashboard to answer a dispute.
 - **Workaround:** the page shows what is held and what is still refundable; the evidence pack can be drafted from the payment.
+
+## A gateway event for a payment we cannot find has no owner
+
+- **Reason:** an event whose payment is unknown has no merchant, so no merchant can see an exception for it. After 10 attempts it ends as a `dead` row in `webhook_events`. A dead event for a known merchant does open an exception (`docs/held-states.md`).
+- **Risk:** an event for a payment that never reached our database is only visible to an operator reading the collection or the dead-event metric.
+- **Workaround:** none in the product; this needs an operator screen, which is not built.

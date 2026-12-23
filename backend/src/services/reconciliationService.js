@@ -20,7 +20,7 @@ const SETTLEABLE = ['captured', 'partially_refunded', 'refunded'];
 /**
  * Records one exception (idempotent) and counts it.
  * @param {Record<string, number>} counts
- * @param {{ merchantId?: unknown, gateway: string, date: string, reason: 'missing_in_settlement' | 'missing_in_ledger' | 'duplicate_row' | 'amount_mismatch' | 'fee_mismatch' | 'bank_total_mismatch' | 'partial_settlement' | 'chargeback_unbooked' | 'capture_mismatch' | 'refund_mismatch' | 'dispute_anomaly', reference: string, expected?: number, actual?: number }} ex
+ * @param {{ merchantId?: unknown, gateway: string, date: string, reason: 'missing_in_settlement' | 'missing_in_ledger' | 'duplicate_row' | 'amount_mismatch' | 'fee_mismatch' | 'bank_total_mismatch' | 'partial_settlement' | 'chargeback_unbooked' | 'capture_mismatch' | 'refund_mismatch' | 'dispute_anomaly' | 'webhook_dead', reference: string, expected?: number, actual?: number }} ex
  */
 async function raise(counts, ex) {
   await ReconException.updateOne(
@@ -390,13 +390,3 @@ export async function reconcile({ source, gateway, date }) {
 /** @param {string} merchantId @param {'open' | 'resolved'} status */
 export const listExceptions = (merchantId, status) =>
   ReconException.find({ merchantId, status }).sort({ _id: -1 }).limit(200).lean();
-
-/** @param {string} merchantId @param {string} id @param {string} [note] */
-export async function resolveException(merchantId, id, note) {
-  if (!mongoose.isValidObjectId(id)) return null;
-  return ReconException.findOneAndUpdate(
-    { _id: id, merchantId, status: 'open' },
-    { $set: { status: 'resolved', note, resolvedAt: new Date() } },
-    { new: true },
-  ).lean();
-}

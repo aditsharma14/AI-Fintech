@@ -30,10 +30,99 @@ const REASONS = {
     'Gateway reported a refund that does not match ours; not settled, money may have moved',
   dispute_anomaly:
     'A dispute event could not be booked; refunds on this payment are stopped until you resolve this',
+  webhook_dead:
+    'A gateway event could not be applied after repeated tries; check the payment against the gateway',
   chargeback_unbooked: 'Chargeback taken by the gateway, not booked in our ledger',
 };
 
 const money = (/** @type {number | null} */ v) => (v === null ? '-' : formatPaise(v));
+
+/** What a person can decide for a hold, and what it does. Anything else takes a note only. */
+const OUTCOMES = /** @type {Record<string, Array<[string, string]>>} */ ({
+  capture_mismatch: [
+    ['customer_refunded_at_gateway', 'The customer was refunded at the gateway'],
+    ['not_charged', 'The customer was not charged'],
+  ],
+  refund_mismatch: [
+    ['settle', 'The gateway refunded what we asked: book the refund'],
+    ['release', 'The gateway did not refund: release the reservation'],
+  ],
+});
+const OUTCOME_HELP = /** @type {Record<string, string>} */ ({
+  capture_mismatch:
+    'This books no money. It closes the payment, so the order can be paid again, and ends the hold.',
+  refund_mismatch:
+    'Settle books the refund as requested. Release cancels it and makes the money refundable again.',
+});
+
+/** @param {{ target: any, onClose: () => void, onDone: () => void }} props */
+function ResolveDialog({ target, onClose, onDone }) {
+  const [note, setNote] = useState('');
+  const [outcome, setOutcome] = useState('');
+  const choices = target ? OUTCOMES[target.reason] : undefined;
+  const resolve = useMutation({
+    mutationFn: () =>
+      mutate(`/reconciliation/exceptions/${target.id}/resolve`, {
+        note: note.trim(),
+        ...(choices ? { outcome } : {}),
+      }),
+    onSuccess: () => {
+      setNote('');
+      setOutcome('');
+      onDone();
+    },
+  });
+  const ready = note.trim() !== '' && (!choices || outcome !== '');
+  return (
+    <Dialog open={target !== null} title="Resolve exception" onClose={onClose}>
+      <p className="mb-2 text-sm">Say why this is closed. The note stays on the record.</p>
+      {choices && <p className="mb-2 text-sm">{OUTCOME_HELP[target.reason]}</p>}
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) resolve.mutate();
+        }}
+      >
+        {choices && (
+          <Field label="Outcome">
+            {(p) => (
+              <select
+                {...p}
+                className={`${inputClass} w-full`}
+                value={outcome}
+                onChange={(e) => setOutcome(e.target.value)}
+              >
+                <option value="">Choose…</option>
+                {choices.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+        <Field label="Note">
+          {(p) => (
+            <textarea
+              {...p}
+              className={`${inputClass} w-full`}
+              rows={3}
+              maxLength={500}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          )}
+        </Field>
+        <button className={buttonClass} disabled={resolve.isPending || !ready}>
+          Resolve with note
+        </button>
+        <ErrorText error={resolve.error} />
+      </form>
+    </Dialog>
+  );
+}
 
 export function ReconciliationPage() {
   const client = useQueryClient();
@@ -42,45 +131,17 @@ export function ReconciliationPage() {
     queryFn: () => api('/reconciliation/exceptions?status=open'),
   });
   const [target, setTarget] = useState(/** @type {any} */ (null));
-  const [note, setNote] = useState('');
-  const resolve = useMutation({
-    mutationFn: () =>
-      mutate(`/reconciliation/exceptions/${target.id}/resolve`, { note: note.trim() }),
-    onSuccess: () => {
-      setTarget(null);
-      setNote('');
-      client.invalidateQueries({ queryKey: ['recon-exceptions'] });
-    },
-  });
   return (
     <Page title="Reconciliation">
-      <Dialog open={target !== null} title="Resolve exception" onClose={() => setTarget(null)}>
-        <p className="mb-2 text-sm">Say why this is closed. The note stays on the record.</p>
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (note.trim()) resolve.mutate();
-          }}
-        >
-          <Field label="Note">
-            {(p) => (
-              <textarea
-                {...p}
-                className={`${inputClass} w-full`}
-                rows={3}
-                maxLength={500}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            )}
-          </Field>
-          <button className={buttonClass} disabled={resolve.isPending || !note.trim()}>
-            Resolve with note
-          </button>
-          <ErrorText error={resolve.error} />
-        </form>
-      </Dialog>
+      <ResolveDialog
+        target={target}
+        onClose={() => setTarget(null)}
+        onDone={() => {
+          setTarget(null);
+          client.invalidateQueries({ queryKey: ['recon-exceptions'] });
+          client.invalidateQueries({ queryKey: ['payment'] });
+        }}
+      />
       {list.error ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : list.isPending ? (

@@ -140,6 +140,7 @@ function refundOn(s, p, { amount, status, reason }) {
     amount,
     status,
     reason,
+    held: false,
     createdAt: iso(Date.parse(p.updatedAt) + 10 * MIN),
   };
   s.db.refunds.unshift(r);

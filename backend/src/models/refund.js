@@ -20,6 +20,8 @@ const schema = new mongoose.Schema(
     },
     reason: { type: String },
     gatewayRefundId: { type: String },
+    // Set when the gateway reported this refund with another amount or currency: it leaves the resolver's queue until a human settles or releases it.
+    heldAt: { type: Date },
     // Refund of a capture we never applied to the payment (it was already failed/expired): the payment status stays terminal.
     orphan: { type: Boolean, default: false },
   },

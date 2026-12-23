@@ -20,12 +20,14 @@ const forgot = (/** @type {string} */ email) =>
 const reset = (/** @type {string} */ token, password = 'battery-staple-9') =>
   request(app).post('/api/v1/auth/password/reset').send({ token, password });
 const tokensTo = (/** @type {string} */ to) =>
-  mailer.outbox
-    .filter((m) => m.to === to)
-    .map((m) => /token=([\w-]+)/.exec(m.text)?.[1] ?? '');
+  mailer.outbox.filter((m) => m.to === to).map((m) => /token=([\w-]+)/.exec(m.text)?.[1] ?? '');
 const live = async (/** @type {string} */ email) => {
   const user = await User.findOne({ email });
-  return PasswordReset.countDocuments({ userId: user?._id, usedAt: null, expiresAt: { $gt: new Date() } });
+  return PasswordReset.countDocuments({
+    userId: user?._id,
+    usedAt: null,
+    expiresAt: { $gt: new Date() },
+  });
 };
 
 describe('reset links', () => {
@@ -57,7 +59,8 @@ describe('reset links', () => {
     await Promise.all(Array.from({ length: 6 }, () => forgot(m.email)));
     expect(await live(m.email)).toBe(1);
     const results = [];
-    for (const t of tokensTo(m.email)) results.push((await reset(t, `battery-staple-${results.length}`)).status);
+    for (const t of tokensTo(m.email))
+      results.push((await reset(t, `battery-staple-${results.length}`)).status);
     expect(results.filter((s) => s === 200)).toHaveLength(1);
   });
 });

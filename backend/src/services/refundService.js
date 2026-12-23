@@ -137,6 +137,7 @@ export const refundView = (r) => ({
   amount: r.amount,
   status: r.status,
   reason: r.reason ?? null,
+  held: Boolean(r.heldAt),
   createdAt: r.createdAt,
 });
 
@@ -196,23 +197,32 @@ export async function cancelReservation(merchantId, refundId) {
   const session = await mongoose.startSession();
   try {
     await withCountedTransaction(session, 'refund_cancel', async () => {
-      const failed = await refundRepo.settle(refundId, 'failed', session);
-      if (!failed) return; // already settled by a webhook; nothing to undo
-      if (!failed.orphan)
-        await paymentRepo.releaseRefundCapacity(
-          merchantId,
-          String(failed.paymentId),
-          failed.amount,
-          session,
-        );
-      const entry = await ledgerRepo.findByKey(merchantId, `refund-reserve:${refundId}`, session);
-      if (entry)
-        await ledgerService.reverse(merchantId, String(entry._id), 'gateway rejected refund', {
-          session,
-        });
+      await releaseReservation(merchantId, refundId, session);
     });
   } finally {
     await session.endSession();
   }
   await commands.recordOutcome('create_refund', refundId, 'rejected');
+}
+
+/**
+ * The reservation undo itself, inside the caller's transaction (also used when a human releases a held refund).
+ * @param {string} merchantId @param {string} refundId @param {import('mongoose').ClientSession} session
+ */
+export async function releaseReservation(merchantId, refundId, session) {
+  const failed = await refundRepo.settle(refundId, 'failed', session);
+  if (!failed) return false; // already settled by a webhook; nothing to undo
+  if (!failed.orphan)
+    await paymentRepo.releaseRefundCapacity(
+      merchantId,
+      String(failed.paymentId),
+      failed.amount,
+      session,
+    );
+  const entry = await ledgerRepo.findByKey(merchantId, `refund-reserve:${refundId}`, session);
+  if (entry)
+    await ledgerService.reverse(merchantId, String(entry._id), 'gateway rejected refund', {
+      session,
+    });
+  return true;
 }

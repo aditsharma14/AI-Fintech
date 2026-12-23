@@ -8,12 +8,16 @@ import { runTransaction } from '../db/transaction.js';
 import * as commands from './gatewayCommands.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
+import * as exceptions from '../repositories/reconExceptionRepo.js';
 import * as ledgerRepo from '../repositories/ledgerRepo.js';
 import { transition } from './paymentStateMachine.js';
 
 /** @typedef {import('../lib/gatewayClient.js').GatewayClient} GatewayClient */
 /** @typedef {import('../lib/aiClient.js').AiClient} AiClient */
-/** @typedef {{ _id: unknown, orderId: unknown, gateway: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, disputedAmount?: number | null, currency: string, status: string, gatewayPaymentId?: string | null, checkoutUrl?: string | null, riskScore?: number | null, riskDecision?: string | null, riskReasons?: string[] | null, riskModelVersion?: string | null, createdAt?: Date, updatedAt?: Date }} PaymentLike */
+/** @typedef {{ _id: unknown, orderId: unknown, gateway: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, disputedAmount?: number | null, currency: string, status: string, captureHold?: { reason?: string | null, at?: Date | null } | null, gatewayPaymentId?: string | null, checkoutUrl?: string | null, riskScore?: number | null, riskDecision?: string | null, riskReasons?: string[] | null, riskModelVersion?: string | null, createdAt?: Date, updatedAt?: Date }} PaymentLike */
+
+/** @param {PaymentLike['captureHold']} hold */
+const holdView = (hold) => (hold?.reason ? { reason: hold.reason, at: hold.at ?? null } : null);
 
 /** @param {PaymentLike} p */
 export const paymentView = (p) => ({
@@ -27,6 +31,7 @@ export const paymentView = (p) => ({
   refundableAmount: refundableOf(p),
   currency: p.currency,
   status: p.status,
+  captureHold: holdView(p.captureHold),
   gatewayPaymentId: p.gatewayPaymentId ?? null,
   checkoutUrl: p.checkoutUrl ?? null,
   riskScore: p.riskScore ?? null,
@@ -123,8 +128,10 @@ export async function getPayment(merchantId, id) {
       amount: r.amount,
       status: r.status,
       reason: r.reason ?? null,
+      held: Boolean(r.heldAt),
       createdAt: r.createdAt,
     })),
+    underReview: await exceptions.hasOpen(merchantId, 'dispute_anomaly', String(payment._id)),
     ledgerEntries: entries.map((e) => ({
       id: String(e._id),
       reversalOf: e.reversalOf ? String(e.reversalOf) : null,

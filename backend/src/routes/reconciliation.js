@@ -3,19 +3,28 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ok } from '../lib/envelope.js';
 import { notFound } from '../lib/errors.js';
-import { getPrincipal, getValidated } from '../lib/requestContext.js';
+import { actorOf, getPrincipal, getValidated } from '../lib/requestContext.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
 import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
 import * as service from '../services/reconciliationService.js';
+import * as resolution from '../services/exceptionResolutionService.js';
 
 export const listSchema = z
   .object({ status: z.enum(['open', 'resolved']).default('open') })
   .strict();
 // The note is the record of why the exception was closed, so it is required.
-export const resolveSchema = z.object({ note: z.string().trim().min(1).max(500) }).strict();
+// A hold (capture_mismatch, refund_mismatch) also needs an outcome; the service says which ones the exception's reason allows.
+export const resolveSchema = z
+  .object({
+    note: z.string().trim().min(1).max(500),
+    outcome: z
+      .enum(['customer_refunded_at_gateway', 'not_charged', 'settle', 'release'])
+      .optional(),
+  })
+  .strict();
 
-/** @param {{ _id: unknown, gateway: string, date: string, reason: string, reference: string, expected?: number | null, actual?: number | null, status: string, note?: string | null, createdAt?: Date }} e */
+/** @param {{ _id: unknown, gateway: string, date: string, reason: string, reference: string, expected?: number | null, actual?: number | null, status: string, note?: string | null, outcome?: string | null, createdAt?: Date }} e */
 const view = (e) => ({
   id: String(e._id),
   gateway: e.gateway,
@@ -26,6 +35,7 @@ const view = (e) => ({
   actual: e.actual ?? null,
   status: e.status,
   note: e.note ?? null,
+  outcome: e.outcome ?? null,
   createdAt: e.createdAt,
 });
 
@@ -53,10 +63,10 @@ export function createReconciliationRouter(config) {
     validate('body', resolveSchema),
     async (req, res) => {
       const body = /** @type {z.infer<typeof resolveSchema>} */ (getValidated(req, 'body'));
-      const done = await service.resolveException(
-        getPrincipal(req).merchantId,
+      const done = await resolution.resolveException(
+        actorOf(getPrincipal(req)),
         String(req.params.id),
-        body.note,
+        body,
       );
       if (!done) throw notFound('Exception not found');
       res.json(ok(view(done)));

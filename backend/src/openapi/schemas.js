@@ -70,6 +70,7 @@ export const payment = z.object({
   refundableAmount: paise,
   currency: z.string(),
   status: z.enum(/** @type {[string, ...string[]]} */ (PAYMENT_STATUSES)),
+  captureHold: z.object({ reason: z.string(), at: date.nullable() }).nullable(),
   gatewayPaymentId: z.string().nullable(),
   checkoutUrl: z.string().nullable(),
   riskScore: z.number().nullable(),
@@ -130,6 +131,7 @@ export const refund = z.object({
   amount: paise,
   status: z.enum(['pending', 'unknown', 'processed', 'failed']),
   reason: z.string().nullable(),
+  held: z.boolean(),
   createdAt: date,
 });
 export const ledgerEntry = z.object({
@@ -149,6 +151,7 @@ export const paymentDetail = payment.extend({
     }),
   ),
   refunds: z.array(refund.omit({ paymentId: true })),
+  underReview: z.boolean(),
   ledgerEntries: z.array(ledgerEntry.omit({ reference: true })),
 });
 export const balances = z.object({
@@ -193,6 +196,7 @@ export const reconException = z.object({
   actual: z.number().nullable(),
   status: z.enum(['open', 'resolved']),
   note: z.string().nullable(),
+  outcome: z.string().nullable(),
   createdAt: date,
 });
 export const copilotAnswer = z.object({

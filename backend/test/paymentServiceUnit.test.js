@@ -56,6 +56,7 @@ describe('paymentView', () => {
       refundableAmount: 100,
       currency: 'INR',
       status: 'pending',
+      captureHold: null,
       gatewayPaymentId: null,
       checkoutUrl: null,
       riskScore: null,
@@ -65,6 +66,14 @@ describe('paymentView', () => {
       createdAt: undefined,
       updatedAt: undefined,
     });
+  });
+
+  it('shows a capture hold with its reason and time', () => {
+    const at = new Date('2026-12-01T00:00:00Z');
+    expect(
+      paymentView(/** @type {any} */ ({ ...base, captureHold: { reason: 'capture_mismatch', at } }))
+        .captureHold,
+    ).toEqual({ reason: 'capture_mismatch', at });
   });
 
   it('passes real values through untouched', () => {
@@ -195,6 +204,7 @@ describe('getPayment', () => {
         amount: 1000,
         status: 'pending',
         reason: null,
+        held: false,
         createdAt: expect.any(Date),
       },
     ]);

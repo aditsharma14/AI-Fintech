@@ -21,6 +21,7 @@ const schema = new mongoose.Schema(
         'capture_mismatch',
         'refund_mismatch',
         'dispute_anomaly',
+        'webhook_dead',
       ],
       required: true,
     },
@@ -29,6 +30,8 @@ const schema = new mongoose.Schema(
     actual: { type: Number },
     status: { type: String, enum: ['open', 'resolved'], default: 'open' },
     note: { type: String },
+    // What the human who resolved a hold decided (capture_mismatch, refund_mismatch); empty for the other reasons.
+    outcome: { type: String },
     resolvedAt: { type: Date },
   },
   { timestamps: true },

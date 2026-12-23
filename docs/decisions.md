@@ -656,3 +656,18 @@ Evidence: `backend/test/team.test.js`, `password.test.js` (failing first: `evide
 ## D88: Resolving a reconciliation exception needs a note, and the new screens are read from the API, not around it
 
 Status: accepted (audit round 1, item 5a and 5d). Resolving an exception without saying why leaves no record for the next person, so `resolve` now requires a trimmed note of 1 to 500 characters (`reconNote.test.js`; the dialog asks for it). Disputes, orders, team, audit log, key scopes and rotation, and the account page are screens over endpoints that already enforce permission, tenancy and idempotency; the disputes screens are read-only because there is no endpoint that changes a dispute from the UI (disputes arrive from the gateway). The demo API serves all of them and `demoApi.test.js` checks each response against the OpenAPI document.
+
+## D89: A hold ends with an explicit, audited human outcome, and a held thing leaves every automatic queue
+
+Status: accepted (audit round 2, items 5 to 7 and 10). Defects reproduced: resolving a `capture_mismatch` exception changed nothing (the payment stayed pending with its hold and the order stayed blocked); held refunds stayed at the head of the resolver's queue and starved healthy ones, and a day-keyed exception was reopened the next day; a `dispute.opened` with a bad currency left only a webhook note while the full amount stayed refundable.
+
+Decision:
+
+- `exceptionResolutionService.resolveException` is the one way to close an exception, in one audited transaction (`audited`, action `reconciliation.resolve`). A `capture_mismatch` needs `customer_refunded_at_gateway` or `not_charged`: it closes the pending payment as `expired`, clears `captureHold` and so frees the order. It books nothing. A `refund_mismatch` needs `settle` (book it through `applyRefundProcessed`, as if the gateway had confirmed our figures) or `release` (cancel the reservation). Other reasons take a note and no outcome.
+- A later correct capture: for a payment still held, the check now passes, so it is booked, the hold cleared and the exception closed as `matching_capture`. For a payment a human released (`expired`), the existing late-capture rule (D69) books it and refunds it automatically; a later wrong one opens a new exception.
+- A held refund gets `heldAt` and is excluded from `listUnsettled`. There is one exception per item (`reconExceptionRepo.openOnce`, by reason and reference, whatever the day); a refund a human already settled or released ignores later odd events.
+- Every `anomaly:dispute_*` result opens a `dispute_anomaly` exception for the payment, and `requestRefund` answers 409 `PAYMENT_UNDER_REVIEW` while one is open.
+- A webhook event for a known merchant that exhausts its attempts opens a `webhook_dead` exception.
+- `docs/held-states.md` lists every state that waits for a person, who ends it, from which screen, and the test; `heldStates.test.js` keeps it true.
+
+Evidence: `evidence/r6-held-capture-FAILING.txt`, `r6-held-refund-FAILING.txt`, `r6-dispute-anomaly-FAILING.txt`, `r6-held-states-FAILING.txt` and the matching `-PASSING` files.

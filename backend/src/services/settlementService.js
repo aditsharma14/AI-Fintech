@@ -1,7 +1,9 @@
 // What a gateway outcome means for our books: each function runs inside the caller's transaction session.
 import { computeFees } from '../lib/fees.js';
 import { logger } from '../lib/logger.js';
+import mongoose from 'mongoose';
 import { ReconException } from '../models/reconException.js';
+import * as exceptions from '../repositories/reconExceptionRepo.js';
 import { Payment } from '../models/payment.js';
 import * as orderRepo from '../repositories/orderRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
@@ -9,7 +11,7 @@ import * as ledgerService from './ledgerService.js';
 import { transition } from './paymentStateMachine.js';
 
 /** @typedef {import('mongoose').ClientSession} Session */
-/** @typedef {{ _id: unknown, merchantId: unknown, orderId: unknown, gateway?: string, status?: string, currency?: string, amount: number, refundedAmount?: number | null, refundPending?: number | null }} PaymentDoc */
+/** @typedef {{ _id: unknown, merchantId: unknown, orderId: unknown, gateway?: string, status?: string, currency?: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, captureHold?: unknown }} PaymentDoc */
 /** @typedef {{ amount?: unknown, currency?: unknown }} Observed what the gateway says it charged */
 
 /**
@@ -30,18 +32,17 @@ export function captureMismatch(p, seen) {
  * @param {PaymentDoc} p @param {string} difference @param {Observed} seen @param {Session} session
  */
 export async function holdForReview(p, difference, seen, session) {
-  const date = new Date().toISOString().slice(0, 10);
-  await ReconException.updateOne(
-    { gateway: p.gateway ?? 'unknown', date, reason: 'capture_mismatch', reference: String(p._id) },
+  await exceptions.openOnce(
     {
-      $setOnInsert: {
-        merchantId: p.merchantId,
-        expected: p.amount,
-        actual: typeof seen.amount === 'number' ? seen.amount : undefined,
-        note: difference,
-      },
+      merchantId: p.merchantId,
+      gateway: p.gateway ?? 'unknown',
+      reason: 'capture_mismatch',
+      reference: String(p._id),
+      expected: p.amount,
+      actual: typeof seen.amount === 'number' ? seen.amount : undefined,
+      note: difference,
     },
-    { upsert: true, session },
+    session,
   );
   if (p.status === 'pending') {
     await Payment.updateOne(
@@ -97,7 +98,44 @@ export async function capture(p, session, seen) {
     ],
   });
   await orderRepo.markPaid(merchantId, String(p.orderId), session);
+  if (p.captureHold) await clearCaptureHold(p, session);
   return 'captured';
+}
+
+/**
+ * A payment that was held for a mismatch is now captured with matching facts: the hold and its exception have nothing left to say.
+ * @param {PaymentDoc} p @param {Session} session
+ */
+async function clearCaptureHold(p, session) {
+  await Payment.updateOne({ _id: p._id }, { $unset: { captureHold: '' } }, { session });
+  await ReconException.updateOne(
+    {
+      merchantId: new mongoose.Types.ObjectId(String(p.merchantId)),
+      reason: 'capture_mismatch',
+      reference: String(p._id),
+      status: 'open',
+    },
+    {
+      $set: {
+        status: 'resolved',
+        resolvedAt: new Date(),
+        outcome: 'matching_capture',
+        note: 'auto: the gateway later reported a capture that matches the payment',
+      },
+    },
+    { session },
+  );
+}
+
+/**
+ * A human decided a held capture did not (or will not) happen on our books: close the pending payment as expired, which frees the order,
+ * and clear the hold. Books NOTHING. If the gateway later reports a matching capture, the late-capture rule books it and refunds it (D69).
+ * @param {PaymentDoc} p @param {string} outcome @param {Session} session
+ */
+export async function releaseCaptureHold(p, outcome, session) {
+  if (p.status === 'pending')
+    await close(p, 'expired', `capture_hold_released:${outcome}`, session);
+  await Payment.updateOne({ _id: p._id }, { $unset: { captureHold: '' } }, { session });
 }
 
 /** @param {PaymentDoc} p @param {'failed' | 'expired'} to @param {string} reason @param {Session} session */
@@ -109,19 +147,19 @@ export const close = (p, to, reason, session) =>
  * @param {PaymentDoc} p @param {{ refundId: string, expected: number, difference: string, seen: Observed }} what @param {Session} session
  */
 async function holdRefund(p, { refundId, expected, difference, seen }, session) {
-  const date = new Date().toISOString().slice(0, 10);
-  await ReconException.updateOne(
-    { gateway: p.gateway ?? 'unknown', date, reason: 'refund_mismatch', reference: refundId },
+  await exceptions.openOnce(
     {
-      $setOnInsert: {
-        merchantId: p.merchantId,
-        expected,
-        actual: typeof seen.amount === 'number' ? seen.amount : undefined,
-        note: difference,
-      },
+      merchantId: p.merchantId,
+      gateway: p.gateway ?? 'unknown',
+      reason: 'refund_mismatch',
+      reference: refundId,
+      expected,
+      actual: typeof seen.amount === 'number' ? seen.amount : undefined,
+      note: difference,
     },
-    { upsert: true, session },
+    session,
   );
+  await refundRepo.hold(refundId, session);
   logger.error(
     { refundId, difference },
     'refund does not match what the gateway processed: held for review',
@@ -140,6 +178,9 @@ export async function applyRefundProcessed(
   session,
   seen,
 ) {
+  // A refund a human already settled or released is finished: a late, odd event for it opens nothing.
+  const current = await refundRepo.findById(refundId, session);
+  if (current && !['pending', 'unknown'].includes(current.status)) return 'already_settled';
   const difference = captureMismatch({ ...p, amount }, seen);
   if (difference) {
     await holdRefund(p, { refundId, expected: amount, difference, seen }, session);

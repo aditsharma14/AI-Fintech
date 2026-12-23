@@ -1,7 +1,7 @@
 // Payment detail: status timeline, ledger entries, risk score and the refund form (owner/developer only).
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { EvidencePack } from '../components/EvidencePack.jsx';
@@ -101,10 +101,48 @@ function Refunds({ p }) {
         {p.refunds.map((/** @type {any} */ r) => (
           <li key={r.id}>
             {formatPaise(r.amount)} <Badge value={r.status} />
+            {r.held && (
+              <span className="ml-2">
+                held: the gateway reported it differently; resolve it on the{' '}
+                <Link className="underline" to="/reconciliation">
+                  Reconciliation
+                </Link>{' '}
+                page
+              </span>
+            )}
           </li>
         ))}
       </ul>
     </>
+  );
+}
+
+/** Why this payment is waiting for a person, and where to end it. @param {{ p: any }} props */
+function Holds({ p }) {
+  if (!p.captureHold && !p.underReview) return null;
+  return (
+    <div role="status" className="mb-4 rounded bg-warn-bg p-3 text-sm">
+      {p.captureHold && (
+        <p>
+          Held: the gateway reported a capture that does not match this payment. Nothing is booked
+          and the order stays blocked until someone resolves it on the{' '}
+          <Link className="underline" to="/reconciliation">
+            Reconciliation
+          </Link>{' '}
+          page.
+        </p>
+      )}
+      {p.underReview && (
+        <p>
+          Refunds are stopped: a dispute event on this payment could not be booked. Resolve it on
+          the{' '}
+          <Link className="underline" to="/reconciliation">
+            Reconciliation
+          </Link>{' '}
+          page.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -127,6 +165,8 @@ export function PaymentDetailPage() {
 
   return (
     <Page title={`Payment ${p.id.slice(-8)}`} actions={<Badge value={p.status} />}>
+      <Holds p={p} />
+
       <Summary p={p} />
 
       <Timeline p={p} />

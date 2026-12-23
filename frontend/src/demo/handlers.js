@@ -17,15 +17,25 @@ const withMoney = (db, p) => {
     0,
     p.amount - p.refundedAmount - refundPending - disputedAmount,
   );
-  return { ...p, refundPending, disputedAmount, refundableAmount };
+  return {
+    ...p,
+    refundPending,
+    disputedAmount,
+    refundableAmount,
+    captureHold: p.captureHold ?? null,
+  };
 };
 
 /** @param {any} db @param {any} p */
 const detail = (db, p) => ({
   ...withMoney(db, p),
+  underReview: db.exceptions.some(
+    (/** @type {any} */ e) =>
+      e.reason === 'dispute_anomaly' && e.reference === p.id && e.status === 'open',
+  ),
   refunds: db.refunds
     .filter((/** @type {any} */ r) => r.paymentId === p.id)
-    .map((/** @type {any} */ { paymentId: _p, ...r }) => r),
+    .map((/** @type {any} */ { paymentId: _p, ...r }) => ({ held: false, ...r })),
   ledgerEntries: db.entries
     .filter((/** @type {any} */ e) => e.reference === p.id)
     .map((/** @type {any} */ { reference: _r, key: _k, ...e }) => e),
@@ -164,6 +174,7 @@ export const payments = {
       amount,
       status: 'pending',
       reason: body.reason ?? null,
+      held: false,
       createdAt: new Date().toISOString(),
     };
     db.refunds.unshift(r);
@@ -337,15 +348,31 @@ export const webhooks = {
   },
 };
 
+const HOLD_OUTCOMES = /** @type {Record<string, string[]>} */ ({
+  capture_mismatch: ['customer_refunded_at_gateway', 'not_charged'],
+  refund_mismatch: ['settle', 'release'],
+});
+
 export const recon = {
   /** @param {Call} c */
   list: ({ db, query }) =>
-    ok(db.exceptions.filter((/** @type {any} */ e) => e.status === (query.status ?? 'open'))),
+    ok(
+      db.exceptions
+        .filter((/** @type {any} */ e) => e.status === (query.status ?? 'open'))
+        .map((/** @type {any} */ e) => ({ outcome: null, ...e })),
+    ),
   /** @param {Call} c */
   resolve: ({ db, m, body }) => {
     const e = find(db.exceptions, m[1]);
     if (!e || e.status !== 'open') return notFound('Exception');
-    Object.assign(e, { status: 'resolved', note: body.note ?? null });
+    const choices = HOLD_OUTCOMES[e.reason];
+    if (choices && !choices.includes(body.outcome))
+      return fail(400, 'OUTCOME_REQUIRED', `Choose an outcome: ${choices.join(' or ')}`);
+    Object.assign(e, {
+      status: 'resolved',
+      note: body.note ?? null,
+      outcome: body.outcome ?? null,
+    });
     return ok(e);
   },
 };

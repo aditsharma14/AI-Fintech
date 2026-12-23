@@ -92,3 +92,4 @@ Every architecture decision record in [decisions.md](decisions.md), one line eac
 | D86 | Every path that changes money state applies the same gateway-fact checks                                        |
 | D87 | Team invitations and password resets are single-use hashed tokens, and mail is printed, not sent                |
 | D88 | Resolving a reconciliation exception needs a note, and the new screens are read from the API, not around it     |
+| D89 | A hold ends with an explicit, audited human outcome, and a held thing leaves every automatic queue              |

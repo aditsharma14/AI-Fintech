@@ -14,7 +14,11 @@ const RESET_INVALID = () => badRequest('This reset link is not valid', 'RESET_IN
 
 /** Every outstanding reset link of the account stops working, inside the caller's transaction. @param {unknown} userId @param {import('mongoose').ClientSession} session */
 const cancelResetLinks = (userId, session) =>
-  PasswordReset.updateMany({ userId, usedAt: null }, { $set: { usedAt: new Date() } }, { session });
+  PasswordReset.updateMany(
+    { userId: new mongoose.Types.ObjectId(String(userId)), usedAt: null },
+    { $set: { usedAt: new Date() } },
+    { session },
+  );
 
 /**
  * Signed-in change: needs the current password, ends every session, and starts a fresh one for this device.

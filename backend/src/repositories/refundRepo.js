@@ -41,9 +41,22 @@ export const markUnknown = (id) =>
 /** Refunds nobody has settled for a while: `unknown` ones, and `pending` ones whose request never got an answer (crash). */
 /** @param {Date} before @param {number} limit */
 export const listUnsettled = (before, limit) =>
-  Refund.find({ status: { $in: ['pending', 'unknown'] }, updatedAt: { $lte: before } })
+  // Held refunds (heldAt) wait for a human; leaving them in the queue let a pile of them starve the healthy ones.
+  Refund.find({
+    status: { $in: ['pending', 'unknown'] },
+    heldAt: null,
+    updatedAt: { $lte: before },
+  })
     .sort({ updatedAt: 1 })
     .limit(limit);
+
+/** Takes a refund out of the resolver's queue until a human decides. @param {string} id @param {Session} session */
+export const hold = (id, session) =>
+  Refund.updateOne({ _id: id }, { $set: { heldAt: new Date() } }, { session, timestamps: false });
+
+/** Back under the human's decision: the refund is being settled or released. @param {string} id @param {Session} session */
+export const clearHold = (id, session) =>
+  Refund.updateOne({ _id: id }, { $unset: { heldAt: '' } }, { session, timestamps: false });
 
 /** Bumps updatedAt so a refund we just retried is not picked up again immediately. */
 /** @param {string} id */

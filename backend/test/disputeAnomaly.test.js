@@ -23,7 +23,7 @@ async function captured() {
 }
 const open = (/** @type {string} */ id, /** @type {Record<string, unknown>} */ data) =>
   event('dispute.opened', { disputeId: `dp_${id}`, amount: 40000, currency: 'INR', ...data });
-const refund = (/** @type {{ p: { id: string }, auth: object }} */ c) =>
+const refund = (/** @type {{ p: { id: string }, auth: Record<string, string> }} */ c) =>
   request(app)
     .post(`/api/v1/payments/${c.p.id}/refunds`)
     .set(c.auth)
