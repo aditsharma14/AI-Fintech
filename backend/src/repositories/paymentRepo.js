@@ -62,7 +62,7 @@ export function list(merchantId, f, limit, before) {
 /** @param {string} gateway @param {string} gatewayPaymentId @param {Session} [session] */
 export const findByGatewayId = (gateway, gatewayPaymentId, session) =>
   Payment.findOne({
-    gateway: /** @type {'swiftpay' | 'flakypay' | 'upislow'} */ (gateway), // validated against GATEWAYS by the caller
+    gateway: /** @type {import('../lib/gateways.js').Gateway} */ (gateway), // validated against GATEWAYS by the caller
     gatewayPaymentId,
   }).session(session ?? null);
 

@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { ok } from '../lib/envelope.js';
+import { badRequest } from '../lib/errors.js';
 import { paiseSchema } from '../lib/money.js';
 import { GATEWAYS } from '../lib/gateways.js';
 import { paginationShape } from '../lib/pagination.js';
@@ -66,6 +67,8 @@ export function createOrdersRouter(config, deps) {
     validate('body', paymentSchema),
     async (req, res) => {
       const body = /** @type {z.infer<typeof paymentSchema>} */ (getValidated(req, 'body'));
+      if (body.gateway === 'razorpay' && config.RAZORPAY_ENABLED !== 'true')
+        throw badRequest('This gateway is not enabled', 'GATEWAY_DISABLED');
       const payment = await paymentService.createPayment(
         deps,
         getPrincipal(req).merchantId,

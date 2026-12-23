@@ -55,3 +55,8 @@ Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 - Webhook signing secrets encrypted at rest with rotation (D79, `evidence/p3-secrets-at-rest-*.txt`, `docs/runbooks/SecretsRotation.md`). New required production env var `SECRETS_ENCRYPTION_KEY`: owner must set it on Render (added to `docs/OWNER-TASKS.md`).
 - No secrets in logs proven by a real child process at trace level, with a mutant that logs a login body being caught (`evidence/p3-no-secrets-in-logs-*.txt`).
 - Still open in Phase 3: path params are not schema-validated (only proven 4xx); order and payment creation, reconciliation resolve and investigation decision are not actor-rechecked.
+
+## Phase 2 done (2026-12-23)
+
+- Razorpay test mode wired behind the gateway interface, off by default, live keys refused at startup (D80). `backend/test/razorpayWiring.test.js`, evidence `p2-razorpay-wiring-*.txt`. NOT RUN AGAINST RAZORPAY: fixtures are documented shapes, not recordings. Owner steps added to `docs/OWNER-TASKS.md`.
+- Remaining order: Phase 7 (gates), 6 (AI), 5 (frontend), 8 (docs), 9 (audit prompt). Phase 1 still open: crash tests between every pair of steps (capture, refund, settlement), refund reconciliation wrong currency and late refund.

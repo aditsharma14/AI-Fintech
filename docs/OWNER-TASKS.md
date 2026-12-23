@@ -30,3 +30,13 @@ Production refuses to start without it (it encrypts merchants' webhook signing s
 4. Repeat for the worker service with the SAME value (the worker decrypts to sign deliveries).
 5. Store the value in your password manager. If it is lost, merchants must rotate their webhook secrets.
 6. Existing endpoints saved before this change keep working (plaintext is read as-is). To encrypt them, run `node backend/scripts/reencrypt-secrets.js` once with `MONGO_URL` set to the production database.
+
+## Turn on the Razorpay test adapter (optional)
+
+Off by default. The adapter has never been run against Razorpay; this is how you do the first real run.
+
+1. In the Razorpay dashboard switch to Test Mode, then Account & Settings, then API Keys, then Generate Test Key. Copy the Key Id (starts `rzp_test_`) and the Key Secret.
+2. Still in Test Mode open Webhooks, add your API's public URL `https://<your-api>/api/v1/webhooks/razorpay`, choose the events payment.captured, payment.failed and refund.processed, and set a webhook secret. Copy it.
+3. On the API and worker services set `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `WEBHOOK_SECRET_RAZORPAY`.
+4. A live key (`rzp_live_`) makes the service refuse to start. That is intended.
+5. Run `node scripts/razorpay-e2e.mjs` locally with the two key variables set to exercise the real API, then save the redacted report it writes under `docs/quality/evidence/`.

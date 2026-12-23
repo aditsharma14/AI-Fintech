@@ -10,12 +10,21 @@ export function createWebhooksRouter(config) {
   const router = Router();
   router.post('/:gateway', async (req, res) => {
     if (!Buffer.isBuffer(req.body)) throw badRequest('Expected a raw body', 'INVALID_WEBHOOK');
-    const result = await webhookService.receive(
-      config,
-      String(req.params.gateway),
-      req.body.toString('utf8'),
-      req.header(SIGNATURE_HEADER),
-    );
+    const raw = req.body.toString('utf8');
+    const result =
+      req.params.gateway === 'razorpay'
+        ? await webhookService.receiveRazorpay(
+            config,
+            raw,
+            req.header('x-razorpay-signature'),
+            req.header('x-razorpay-event-id'),
+          )
+        : await webhookService.receive(
+            config,
+            String(req.params.gateway),
+            raw,
+            req.header(SIGNATURE_HEADER),
+          );
     // 200 even for duplicates: the gateway must stop retrying once we have the event.
     res.status(200).json(ok(result));
   });

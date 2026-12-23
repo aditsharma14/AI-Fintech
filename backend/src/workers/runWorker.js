@@ -65,7 +65,10 @@ every(
   async () => {
     const date = new Date().toISOString().slice(0, 10);
     return Promise.all(
-      GATEWAYS.map((gateway) => reconcile({ source: reconSource, gateway, date })),
+      // Razorpay has no settlement-file source here (documented limitation), so only the mock gateways are reconciled.
+      GATEWAYS.filter((g) => g !== 'razorpay').map((gateway) =>
+        reconcile({ source: reconSource, gateway, date }),
+      ),
     );
   },
   3_600_000,

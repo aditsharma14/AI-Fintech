@@ -1,6 +1,6 @@
 # Razorpay test-mode adapter
 
-Status: adapter and contract tests are built; it is **not wired into the API**, and no live call has been made (no keys on this machine, see "Needs owner").
+Status: the adapter is wired into the API behind a switch that is **off by default**. **Not run against Razorpay**: no request to Razorpay has ever been made from this project (no keys on this machine, see "Needs owner"). Every test uses fixtures that follow the documented API shapes; none is a recording.
 
 ## What exists
 
@@ -16,12 +16,20 @@ Status: adapter and contract tests are built; it is **not wired into the API**, 
 - Refund lookup lists the 100 most recent refunds and matches our receipt. A refund older than that window reads as `not_found`; this is a known limit and the reason a live test must check it.
 - Webhooks: `X-Razorpay-Signature` is the hex HMAC-SHA256 of the raw body (no timestamp, unlike our mock format), compared in constant time; two secrets are accepted while rotating. Events map to the shapes the webhook service already processes; events we do not act on map to `null`.
 
-## Wiring it in (not done)
+## How it is wired (D80)
 
-1. Add `razorpay` to `GATEWAYS` in [gateways.js](../backend/src/lib/gateways.js) (validation, OpenAPI enum, mock gateways list).
-2. Build a router client: `razorpay` goes to `createRazorpayClient`, everything else to the existing mock client.
-3. Add a webhook route that verifies with `verifyRazorpaySignature`, maps with `mapRazorpayEvent` and stores through the existing webhook service.
-4. Config: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `WEBHOOK_SECRET_RAZORPAY` (secrets only from the environment).
+- `RAZORPAY_ENABLED=true` turns it on. Without it, `gateway: "razorpay"` is refused with 400 `GATEWAY_DISABLED` and `POST /api/v1/webhooks/razorpay` is a 404.
+- Startup refuses a live key (`rzp_live_...`) even when the switch is off, refuses any key id that is not `rzp_test_...`, and refuses the switch being on without `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `WEBHOOK_SECRET_RAZORPAY`. The message names the setting, never the value. Tests: `backend/test/razorpayWiring.test.js`.
+- `createGatewayClient` sends `razorpay` calls to the adapter and everything else to the mock gateways. Create, status, refund and the sweeper's lookup by receipt all go through the same interface, so the existing timeout and "unknown outcome" handling applies.
+- `POST /api/v1/webhooks/razorpay` checks `X-Razorpay-Signature` on the raw body, takes the event id from `X-Razorpay-Event-Id`, maps the event, and then uses the same exactly-once pipeline as every other gateway. An event type we do not act on is acknowledged (200, `ignored`) and not stored. The stored body is the mapped event, not Razorpay's original JSON.
+- The worker's reconciliation skips razorpay: there is no settlement-file source for it.
+
+## Not covered
+
+- Disputes: Razorpay dispute events are not mapped, so a Razorpay dispute is not booked automatically.
+- Settlement reconciliation for Razorpay.
+- The mock gateway UI and the frontend do not offer razorpay as a choice.
+- Everything that needs the real service: see below.
 
 ## Needs owner
 

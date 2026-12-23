@@ -8,6 +8,12 @@ const schema = z.object({
   // Encrypts webhook signing secrets in the database. Rotate by setting the new key here and the old one in _PREVIOUS, then run scripts/reencrypt-secrets.js.
   SECRETS_ENCRYPTION_KEY: z.string().min(16).default('dev-only-secrets-encryption-key-change-me'),
   SECRETS_ENCRYPTION_KEY_PREVIOUS: z.string().min(16).optional(),
+  // Razorpay TEST-mode adapter (D80): off unless switched on, and a live key is refused whatever the switch says.
+  RAZORPAY_ENABLED: z.enum(['true', 'false']).default('false'),
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  WEBHOOK_SECRET_RAZORPAY: z.string().optional(),
+  WEBHOOK_SECRET_RAZORPAY_PREVIOUS: z.string().optional(),
   JWT_SECRET: z.string().min(16).default('dev-only-secret-change-me'),
   WEBHOOK_SECRET_SWIFTPAY: z.string().default('whsec_dev_swiftpay'),
   WEBHOOK_SECRET_FLAKYPAY: z.string().default('whsec_dev_flakypay'),
@@ -117,12 +123,34 @@ function hardenForProduction(config, env) {
   if (problems.length > 0) throw new Error(`Unsafe production config:\n- ${problems.join('\n- ')}`);
 }
 
+/** Razorpay settings that must stop startup: a live key anywhere, or the adapter on without what it needs. The key values are never put in the message. @param {z.infer<typeof schema>} config @returns {string[]} */
+function razorpayProblems(config) {
+  const problems = [];
+  const id = config.RAZORPAY_KEY_ID;
+  if (id && !id.startsWith('rzp_test_'))
+    problems.push(
+      id.startsWith('rzp_live_')
+        ? 'RAZORPAY_KEY_ID is a live key: this build runs Razorpay in test mode only'
+        : 'RAZORPAY_KEY_ID must be a test key (rzp_test_...)',
+    );
+  if (config.RAZORPAY_ENABLED === 'true') {
+    if (!id) problems.push('Razorpay is enabled but RAZORPAY_KEY_ID is not set');
+    if (!config.RAZORPAY_KEY_SECRET)
+      problems.push('Razorpay is enabled but RAZORPAY_KEY_SECRET is not set');
+    if (!config.WEBHOOK_SECRET_RAZORPAY)
+      problems.push('Razorpay is enabled but WEBHOOK_SECRET_RAZORPAY is not set');
+  }
+  return problems;
+}
+
 /**
  * @param {Record<string, string | undefined>} [env]
  * @returns {z.infer<typeof schema>}
  */
 export function loadConfig(env = process.env) {
   const config = schema.parse(env);
+  const razorpay = razorpayProblems(config);
+  if (razorpay.length > 0) throw new Error(`Unsafe Razorpay config:\n- ${razorpay.join('\n- ')}`);
   if (config.NODE_ENV === 'test') applyTestDefaults(config, env);
   if (config.NODE_ENV === 'production') hardenForProduction(config, env);
   return config;
@@ -137,6 +165,10 @@ export function webhookSecretFor(config, gateway) {
     swiftpay: [config.WEBHOOK_SECRET_SWIFTPAY, config.WEBHOOK_SECRET_SWIFTPAY_PREVIOUS],
     flakypay: [config.WEBHOOK_SECRET_FLAKYPAY, config.WEBHOOK_SECRET_FLAKYPAY_PREVIOUS],
     upislow: [config.WEBHOOK_SECRET_UPISLOW, config.WEBHOOK_SECRET_UPISLOW_PREVIOUS],
+    // Only while the adapter is on: a switched-off gateway has no webhook route.
+    ...(config.RAZORPAY_ENABLED === 'true' && {
+      razorpay: [config.WEBHOOK_SECRET_RAZORPAY, config.WEBHOOK_SECRET_RAZORPAY_PREVIOUS],
+    }),
   };
   return secrets[gateway]?.flatMap((s) => (s ? [s] : []));
 }

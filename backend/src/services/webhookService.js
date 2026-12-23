@@ -8,6 +8,7 @@ import { GATEWAYS } from '../lib/gateways.js';
 import { incCounter } from '../lib/metrics.js';
 import { logger } from '../lib/logger.js';
 import { verifySignature } from '../lib/webhookSignature.js';
+import { mapRazorpayEvent, verifyRazorpaySignature } from '../lib/razorpay.js';
 import { webhookSecretFor } from '../config.js';
 import * as eventRepo from '../repositories/webhookEventRepo.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
@@ -50,6 +51,14 @@ export async function receive(config, gateway, rawBody, signature) {
     throw badRequest('Malformed webhook payload', 'INVALID_WEBHOOK');
   }
 
+  return ingest(gateway, parsed, rawBody);
+}
+
+/**
+ * Stores a verified event (a repeat of a known event id is a duplicate) and processes it.
+ * @param {string} gateway @param {z.infer<typeof envelopeSchema>} parsed @param {string} rawBody
+ */
+async function ingest(gateway, parsed, rawBody) {
   let event;
   let duplicate = false;
   try {
@@ -70,6 +79,37 @@ export async function receive(config, gateway, rawBody, signature) {
   // Either way processEvent() is itself idempotent, which is what makes this exactly-once in effect.
   const result = await processEvent(String(event._id));
   return { duplicate, status: result };
+}
+
+/**
+ * Entry point for POST /webhooks/razorpay: Razorpay's own signature scheme and event id header, mapped to our event shape.
+ * An event type we do not act on is acknowledged and not stored.
+ * @param {import('../config.js').Config} config @param {string} rawBody @param {string | undefined} signature @param {string | undefined} eventId
+ */
+export async function receiveRazorpay(config, rawBody, signature, eventId) {
+  const secrets = webhookSecretFor(config, 'razorpay');
+  if (!secrets?.length) throw notFound('Unknown gateway');
+  const check = verifyRazorpaySignature(secrets, signature, rawBody);
+  if (!check.ok) {
+    incCounter('aegis_webhook_signature_rejected_total', {
+      gateway: 'razorpay',
+      reason: check.reason,
+    });
+    logger.warn({ gateway: 'razorpay', reason: check.reason }, 'webhook rejected');
+    throw unauthorized('Invalid webhook signature');
+  }
+  if (!eventId) throw badRequest('Missing X-Razorpay-Event-Id', 'INVALID_WEBHOOK');
+  let mapped;
+  try {
+    mapped = mapRazorpayEvent(eventId, JSON.parse(rawBody));
+  } catch {
+    throw badRequest('Malformed webhook payload', 'INVALID_WEBHOOK');
+  }
+  if (!mapped) return { duplicate: false, status: 'ignored' };
+  const parsed = envelopeSchema.safeParse(mapped);
+  if (!parsed.success) throw badRequest('Malformed webhook payload', 'INVALID_WEBHOOK');
+  // The stored body is the mapped event (what the processor reads); Razorpay's original JSON is not kept.
+  return ingest('razorpay', parsed.data, JSON.stringify(mapped));
 }
 
 /**

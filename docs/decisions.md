@@ -573,3 +573,15 @@ We must read a merchant's signing secret back to sign each delivery, so it canno
 Limit: someone who has both the database and the key can read the secrets. The point is that a database dump or backup alone is not enough. The previous merchant secret during an overlap is encrypted the same way.
 
 Proof: `docs/quality/evidence/p3-secrets-at-rest-FAILING.txt` and `p3-secrets-at-rest-PASSING.txt`.
+
+## D80: Razorpay test mode is wired behind the gateway interface, off by default
+
+Status: accepted (Phase 2). **Not run against Razorpay.**
+
+`razorpay` is a fourth gateway name. It is usable only with `RAZORPAY_ENABLED=true`; otherwise creating a payment on it is 400 `GATEWAY_DISABLED` and its webhook path is 404. Startup refuses live keys in every case (see `docs/razorpay.md`). Orders map to our payment id through the receipt, signatures are Razorpay's own hex HMAC on the raw body, and duplicate, early and unknown-outcome cases are exercised through the same pipeline as the mock gateways.
+
+Why a switch and not a new deployment: a wrong key must be impossible to start with, not merely unlikely. Why the stored webhook body is the mapped event: the processor reads one shape for every gateway, so a Razorpay-only code path would double the places a money bug can hide.
+
+Limits: fixtures follow documented shapes and are not recordings; disputes and settlement files are not mapped for Razorpay; the refund lookup window is the 100 most recent refunds.
+
+Proof: `docs/quality/evidence/p2-razorpay-wiring-FAILING.txt` and `p2-razorpay-wiring-PASSING.txt`.
