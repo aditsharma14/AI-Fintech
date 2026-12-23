@@ -11,7 +11,7 @@ import { newTraceId, runWithTrace } from '../lib/trace.js';
 import { logger } from '../lib/logger.js';
 import { pollPendingPayments } from './paymentPoller.js';
 import { createReconClient } from '../lib/reconClient.js';
-import { GATEWAYS } from '../lib/gateways.js';
+import { RECONCILED_GATEWAYS } from '../lib/gateways.js';
 import { reconcile } from '../services/reconciliationService.js';
 import { scorePayments } from './riskScorer.js';
 import { createAiClient } from '../lib/aiClient.js';
@@ -65,10 +65,7 @@ every(
   async () => {
     const date = new Date().toISOString().slice(0, 10);
     return Promise.all(
-      // Razorpay has no settlement-file source here (documented limitation), so only the mock gateways are reconciled.
-      GATEWAYS.filter((g) => g !== 'razorpay').map((gateway) =>
-        reconcile({ source: reconSource, gateway, date }),
-      ),
+      RECONCILED_GATEWAYS.map((gateway) => reconcile({ source: reconSource, gateway, date })),
     );
   },
   3_600_000,

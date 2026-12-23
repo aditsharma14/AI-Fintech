@@ -107,6 +107,17 @@ const capturedHook = (/** @type {string} */ orderId, amount = 49900) => {
   return body;
 };
 
+describe('reconciliation scope', () => {
+  it('only gateways with a settlement source are reconciled (the chaos job runs reconcile-now.js over this list)', async () => {
+    const { GATEWAYS, RECONCILED_GATEWAYS } = await import('../src/lib/gateways.js');
+    expect(GATEWAYS).toContain('razorpay');
+    expect(RECONCILED_GATEWAYS).toEqual(['swiftpay', 'flakypay', 'upislow']);
+    const { readFileSync } = await import('node:fs');
+    for (const f of ['../scripts/reconcile-now.js', '../src/workers/runWorker.js'])
+      expect(readFileSync(new URL(f, import.meta.url), 'utf8')).toContain('RECONCILED_GATEWAYS');
+  });
+});
+
 describe('off by default', () => {
   it('a payment on razorpay is refused with a clear code and creates nothing; its webhook route is unknown', async () => {
     const m = await registerMerchant(plain);
