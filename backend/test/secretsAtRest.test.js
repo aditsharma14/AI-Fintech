@@ -137,7 +137,7 @@ describe('production config', () => {
     };
     expect(() => loadConfig(real)).toThrow(/SECRETS_ENCRYPTION_KEY/);
     expect(() =>
-      loadConfig({ ...real, SECRETS_ENCRYPTION_KEY: 'x7Qm2vK9pL4wZr8Tn3Jd5Hs1' }),
+      loadConfig({ ...real, SECRETS_ENCRYPTION_KEY: 'test-encryption-key-not-a-real-secret' }),
     ).not.toThrow();
   });
 });

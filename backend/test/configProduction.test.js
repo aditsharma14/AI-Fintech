@@ -10,7 +10,7 @@ const REAL = {
   WEBHOOK_SECRET_FLAKYPAY: 'whsec_5be018c3d9e2',
   WEBHOOK_SECRET_UPISLOW: 'whsec_c47d22f0b61a',
   AI_INTERNAL_TOKEN: 'k3Jx8v0Qp2mZr7Lw',
-  SECRETS_ENCRYPTION_KEY: 'x7Qm2vK9pL4wZr8Tn3Jd5Hs1',
+  SECRETS_ENCRYPTION_KEY: 'test-encryption-key-not-a-real-secret',
 };
 
 describe('production config refuses dev defaults', () => {
