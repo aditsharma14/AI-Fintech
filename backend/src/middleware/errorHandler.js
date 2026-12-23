@@ -13,11 +13,29 @@ const OUTAGE_NAMES = new Set([
   'MongoNotConnectedError',
 ]);
 
-/** True when the error says Mongo is unreachable or temporarily unwritable (a retry later can succeed). @param {any} err */
+/** True when the error says Mongo is unreachable or temporarily unwritable (a retry later can succeed). @param {unknown} err */
 export function isDatabaseOutage(err) {
-  if (!err) return false;
-  if (OUTAGE_NAMES.has(err.name)) return true;
-  return err.name === 'MongoServerError' && TRANSIENT_CODES.has(err.code);
+  if (typeof err !== 'object' || err === null) return false;
+  const { name, code } = /** @type {{ name?: string, code?: number }} */ (err);
+  if (name && OUTAGE_NAMES.has(name)) return true;
+  return name === 'MongoServerError' && code !== undefined && TRANSIENT_CODES.has(code);
+}
+
+/** A database outage is the client's cue to retry, not an application bug; the message hides host details. @param {unknown} err @param {import('express').Response} res */
+function replyUnavailable(err, res) {
+  logger.warn(
+    {
+      err: {
+        name: /** @type {Error} */ (err).name,
+        code: /** @type {{ code?: number }} */ (err).code,
+      },
+    },
+    'database unavailable',
+  );
+  res.set('Retry-After', '5');
+  res
+    .status(503)
+    .json(fail('SERVICE_UNAVAILABLE', 'Service temporarily unavailable, retry shortly'));
 }
 
 /** @type {import('express').ErrorRequestHandler} */
@@ -36,13 +54,8 @@ export function errorHandler(err, _req, res, _next) {
     res.status(400).json(fail('INVALID_JSON', 'Request body is not valid JSON'));
     return;
   }
-  // A database outage is the client's cue to retry, not an application bug; the message hides host details.
   if (isDatabaseOutage(err)) {
-    logger.warn({ err: { name: err.name, code: err.code } }, 'database unavailable');
-    res.set('Retry-After', '5');
-    res
-      .status(503)
-      .json(fail('SERVICE_UNAVAILABLE', 'Service temporarily unavailable, retry shortly'));
+    replyUnavailable(err, res);
     return;
   }
   // Unknown errors may carry internals, so the client only sees a generic message.
