@@ -91,10 +91,13 @@ const source = (rows, bank) => ({
     reference: 'bank-ref',
   }),
 });
-const run = (/** @type {Row[]} */ rows, date = dayAfter(1), bank = undefined) =>
-  reconcile({ source: source(rows, bank), gateway: 'swiftpay', date });
+const run = (
+  /** @type {Row[]} */ rows,
+  date = dayAfter(1),
+  bank = /** @type {number | undefined} */ (undefined),
+) => reconcile({ source: source(rows, bank), gateway: 'swiftpay', date });
 const exceptionsOf = (/** @type {string} */ reason) =>
-  ReconException.find({ reason, gateway: 'swiftpay' }).lean();
+  ReconException.find({ reason: /** @type {any} */ (reason), gateway: 'swiftpay' }).lean();
 const keys = async (/** @type {string} */ merchantId) =>
   (await JournalEntry.find({ merchantId }).lean()).map((e) => e.idempotencyKey).sort();
 
@@ -116,8 +119,8 @@ describe('payment lines', () => {
 
   it('a row without a kind is a payment row', async () => {
     const m = await paid(20000);
-    const { kind: _kind, ...bare } = payRow(m.p);
-    expect((await run([/** @type {Row} */ (bare)])).settled).toBe(1);
+    const bare = /** @type {Row} */ ({ ...payRow(m.p), kind: undefined });
+    expect((await run([bare])).settled).toBe(1);
   });
 
   it('a payment we never captured is missing_in_ledger with no merchant and the file amount', async () => {
