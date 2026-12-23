@@ -1,6 +1,6 @@
 flask>=3.0
 pydantic>=2.6
-gunicorn>=22.0
+gunicorn>=27.0.1
 numpy>=1.26
 scikit-learn>=1.4
 xgboost>=2.0
