@@ -21,7 +21,7 @@ try {
 }
 if (config.RAZORPAY_ENABLED === 'true')
   logger.warn(
-    'razorpay adapter ON (test mode). It has NOT been run against Razorpay: fixtures only, see docs/razorpay.md',
+    'razorpay adapter ON (test mode). It has NEVER been run against Razorpay: fixtures only, see docs/razorpay.md',
   );
 const server = createApp(config).listen(config.PORT, () =>
   logger.info({ port: config.PORT }, 'api listening'),

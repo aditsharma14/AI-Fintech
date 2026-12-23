@@ -576,7 +576,7 @@ Proof: `docs/quality/evidence/p3-secrets-at-rest-FAILING.txt` and `p3-secrets-at
 
 ## D80: Razorpay test mode is wired behind the gateway interface, off by default
 
-Status: accepted (Phase 2). **Not run against Razorpay.**
+Status: accepted (Phase 2). **Never run against Razorpay.**
 
 `razorpay` is a fourth gateway name. It is usable only with `RAZORPAY_ENABLED=true`; otherwise creating a payment on it is 400 `GATEWAY_DISABLED` and its webhook path is 404. Startup refuses live keys in every case (see `docs/razorpay.md`). Orders map to our payment id through the receipt, signatures are Razorpay's own hex HMAC on the raw body, and duplicate, early and unknown-outcome cases are exercised through the same pipeline as the mock gateways.
 

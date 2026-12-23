@@ -50,11 +50,11 @@ What this system does not do, why, what that risks, and what to do about it toda
 **Risk:** A real gateway's file may differ in shape, timing, or rounding.
 **Workaround:** The reader is one small adapter to rewrite; the rules and the postings stay. Razorpay has no settlement or dispute adapter yet (`docs/razorpay.md`).
 
-## The Razorpay adapter has not been run against Razorpay
+## The Razorpay adapter has never been run against Razorpay
 
 **Reason:** No Razorpay account or key exists for this project, and the project must not use real money (D80).
 **Risk:** Real responses may differ from the documented shapes the fixtures follow.
-**Workaround:** Everything is marked "not run against Razorpay". The adapter is off by default and refuses live keys at startup. The steps to try it with a test key are in `docs/OWNER-TASKS.md`.
+**Workaround:** Everything is marked "never run against Razorpay". The adapter is off by default and refuses live keys at startup. The steps to try it with a test key are in `docs/OWNER-TASKS.md`.
 
 ## The fraud model is trained on synthetic data
 

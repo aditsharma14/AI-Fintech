@@ -2,7 +2,7 @@
 
 Each item needs an account, a secret or a repository setting. None has been done.
 
-## 1. Razorpay test mode (needed to remove "not run against Razorpay")
+## 1. Razorpay test mode (needed to remove "never run against Razorpay")
 
 1. Open <https://dashboard.razorpay.com> and sign up (free). Stay in **Test Mode** (toggle top-right).
 2. Settings > API Keys > Generate Test Key. Copy the Key Id (starts `rzp_test_`) and the secret (shown once).

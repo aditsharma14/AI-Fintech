@@ -1,6 +1,6 @@
 # Razorpay test-mode adapter
 
-Status: the adapter is wired into the API behind a switch that is **off by default**. **Not run against Razorpay**: no request to Razorpay has ever been made from this project (no keys on this machine, see "Needs owner"). Every test uses fixtures that follow the documented API shapes; none is a recording.
+Status: the adapter is wired into the API behind a switch that is **off by default**. **Never run against Razorpay**: no request to Razorpay has ever been made from this project (no keys on this machine, see "Needs owner"). Every test uses fixtures that follow the documented API shapes; none is a recording.
 
 ## What exists
 

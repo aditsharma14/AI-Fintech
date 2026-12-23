@@ -1,5 +1,5 @@
 // Razorpay test-mode adapter wired behind the gateway interface: off by default, live keys refused, and the full money path run against
-// fixtures. NOT RUN AGAINST RAZORPAY: the fixtures follow the documented shapes and no request leaves this process (D80).
+// fixtures. NEVER RUN AGAINST RAZORPAY: the fixtures follow the documented shapes and no request leaves this process (D80).
 import { readFileSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';

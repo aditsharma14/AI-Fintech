@@ -18,7 +18,7 @@
 
 **How you can trust it.** Each promise above is a test that runs on every change, and the strongest ones are also checked by breaking the code on purpose and confirming a test notices (mutation testing). The numbers and the run links are in [docs/quality/progress.md](docs/quality/progress.md); how it is built is in [docs/architecture.md](docs/architecture.md); how money moves, with examples, is in [docs/money-flows.md](docs/money-flows.md).
 
-**What it is not.** It is not connected to a real bank or a real payment gateway, and it has not handled real money. The Razorpay test-mode adapter has not been run against Razorpay. The fraud model learned from made-up data. The full, honest list, each with its reason, risk and workaround, is [docs/known-limitations.md](docs/known-limitations.md).
+**What it is not.** It is not connected to a real bank or a real payment gateway, and it has not handled real money. The Razorpay test-mode adapter has never been run against Razorpay. The fraud model learned from made-up data. The full, honest list, each with its reason, risk and workaround, is [docs/known-limitations.md](docs/known-limitations.md).
 
 **Start here.** Run it with the three commands under [Run](#run), then open <http://localhost:8080>.
 
@@ -89,7 +89,7 @@ Measured numbers with their source. CI run ids are GitHub Actions runs on `main`
 | Concurrency                                     | n/a                                   | model-based test plus two-process linearizability check                                    | [docs/sde3/concurrency-proofs.md](docs/sde3/concurrency-proofs.md)                          |
 | Security review                                 | n/a                                   | STRIDE over SSE, deploy, Razorpay, a test per mitigation; semgrep 0 findings (report only) | [docs/security/review-2026-12.md](docs/security/review-2026-12.md), semgrep run 49528302733 |
 
-Not verified: anything against live Razorpay or a real deployment (owner accounts needed, see [docs/sde3/STATUS.md](docs/sde3/STATUS.md)); the load numbers are single runs on a shared 4 vCPU VM; the 45 surviving mutants are classified, not all proven equivalent ([docs/sde3/mutation.md](docs/sde3/mutation.md)).
+Never run against Razorpay, and nothing has run on a real deployment (owner accounts needed, see [docs/sde3/STATUS.md](docs/sde3/STATUS.md)); the load numbers are single runs on a shared 4 vCPU VM; the 45 surviving mutants are classified, not all proven equivalent ([docs/sde3/mutation.md](docs/sde3/mutation.md)).
 
 ## Correctness evidence
 
@@ -167,7 +167,7 @@ qwen2.5 report: `ai/reports/ollama_2026-12-15_qwen2.5-7b-instruct.json`. Retriev
 
 The complete list, with the reason for each, the risk and a workaround, is in [docs/known-limitations.md](docs/known-limitations.md). The ones to know first:
 
-- It has never handled real money or touched a real gateway; the Razorpay adapter is test-mode only and was not run against Razorpay.
+- It has never handled real money or touched a real gateway; the Razorpay adapter is test-mode only and has never been run against Razorpay.
 - Reconciliation is proved against a mock settlement format; no real gateway's file format is tested.
 - The fraud model is trained on **synthetic** data, so its numbers show it recovers our generator's rules, not real-world fraud performance. It is advisory and cannot block a payment (see [ai/README.md](ai/README.md)).
 - A database administrator can still edit the ledger; the nightly check detects it, nothing prevents it.
