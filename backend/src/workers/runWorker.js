@@ -18,35 +18,30 @@ import { createAiClient } from '../lib/aiClient.js';
 import { resolveCreatedPayments } from './paymentSweeper.js';
 import { resolveRefunds } from './refundResolver.js';
 import { dispatchOutbox } from './outboxDispatcher.js';
+import { createScheduler } from './scheduler.js';
+import { disconnectDb } from '../db/connect.js';
 import { retryDueEvents } from '../services/webhookService.js';
 
 const config = loadConfig();
 setSnapshotsEnabled(config.BALANCE_SNAPSHOTS === 'on');
-await connectDb(config.MONGO_URL);
+await connectDb(config.MONGO_URL, undefined, {
+  serverSelectionTimeoutMS: config.MONGO_SERVER_SELECTION_TIMEOUT_MS,
+});
 const gatewayClient = createGatewayClient(config);
 const HEARTBEAT_FILE = process.env.WORKER_HEARTBEAT_FILE ?? '/tmp/worker-heartbeat';
 
-/** Runs a job forever without overlapping itself and without ever crashing the process. @param {string} name @param {() => Promise<unknown>} job @param {number} everyMs */
-function every(name, job, everyMs) {
-  let running = false;
-  setInterval(async () => {
-    if (running) return;
-    running = true;
-    try {
-      const result = await runWithTrace(newTraceId(), job); // one trace per job run, so its logs correlate
-      logger.debug({ name, result }, 'job finished');
-    } catch (err) {
-      logger.error(
-        { name, err: { message: err instanceof Error ? err.message : 'unknown' } },
-        'job failed',
-      );
-    } finally {
-      running = false;
-      // Compose's healthcheck reads this file's mtime; it stops advancing if the process or its DB connection stalls.
-      await writeFile(HEARTBEAT_FILE, String(Date.now())).catch(() => {});
-    }
-  }, everyMs);
-}
+const scheduler = createScheduler({
+  // One trace per job run, so its logs correlate.
+  wrap: (job) => runWithTrace(newTraceId(), job),
+  onError: (name, err) =>
+    logger.error(
+      { name, err: { message: err instanceof Error ? err.message : 'unknown' } },
+      'job failed',
+    ),
+  // Compose's healthcheck reads this file's mtime; it stops advancing if the process or its DB connection stalls.
+  onTick: () => writeFile(HEARTBEAT_FILE, String(Date.now())),
+});
+const every = scheduler.every;
 
 every('payment-poller', () => pollPendingPayments({ gatewayClient }), 30_000);
 every(
@@ -80,3 +75,17 @@ every('refund-resolver', () => resolveRefunds({ gatewayClient }), 15_000);
 every('gateway-commands', () => syncCommands(), 15_000);
 every('webhook-retry', () => retryDueEvents(), 10_000);
 logger.info('worker started');
+
+// SIGTERM from the orchestrator: stop starting jobs, let the running ones finish, then close Mongo.
+let stopping = false;
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, async () => {
+    if (stopping) return;
+    stopping = true;
+    logger.info({ signal }, 'worker stopping');
+    const { drained } = await scheduler.stop(10_000);
+    await disconnectDb().catch(() => {});
+    logger.info({ drained }, 'worker stopped');
+    process.exit(drained ? 0 : 1);
+  });
+}

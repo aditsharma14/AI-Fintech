@@ -533,3 +533,15 @@ Decision:
 Limit: the deadline answers the client; it does not cancel the database work already started. A write that was in flight when the deadline fired may still commit, which is why every write has an Idempotency-Key and the client can retry safely.
 
 Proof: `backend/test/unavailable.test.js`; failing run `docs/quality/evidence/p4-unavailable-FAILING.txt`, passing run `p4-unavailable-PASSING.txt`.
+
+## D76: Startup fails clearly; the API and the worker shut down gracefully
+
+Status: accepted (Phase 4).
+
+- `connectDb` turns a connection failure into `Cannot reach MongoDB at <host:port>: check MONGO_URL and that the database is running`. The driver's own message can echo the connection string, so only the host list is kept; credentials never reach a log. `MONGO_SERVER_SELECTION_TIMEOUT_MS` (default 30 s) sets how long startup waits. The API logs `startup failed` and exits 1; the worker exits 1 with the same message.
+- `gracefulShutdown` (`src/lib/shutdown.js`) stops accepting connections, lets in-flight requests finish, sweeps keep-alive sockets, then runs closers in order (Mongo disconnect). A 10 s deadline cuts what is still open and reports `clean: false` (exit 1). A second signal returns the first result.
+- The worker uses `createScheduler` (`src/workers/scheduler.js`): no job overlaps itself, an error never escapes, and `stop()` clears the timers, starts nothing new and waits for running jobs up to a deadline. A job that was cut off mid-run is safe because every job is idempotent and every write is one transaction (AGENTS rules 3 and 5).
+
+Limit: the signal path is proven on the helper and the scheduler with real sockets and fake timers. Delivering a real SIGTERM to the process is not tested here because Windows does not deliver POSIX signals to a child; the container run is an owner-side check (see `docs/runbooks`, to be written in Phase 8).
+
+Proof: `backend/test/shutdown.test.js`; failing run `docs/quality/evidence/p4-shutdown-FAILING.txt`, passing run `p4-shutdown-PASSING.txt`.
