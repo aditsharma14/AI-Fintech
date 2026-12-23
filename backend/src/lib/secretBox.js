@@ -1,8 +1,10 @@
 // Encrypts secrets we must read back (webhook signing secrets) with AES-256-GCM; the key never lives in the database.
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 
+// Stryker disable next-line StringLiteral: a module-load constant Stryker cannot re-evaluate per test; secretBoxUnit pins the literal prefix byte for byte
 const PREFIX = 'enc:v1:';
 
+// Stryker disable next-line ObjectLiteral,StringLiteral: module-load default; secretBoxUnit starts from it and asserts it reads and writes
 /** @type {{ current: string, previous?: string }} */
 let keys = { current: 'dev-only-secrets-encryption-key-change-me' };
 
@@ -12,36 +14,46 @@ export function setSecretKeys(next) {
 }
 
 /** @param {{ SECRETS_ENCRYPTION_KEY: string, SECRETS_ENCRYPTION_KEY_PREVIOUS?: string }} config */
-export const configureSecrets = (config) =>
+export function configureSecrets(config) {
   setSecretKeys({
     current: config.SECRETS_ENCRYPTION_KEY,
     previous: config.SECRETS_ENCRYPTION_KEY_PREVIOUS,
   });
+}
 
 /** @returns {string[]} the key to write with, then the one kept only for reading during a rotation */
-export const readKeys = () => (keys.previous ? [keys.current, keys.previous] : [keys.current]);
-export const writeKey = () => keys.current;
+export function readKeys() {
+  return keys.previous ? [keys.current, keys.previous] : [keys.current];
+}
+export function writeKey() {
+  return keys.current;
+}
 
 /** Short public id of a key, stored in the value so the right key is tried first. @param {string} key */
-export const keyIdOf = (key) => createHash('sha256').update(`id:${key}`).digest('hex').slice(0, 8);
+export function keyIdOf(key) {
+  return createHash('sha256').update(`id:${key}`).digest('hex').slice(0, 8);
+}
 
 /** 32 bytes derived from the configured key material. @param {string} key */
-const derive = (key) =>
-  Buffer.from(hkdfSync('sha256', key, 'aegis-secretbox', 'webhook-secrets-v1', 32));
+function derive(key) {
+  return Buffer.from(hkdfSync('sha256', key, 'aegis-secretbox', 'webhook-secrets-v1', 32));
+}
 
 /** @param {string} plain @param {string} [key] @returns {string} `enc:v1:<keyId>:<iv>:<tag>:<ciphertext>` */
 export function sealSecret(plain, key = keys.current) {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', derive(key), iv);
+  // Stryker disable next-line StringLiteral: an empty encoding falls back to utf8, the same bytes
   const ct = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-  const parts = [keyIdOf(key), iv, cipher.getAuthTag(), ct].map((p) =>
-    typeof p === 'string' ? p : p.toString('base64'),
-  );
+  const b64 = (/** @type {Buffer} */ b) => b.toString('base64');
+  const parts = [keyIdOf(key), b64(iv), b64(cipher.getAuthTag()), b64(ct)];
   return `${PREFIX}${parts.join(':')}`;
 }
 
 /** Whether a stored value is already encrypted with this key. @param {string} stored @param {string} key */
-export const isSealedWith = (stored, key) => stored.startsWith(`${PREFIX}${keyIdOf(key)}:`);
+export function isSealedWith(stored, key) {
+  return stored.startsWith(`${PREFIX}${keyIdOf(key)}:`);
+}
 
 /**
  * Decrypts with the first key whose id matches. A value without the prefix is a legacy plaintext secret and passes through.
