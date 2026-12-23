@@ -1,0 +1,39 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(node:41824) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:41824) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:41824) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:41824) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:41824) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:41824) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:41824) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ ❯ test/currencyMismatch.test.js (1 test | 1 failed) 960ms
+   ❯ capture currency check (1)
+     × ignores a USD capture of an INR payment and books nothing 362ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/currencyMismatch.test.js > capture currency check > ignores a USD capture of an INR payment and books nothing
+AssertionError: expected 'processed' to be 'ignored' // Object.is equality
+
+Expected: [32m"[7mignor[27med"[39m
+Received: [31m"[7mprocess[27med"[39m
+
+ ❯ test/currencyMismatch.test.js:28:28
+     26|     await postWebhook(app, 'swiftpay', ev);
+     27|     const stored = await WebhookEvent.findOne({ eventId: ev.id }).lean…
+     28|     expect(stored?.status).toBe('ignored');
+       |                            ^
+     29|     expect(stored?.note).toBe('anomaly:currency_mismatch');
+     30|     expect((await Payment.findById(p.id).lean())?.status).toBe('pendin…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  21:06:31
+   Duration  4.68s (import 44%, tests 30%, transform 11%, setup 10%, worker 4%, environment 2%)
+

@@ -169,6 +169,9 @@ async function onCaptured(data, payment, session) {
   const merchantId = payment.merchantId;
   if (data.amount !== payment.amount)
     return { status: 'ignored', note: 'anomaly:amount_mismatch', merchantId };
+  // INR-only ledger: a capture in another currency must never be booked as rupees.
+  if (data.currency !== undefined && data.currency !== payment.currency)
+    return { status: 'ignored', note: 'anomaly:currency_mismatch', merchantId };
   if (payment.status === 'pending') {
     await settlement.capture(payment, session);
     return { status: 'processed', merchantId };
