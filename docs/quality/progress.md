@@ -48,3 +48,10 @@ Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 - Done: backup/restore drill (D77, `evidence/p4-backup-*.txt`, `docs/runbooks/BackupRestore.md`).
 - Done: three failure drills with postmortem `docs/postmortems/2026-12-drills-phase-4.md` (stale outbox worker: defect fixed, D78; database gone: no defect; poison webhook: no defect, one gap noted).
 - Phase 4 complete except: the claim-token pattern is only on the outbox; refund resolver, payment sweeper and gateway-command sync still rely on state checks (Phase 3 leftover).
+
+## Phase 3 leftovers closed (2026-12-23)
+
+- Outbox claim token fences stale workers (D78). Refund resolver, payment sweeper and gateway-command sync still rely on state checks, not a token: listed for Phase 8 known limitations.
+- Webhook signing secrets encrypted at rest with rotation (D79, `evidence/p3-secrets-at-rest-*.txt`, `docs/runbooks/SecretsRotation.md`). New required production env var `SECRETS_ENCRYPTION_KEY`: owner must set it on Render (added to `docs/OWNER-TASKS.md`).
+- No secrets in logs proven by a real child process at trace level, with a mutant that logs a login body being caught (`evidence/p3-no-secrets-in-logs-*.txt`).
+- Still open in Phase 3: path params are not schema-validated (only proven 4xx); order and payment creation, reconciliation resolve and investigation decision are not actor-rechecked.

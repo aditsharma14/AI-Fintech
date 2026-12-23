@@ -18,12 +18,14 @@ import { createAiClient } from '../lib/aiClient.js';
 import { resolveCreatedPayments } from './paymentSweeper.js';
 import { resolveRefunds } from './refundResolver.js';
 import { dispatchOutbox } from './outboxDispatcher.js';
+import { configureSecrets } from '../lib/secretBox.js';
 import { createScheduler } from './scheduler.js';
 import { disconnectDb } from '../db/connect.js';
 import { retryDueEvents } from '../services/webhookService.js';
 
 const config = loadConfig();
 setSnapshotsEnabled(config.BALANCE_SNAPSHOTS === 'on');
+configureSecrets(config);
 await connectDb(config.MONGO_URL, undefined, {
   serverSelectionTimeoutMS: config.MONGO_SERVER_SELECTION_TIMEOUT_MS,
 });

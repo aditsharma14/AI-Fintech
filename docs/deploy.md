@@ -20,7 +20,7 @@ Status: **configured, not deployed.** Nothing here has run against a live Render
 
 ## Secrets
 
-Only in the host's dashboard or GitHub: `MONGO_URL`, `JWT_SECRET`, `WEBHOOK_SECRET_*`, `METRICS_TOKEN` (Render), `RENDER_DEPLOY_HOOK_URL`, `RENDER_API_KEY`, `RENDER_API_SERVICE_ID` (GitHub secrets), `DEPLOY_URL` (GitHub repository variable). Production refuses to start with the development defaults ([config.js](../backend/src/config.js)).
+Only in the host's dashboard or GitHub: `MONGO_URL`, `JWT_SECRET`, `SECRETS_ENCRYPTION_KEY`, `WEBHOOK_SECRET_*`, `METRICS_TOKEN` (Render), `RENDER_DEPLOY_HOOK_URL`, `RENDER_API_KEY`, `RENDER_API_SERVICE_ID` (GitHub secrets), `DEPLOY_URL` (GitHub repository variable). Production refuses to start with the development defaults ([config.js](../backend/src/config.js)).
 
 ## Needs owner
 

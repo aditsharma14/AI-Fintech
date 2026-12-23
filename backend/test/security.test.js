@@ -49,6 +49,7 @@ describe('security headers', () => {
         WEBHOOK_SECRET_FLAKYPAY: 'whsec_prod_b',
         WEBHOOK_SECRET_UPISLOW: 'whsec_prod_c',
         AI_INTERNAL_TOKEN: 'k3Jx8v0Qp2mZr7Lw',
+        SECRETS_ENCRYPTION_KEY: 'x7Qm2vK9pL4wZr8Tn3Jd5Hs1',
       }),
       { gatewayClient: fakeGateway() },
     );

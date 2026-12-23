@@ -19,3 +19,14 @@ Each item needs an account, a secret or a repository setting. None has been done
 1. Create a free MongoDB Atlas M0 cluster; Database Access: create a user; Network Access: allow Render outbound IPs.
 2. Create a Render account and a web service from `render.yaml`.
 3. Repository > Settings > Secrets and variables > Actions: add secrets `RENDER_DEPLOY_HOOK_URL`, `RENDER_API_KEY`, `RENDER_API_SERVICE_ID` and variable `DEPLOY_URL`.
+
+## Set SECRETS_ENCRYPTION_KEY on Render (needed before the next deploy)
+
+Production refuses to start without it (it encrypts merchants' webhook signing secrets in MongoDB).
+
+1. Generate a key: in any terminal run `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` and copy the output.
+2. Open the Render dashboard, then your API service, then Environment.
+3. Click Add Environment Variable. Key `SECRETS_ENCRYPTION_KEY`, value the string you copied. Save.
+4. Repeat for the worker service with the SAME value (the worker decrypts to sign deliveries).
+5. Store the value in your password manager. If it is lost, merchants must rotate their webhook secrets.
+6. Existing endpoints saved before this change keep working (plaintext is read as-is). To encrypt them, run `node backend/scripts/reencrypt-secrets.js` once with `MONGO_URL` set to the production database.

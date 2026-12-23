@@ -42,6 +42,7 @@ services:
     environment:
       MONGO_URL: mongodb://aegisapp:${MONGO_APP_PASSWORD:-dev-app-password}@mongo:27017/aegis?replicaSet=rs0&authSource=admin
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please}
+      SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-dev-only-secrets-encryption-key-change-me}
       WEBHOOK_SECRET_SWIFTPAY: ${WEBHOOK_SECRET_SWIFTPAY:-whsec_dev_swiftpay}
       WEBHOOK_SECRET_FLAKYPAY: ${WEBHOOK_SECRET_FLAKYPAY:-whsec_dev_flakypay}
       WEBHOOK_SECRET_UPISLOW: ${WEBHOOK_SECRET_UPISLOW:-whsec_dev_upislow}
@@ -68,6 +69,7 @@ services:
     build: ./backend
     command: ['node', 'src/workers/runWorker.js']
     environment:
+      SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-dev-only-secrets-encryption-key-change-me} # the worker decrypts webhook secrets to sign deliveries
       MONGO_URL: mongodb://aegisapp:${MONGO_APP_PASSWORD:-dev-app-password}@mongo:27017/aegis?replicaSet=rs0&authSource=admin
       MOCKGW_URL: http://toxiproxy:14000
       AI_URL: http://toxiproxy:15000

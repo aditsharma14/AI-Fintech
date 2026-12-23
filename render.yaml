@@ -13,6 +13,7 @@ services:
       - { key: NODE_ENV, value: production }
       - { key: MONGO_URL, sync: false }
       - { key: JWT_SECRET, sync: false }
+      - { key: SECRETS_ENCRYPTION_KEY, sync: false }
       - { key: WEBHOOK_SECRET_SWIFTPAY, sync: false }
       - { key: WEBHOOK_SECRET_FLAKYPAY, sync: false }
       - { key: WEBHOOK_SECRET_UPISLOW, sync: false }
@@ -33,6 +34,7 @@ services:
       - { key: NODE_ENV, value: production }
       - { key: MONGO_URL, sync: false }
       - { key: JWT_SECRET, sync: false }
+      - { key: SECRETS_ENCRYPTION_KEY, sync: false }
       - { key: WEBHOOK_SECRET_SWIFTPAY, sync: false }
       - { key: WEBHOOK_SECRET_FLAKYPAY, sync: false }
       - { key: WEBHOOK_SECRET_UPISLOW, sync: false }

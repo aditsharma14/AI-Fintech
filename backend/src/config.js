@@ -5,6 +5,9 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(3000),
   MONGO_URL: z.string().default('mongodb://127.0.0.1:27017/aegis?replicaSet=rs0'),
+  // Encrypts webhook signing secrets in the database. Rotate by setting the new key here and the old one in _PREVIOUS, then run scripts/reencrypt-secrets.js.
+  SECRETS_ENCRYPTION_KEY: z.string().min(16).default('dev-only-secrets-encryption-key-change-me'),
+  SECRETS_ENCRYPTION_KEY_PREVIOUS: z.string().min(16).optional(),
   JWT_SECRET: z.string().min(16).default('dev-only-secret-change-me'),
   WEBHOOK_SECRET_SWIFTPAY: z.string().default('whsec_dev_swiftpay'),
   WEBHOOK_SECRET_FLAKYPAY: z.string().default('whsec_dev_flakypay'),

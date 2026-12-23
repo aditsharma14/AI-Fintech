@@ -563,3 +563,13 @@ A worker that stalls past its 60 s lease must not be able to record an outcome a
 Why a token and not a heartbeat: the send has a 5 s ceiling, so the lease is already a bound. The token is what makes a stale write harmless even if the bound is ever exceeded.
 
 Proof: `p3-stale-worker-outbox-FAILING.txt` (`expected 'dead' to be 'delivered'`) and `p3-stale-worker-outbox-PASSING.txt`. Postmortem: `docs/postmortems/2026-12-drills-phase-4.md`.
+
+## D79: Webhook signing secrets are encrypted at rest
+
+Status: accepted (Phase 3).
+
+We must read a merchant's signing secret back to sign each delivery, so it cannot be hashed. It is now sealed with AES-256-GCM (`src/lib/secretBox.js`) under `SECRETS_ENCRYPTION_KEY`, which production refuses to leave at the development default. A stored value is `enc:v1:<keyId>:<iv>:<tag>:<ciphertext>`; the key id lets a rotation read old values with `SECRETS_ENCRYPTION_KEY_PREVIOUS` and `scripts/reencrypt-secrets.js` rewrites them under the new key (second run changes nothing). Old plaintext rows still read, and are rewritten by the same script. A wrong key or a changed value fails to decrypt instead of returning garbage.
+
+Limit: someone who has both the database and the key can read the secrets. The point is that a database dump or backup alone is not enough. The previous merchant secret during an overlap is encrypted the same way.
+
+Proof: `docs/quality/evidence/p3-secrets-at-rest-FAILING.txt` and `p3-secrets-at-rest-PASSING.txt`.

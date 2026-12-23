@@ -25,6 +25,7 @@ import { createMetricsRouter } from './routes/metrics.js';
 import { observeHttp } from './lib/metrics.js';
 import { tracing } from './lib/trace.js';
 import { cors, securityHeaders } from './middleware/securityHeaders.js';
+import { configureSecrets } from './lib/secretBox.js';
 import { deadline } from './middleware/deadline.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './lib/errors.js';
@@ -34,6 +35,7 @@ import { notFound } from './lib/errors.js';
  * @param {{ gatewayClient?: import('./lib/gatewayClient.js').GatewayClient, aiClient?: import('./lib/aiClient.js').AiClient }} [overrides] tests inject fakes here
  */
 export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides = {}) {
+  configureSecrets(config);
   const deps = {
     gatewayClient: overrides.gatewayClient ?? createGatewayClient(config),
     aiClient: overrides.aiClient ?? createAiClient(config),
