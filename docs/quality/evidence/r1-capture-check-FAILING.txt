@@ -1,0 +1,153 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:36476) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ ❯ test/captureCheck.test.js (10 tests | 8 failed) 1482ms
+   ❯ poller capture check (6)
+     × does not book a capture reported with a smaller amount; it holds it for a human 230ms
+     × does not book a capture reported with another currency; it holds it for a human 104ms
+     × does not book a capture reported with no amount; it holds it for a human 106ms
+     × does not book a capture reported with no currency; it holds it for a human 92ms
+     × a held payment is never expired by the poller, even when it is past 15 minutes 95ms
+   ❯ webhook capture check (2)
+     × holds a mismatched capture for a human, like the poller 88ms
+     × treats a capture without a currency as a mismatch, not a pass 99ms
+   ❯ no path skips the check (2)
+     × every caller of settlement.capture passes what the gateway reported 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/captureCheck.test.js > poller capture check > does not book a capture reported with a smaller amount; it holds it for a human
+ FAIL  test/captureCheck.test.js > poller capture check > does not book a capture reported with another currency; it holds it for a human
+ FAIL  test/captureCheck.test.js > poller capture check > does not book a capture reported with no amount; it holds it for a human
+ FAIL  test/captureCheck.test.js > poller capture check > does not book a capture reported with no currency; it holds it for a human
+AssertionError: expected 'captured' to be 'pending' // Object.is equality
+
+Expected: [32m"pending"[39m
+Received: [31m"captured"[39m
+
+ ❯ expectHeld test/captureCheck.test.js:37:23
+     35| async function expectHeld(p, note) {
+     36|   const row = await Payment.findById(p.id).lean();
+     37|   expect(row?.status).toBe('pending');
+       |                       ^
+     38|   expect(row?.captureHold?.reason).toBe(note);
+     39|   const ex = await ReconException.findOne({ reference: p.id, reason: '…
+ ❯ test/captureCheck.test.js:57:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  test/captureCheck.test.js > poller capture check > a held payment is never expired by the poller, even when it is past 15 minutes
+AssertionError: expected 'captured' to be 'pending' // Object.is equality
+
+Expected: [32m"pending"[39m
+Received: [31m"captured"[39m
+
+ ❯ test/captureCheck.test.js:72:52
+     70|     );
+     71|     await pollPendingPayments({ gatewayClient: gateway });
+     72|     expect((await Payment.findById(p.id))?.status).toBe('pending');
+       |                                                    ^
+     73|   });
+     74|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  test/captureCheck.test.js > webhook capture check > holds a mismatched capture for a human, like the poller
+AssertionError: expected undefined to be 'capture_mismatch' // Object.is equality
+
+[32m- Expected:[39m
+"capture_mismatch"
+
+[31m+ Received:[39m
+undefined
+
+ ❯ expectHeld test/captureCheck.test.js:38:36
+     36|   const row = await Payment.findById(p.id).lean();
+     37|   expect(row?.status).toBe('pending');
+     38|   expect(row?.captureHold?.reason).toBe(note);
+       |                                    ^
+     39|   const ex = await ReconException.findOne({ reference: p.id, reason: '…
+     40|   expect(ex?.status).toBe('open');
+ ❯ test/captureCheck.test.js:98:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  test/captureCheck.test.js > webhook capture check > treats a capture without a currency as a mismatch, not a pass
+AssertionError: expected 'captured' to be 'pending' // Object.is equality
+
+Expected: [32m"pending"[39m
+Received: [31m"captured"[39m
+
+ ❯ expectHeld test/captureCheck.test.js:37:23
+     35| async function expectHeld(p, note) {
+     36|   const row = await Payment.findById(p.id).lean();
+     37|   expect(row?.status).toBe('pending');
+       |                       ^
+     38|   expect(row?.captureHold?.reason).toBe(note);
+     39|   const ex = await ReconException.findOne({ reference: p.id, reason: '…
+ ❯ test/captureCheck.test.js:113:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  test/captureCheck.test.js > no path skips the check > every caller of settlement.capture passes what the gateway reported
+AssertionError: expected 2 to be greater than or equal to 3
+ ❯ test/captureCheck.test.js:138:66
+    136|     );
+    137|     expect(calls.length).toBeGreaterThanOrEqual(2);
+    138|     for (const [, args] of calls) expect(args.split(',').length).toBeG…
+       |                                                                  ^
+    139|   });
+    140| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 2 passed (10)
+   Start at  22:41:47
+   Duration  9.59s (import 38%, transform 29%, tests 21%, setup 9%, worker 3%, environment 1%)
+

@@ -28,6 +28,8 @@ const schema = new mongoose.Schema(
     disputedAmount: { ...intPaise, default: 0, min: 0 },
     // Amount reserved by accepted-but-unconfirmed refunds; refundedAmount + refundPending <= amount always.
     refundPending: { ...intPaise, default: 0, min: 0 },
+    // Set when the gateway reported a capture that does not match this payment (ADR D84): nobody expires or books it until a human resolves the exception.
+    captureHold: { type: { reason: String, at: Date }, _id: false },
     currency: { type: String, required: true, default: 'INR' },
     status: { type: String, enum: PAYMENT_STATUSES, required: true, default: 'created' },
     // Optimistic-concurrency counter: every transition bumps it, so stale writers lose (rule 6).

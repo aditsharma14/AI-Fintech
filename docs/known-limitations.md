@@ -91,3 +91,9 @@ What this system does not do, why, what that risks, and what to do about it toda
 **Reason:** Pixels depend on fonts and the operating system, so baselines are generated in a pinned Linux image (`e2e/run-visual.sh`) from the demo build, which uses simulated data.
 **Risk:** A visual change that only appears with live data, or on another OS, is not caught by this check.
 **Workaround:** The e2e journeys and the axe check run against the live stack; regenerate baselines only on purpose, with the same script.
+
+## A held capture mismatch does not release itself
+
+- **Reason:** `captureHold` is cleared by no code path yet; resolving the `capture_mismatch` exception only marks it resolved.
+- **Risk:** a payment held after a mismatch stays `pending` until an operator fixes it in the database, and the order stays unpaid.
+- **Workaround:** refund at the gateway if money was taken, then unset `captureHold` on the payment so the poller can expire it.

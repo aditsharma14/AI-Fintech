@@ -87,3 +87,4 @@ Every architecture decision record in [decisions.md](decisions.md), one line eac
 | D81 | CI and container policy is enforced by a test                                                                   |
 | D82 | Coverage gate covers all of src, with a floor per layer                                                         |
 | D83 | The AI stays advisory, and that is a test                                                                       |
+| D84 | One capture check for every path, and a mismatch is held, not expired                                           |

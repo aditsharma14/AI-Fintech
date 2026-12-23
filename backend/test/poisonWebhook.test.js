@@ -33,10 +33,10 @@ describe('poison webhook', () => {
     const healthy = await pendingPayment(app, m.token, 12000);
     const real = vi.mocked(settlement.capture).getMockImplementation();
     let poison = true;
-    vi.mocked(settlement.capture).mockImplementation(async (p, session) => {
+    vi.mocked(settlement.capture).mockImplementation(async (p, session, seen) => {
       if (poison && String(p._id) === poisoned.id)
         throw new TypeError('handler bug on this payment');
-      return /** @type {NonNullable<typeof real>} */ (real)(p, session);
+      return /** @type {NonNullable<typeof real>} */ (real)(p, session, seen);
     });
 
     const body = capturedEvent(poisoned);

@@ -162,26 +162,25 @@ const ALREADY = 'already_applied';
 
 /** @typedef {import('mongoose').ClientSession} Session */
 /** @typedef {NonNullable<Awaited<ReturnType<typeof paymentRepo.findByGatewayId>>>} PaymentDoc */
-/** @typedef {{ amount?: number, reference?: unknown, refundId?: unknown, gatewayPaymentId?: string }} HookData */
+/** @typedef {{ amount?: number, currency?: string, reference?: unknown, refundId?: unknown, gatewayPaymentId?: string }} HookData */
 
-/** INR-only ledger: a capture in another amount or currency must never be booked. @returns {string | null} */
-function captureMismatch(
-  /** @type {HookData & { currency?: string }} */ data,
-  /** @type {PaymentDoc} */ payment,
-) {
-  if (data.amount !== payment.amount) return 'anomaly:amount_mismatch';
-  if (data.currency !== undefined && data.currency !== payment.currency)
-    return 'anomaly:currency_mismatch';
-  return null;
+/** @param {HookData} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome | null>} */
+async function holdIfMismatched(data, payment, session) {
+  const difference = settlement.captureMismatch(payment, data);
+  if (!difference) return null;
+  await settlement.holdForReview(payment, difference, data, session);
+  const kind = difference.startsWith('amount') ? 'amount_mismatch' : 'currency_mismatch';
+  return { status: 'ignored', note: `anomaly:${kind}`, merchantId: payment.merchantId };
 }
 
 /** @param {HookData} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
 async function onCaptured(data, payment, session) {
   const merchantId = payment.merchantId;
-  const mismatch = captureMismatch(data, payment);
-  if (mismatch) return { status: 'ignored', note: mismatch, merchantId };
+  // The same check the poller uses, whatever the payment's status: a mismatch is held and shown to a human, never booked.
+  const held = await holdIfMismatched(data, payment, session);
+  if (held) return held;
   if (payment.status === 'pending') {
-    await settlement.capture(payment, session);
+    await settlement.capture(payment, session, data);
     return { status: 'processed', merchantId };
   }
   if (payment.status === 'expired') {

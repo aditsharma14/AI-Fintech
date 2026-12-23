@@ -86,7 +86,11 @@ export function createRazorpayClient(o) {
       };
     },
     async getStatus(_gateway, gatewayPaymentId) {
-      return { status: statusOfPayments(await paymentsOf(o, gatewayPaymentId)) };
+      const payments = await paymentsOf(o, gatewayPaymentId);
+      const status = statusOfPayments(payments);
+      // What was really charged: the captured payment's own amount and currency, never the order's.
+      const charged = payments.find((p) => p.status === 'captured' || p.status === 'refunded');
+      return { status, amount: charged?.amount, currency: charged?.currency };
     },
     async findPayment({ reference }) {
       const [order] = itemsOf(

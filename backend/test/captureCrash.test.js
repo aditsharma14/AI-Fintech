@@ -28,8 +28,8 @@ describe('crash inside the capture transaction', () => {
     const m = await registerMerchant(app);
     const payment = await pendingPayment(app, m.token, 75000);
     const real = vi.mocked(settlement.capture).getMockImplementation();
-    vi.mocked(settlement.capture).mockImplementationOnce(async (p, session) => {
-      await /** @type {NonNullable<typeof real>} */ (real)(p, session); // postings, state and outbox written in the session...
+    vi.mocked(settlement.capture).mockImplementationOnce(async (p, session, seen) => {
+      await /** @type {NonNullable<typeof real>} */ (real)(p, session, seen); // postings, state and outbox written in the session...
       throw new Error('process died before commit'); // ...then the process dies
     });
 

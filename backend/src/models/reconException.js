@@ -18,6 +18,7 @@ const schema = new mongoose.Schema(
         'bank_total_mismatch',
         'partial_settlement',
         'chargeback_unbooked',
+        'capture_mismatch',
       ],
       required: true,
     },

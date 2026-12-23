@@ -7,6 +7,9 @@ export function fakeGateway(opts = {}) {
   let n = 0;
   /** @type {Map<string, string>} */
   const statuses = new Map();
+  /** What the gateway says it charged, per gateway payment id; defaults to what we asked for. */
+  /** @type {Map<string, { amount?: number, currency?: string }>} */
+  const observed = new Map();
   /** Refunds the fake gateway has really processed, keyed by our reference (dedupes like a real gateway). */
   /** @type {Map<string, { refundId: string, amount: number }>} */
   const refunds = new Map();
@@ -19,7 +22,7 @@ export function fakeGateway(opts = {}) {
   let refundMode = opts.failRefunds ? 'reject' : 'ok';
   /** @type {import('../../src/lib/gatewayClient.js').GatewayClient} */
   const client = {
-    async createPayment({ gateway, paymentId }) {
+    async createPayment({ gateway, paymentId, amount, currency }) {
       await opts.delay;
       if (opts.fail) throw new GatewayError(opts.fail === 'unknown' ? 'unknown' : 'rejected');
       if (createMode === 'timeout_before_creating') throw new GatewayError('unknown');
@@ -29,6 +32,7 @@ export function fakeGateway(opts = {}) {
           gatewayPaymentId: `gw_${gateway}_${paymentId}_${n}`,
           checkoutUrl: `http://mockgw/checkout/${n}`,
         });
+        observed.set(`gw_${gateway}_${paymentId}_${n}`, { amount, currency });
       }
       if (createMode === 'timeout_after_creating') throw new GatewayError('unknown');
       return /** @type {{ gatewayPaymentId: string, checkoutUrl: string }} */ (
@@ -51,7 +55,10 @@ export function fakeGateway(opts = {}) {
       return r ? { status: 'processed', refundId: r.refundId } : { status: 'not_found' };
     },
     async getStatus(_gateway, gatewayPaymentId) {
-      return { status: statuses.get(gatewayPaymentId) ?? 'pending' };
+      return {
+        status: statuses.get(gatewayPaymentId) ?? 'pending',
+        ...observed.get(gatewayPaymentId),
+      };
     },
   };
   return Object.assign(client, {
@@ -64,6 +71,11 @@ export function fakeGateway(opts = {}) {
     setRefundMode: (/** @type {typeof refundMode} */ m) => {
       refundMode = m;
     },
+    /** Makes the gateway report a different amount or currency (or none) than we asked for. */
+    setObserved: (
+      /** @type {string} */ id,
+      /** @type {{ amount?: number, currency?: string }} */ o,
+    ) => observed.set(id, o),
     setStatus: (/** @type {string} */ id, /** @type {string} */ status) => statuses.set(id, status),
   });
 }

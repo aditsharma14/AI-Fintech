@@ -8,15 +8,18 @@ import * as settlement from '../services/settlementService.js';
 const POLL_AFTER_MS = 60 * 1000;
 const EXPIRE_AFTER_MS = 15 * 60 * 1000;
 
-/** What the gateway says now, or 'pending' when it cannot be asked (retried next pass). @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps @param {InstanceType<typeof import('../models/payment.js').Payment>} candidate */
+/** @typedef {{ status: string, amount?: number, currency?: string }} GatewayView */
+
+/** What the gateway says now, or 'pending' when it cannot be asked (retried next pass). @returns {Promise<GatewayView>} @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps @param {InstanceType<typeof import('../models/payment.js').Payment>} candidate */
 async function gatewayStatusOf(deps, candidate) {
   try {
-    return (
-      await deps.gatewayClient.getStatus(candidate.gateway, String(candidate.gatewayPaymentId))
-    ).status;
+    return await deps.gatewayClient.getStatus(
+      candidate.gateway,
+      String(candidate.gatewayPaymentId),
+    );
   } catch {
     logger.warn({ paymentId: String(candidate._id) }, 'gateway status poll failed');
-    return 'pending';
+    return { status: 'pending' };
   }
 }
 
@@ -40,14 +43,16 @@ export async function pollPendingPayments(deps) {
   for (const candidate of candidates) {
     summary.checked += 1;
     const tooOld = now() - candidate.createdAt.getTime() >= (deps.expireAfterMs ?? EXPIRE_AFTER_MS);
-    const outcome = outcomeFor(await gatewayStatusOf(deps, candidate), tooOld);
-    if (outcome && (await applyOutcome(String(candidate._id), outcome))) summary[outcome] += 1;
+    const view = await gatewayStatusOf(deps, candidate);
+    const outcome = outcomeFor(view.status, tooOld);
+    if (outcome && (await applyOutcome(String(candidate._id), outcome, view)))
+      summary[outcome] += 1;
   }
   return summary;
 }
 
-/** @param {string} paymentId @param {'captured'|'failed'|'expired'} outcome @returns {Promise<boolean>} true if this call applied it */
-async function applyOutcome(paymentId, outcome) {
+/** @param {string} paymentId @param {'captured'|'failed'|'expired'} outcome @param {GatewayView} view @returns {Promise<boolean>} true if this call applied it */
+async function applyOutcome(paymentId, outcome, view) {
   const session = await mongoose.startSession();
   try {
     let applied = false;
@@ -56,8 +61,10 @@ async function applyOutcome(paymentId, outcome) {
       const payment = await paymentRepo.findByIdAnyMerchant(paymentId, session);
       // A webhook may have settled it since we listed candidates: then there is nothing to do.
       if (!payment || payment.status !== 'pending') return;
-      if (outcome === 'captured') await settlement.capture(payment, session);
-      else await settlement.close(payment, outcome, `poller_${outcome}`, session);
+      if (outcome === 'captured') {
+        // A held (mismatched) capture is not applied: it waits for a human, so it does not count as captured.
+        if ((await settlement.capture(payment, session, view)) === 'held') return;
+      } else await settlement.close(payment, outcome, `poller_${outcome}`, session);
       applied = true;
     });
     return applied;

@@ -20,7 +20,7 @@ const SETTLEABLE = ['captured', 'partially_refunded', 'refunded'];
 /**
  * Records one exception (idempotent) and counts it.
  * @param {Record<string, number>} counts
- * @param {{ merchantId?: unknown, gateway: string, date: string, reason: 'missing_in_settlement' | 'missing_in_ledger' | 'duplicate_row' | 'amount_mismatch' | 'fee_mismatch' | 'bank_total_mismatch' | 'partial_settlement' | 'chargeback_unbooked', reference: string, expected?: number, actual?: number }} ex
+ * @param {{ merchantId?: unknown, gateway: string, date: string, reason: 'missing_in_settlement' | 'missing_in_ledger' | 'duplicate_row' | 'amount_mismatch' | 'fee_mismatch' | 'bank_total_mismatch' | 'partial_settlement' | 'chargeback_unbooked' | 'capture_mismatch', reference: string, expected?: number, actual?: number }} ex
  */
 async function raise(counts, ex) {
   await ReconException.updateOne(

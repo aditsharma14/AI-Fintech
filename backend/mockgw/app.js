@@ -243,7 +243,12 @@ function paymentRoutes(app, e) {
       res.status(404).json(NOT_FOUND);
       return;
     }
-    res.json({ status: e.refreshExpiry(p).status, amount: p.amount, refunded: p.refunded });
+    res.json({
+      status: e.refreshExpiry(p).status,
+      amount: p.amount,
+      currency: p.currency,
+      refunded: p.refunded,
+    });
   };
   app.get('/gateways/:gw/status/:id', status);
   app.get('/status/:id', status);

@@ -19,6 +19,8 @@ const REASONS = {
   fee_mismatch: 'Fee or GST differs from the gateway file',
   bank_total_mismatch: 'Bank credit differs from the file total',
   partial_settlement: 'Paid in part: the remainder is still owed by the gateway',
+  capture_mismatch:
+    'Gateway reported a capture that does not match our payment; held, money may have moved',
   chargeback_unbooked: 'Chargeback taken by the gateway, not booked in our ledger',
 };
 

@@ -278,6 +278,7 @@ describe('deferred events', () => {
       gatewayPaymentId: 'gw_early_1',
       reference: 'x',
       amount: 2500,
+      currency: 'INR',
     });
     const res = await postWebhook(app, 'swiftpay', early);
     expect(res.body.data.status).toBe('deferred');

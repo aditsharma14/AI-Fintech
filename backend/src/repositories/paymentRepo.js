@@ -106,7 +106,11 @@ export const releaseRefundCapacity = (merchantId, id, amount, session) =>
 /** Payments still waiting on a gateway outcome, oldest first (poller input). */
 /** @param {Date} olderThan @param {number} limit */
 export const listPendingOlderThan = (olderThan, limit) =>
-  Payment.find({ status: 'pending', updatedAt: { $lte: olderThan } })
+  Payment.find({
+    status: 'pending',
+    captureHold: { $exists: false },
+    updatedAt: { $lte: olderThan },
+  })
     .sort({ updatedAt: 1 })
     .limit(limit);
 

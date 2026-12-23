@@ -611,3 +611,16 @@ Side finding: `refunds.test.js` "50 concurrent refunds" failed under load. Fifty
 ## D83: The AI stays advisory, and that is a test
 
 Status: accepted (Phase 6). `backend/test/aiSafety.test.js` runs scoring, the Copilot, investigations (including a human approval) and evidence packs against an AI that is down, returns 500, non-JSON, a wrong shape, or hostile content, and asserts that nothing financial or tenant-related changed, and pins the exact fields each call sends (`docs/ai-data-flow.md`). It found one gap: free text written by the AI could contain the id of another merchant's payment, and the API passed it on. AI-written text now has unknown record ids replaced (`scrubIds` in `aiClient.js`). `backend/test/syntheticLabel.test.js` fails if any markdown paragraph states a fraud-model figure without the word "synthetic"; it found three, now fixed, and the payment page says the risk score is advisory and from a model trained on synthetic data. Evidence: `p6-ai-safety-run1.txt` (failing: foreign id echoed), `p6-ai-safety-PASSING.txt`, `p6-synthetic-label-FAILING.txt`, `p6-synthetic-label-PASSING.txt`.
+
+## D84: One capture check for every path, and a mismatch is held, not expired
+
+Status: accepted (audit round 1, finding 1). Defect: the webhook compared the gateway's amount with ours, but the status poller booked a capture on the gateway's status word alone. A 50000 paise INR payment that the gateway reported as captured for 100 (or in USD) was ignored by the webhook and then booked as 50000 INR by the poller.
+
+Decision:
+
+- `settlementService.captureMismatch(payment, seen)` is the only comparison. It needs the gateway's own `amount` and `currency`; a missing value is a mismatch, not a pass.
+- `settlementService.capture(payment, session, seen)` runs it first and is the only code that moves a payment to `captured`. The webhook and the poller both call it. `getStatus` now returns `amount` and `currency` for the mock gateway and for Razorpay (the captured payment's own values).
+- On a mismatch nothing is booked. `holdForReview` opens a reconciliation exception with reason `capture_mismatch` (it appears on the Reconciliation page, in `aegis_recon_open_exceptions` and so in the existing alert) and, for a pending payment, sets `captureHold`. The poller skips held payments, so the 15 minute expiry cannot silently close a payment the customer may have paid for. A human resolves the exception: the money was either not taken (nothing to do) or was (refund it at the gateway).
+- `backend/test/captureCheck.test.js` fails if any file other than `settlementService.js` moves a payment to `captured`, or if a caller of `settlement.capture` omits the observed values.
+
+Known limit: resolving the exception does not release the hold automatically yet; see `docs/known-limitations.md`.
