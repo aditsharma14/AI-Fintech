@@ -83,7 +83,7 @@ function createEngine(options) {
   const payments = new Map();
   /** @type {Map<string, GwPayment>} */
   const paymentsByReference = new Map();
-  /** @type {Map<string, { refundId: string, amount: number }>} */
+  /** @type {Map<string, { refundId: string, amount: number, currency: string }>} */
   const refundsByReference = new Map();
   /** @type {Set<Promise<void>>} */
   const timers = new Set();
@@ -290,7 +290,12 @@ function refundRoutes(app, e) {
       res.status(404).json(NOT_FOUND);
       return;
     }
-    res.json({ status: 'processed', refundId: r.refundId, amount: r.amount });
+    res.json({
+      status: 'processed',
+      refundId: r.refundId,
+      amount: r.amount,
+      currency: r.currency,
+    });
   });
 
   app.post('/gateways/:gw/refunds', (req, res) => {
@@ -311,7 +316,7 @@ function refundRoutes(app, e) {
     }
     p.refunded += amount;
     const refundId = `rf_${randomUUID()}`;
-    e.refundsByReference.set(String(reference), { refundId, amount });
+    e.refundsByReference.set(String(reference), { refundId, amount, currency: p.currency });
     e.sender.send(p.gateway, 'refund.processed', {
       gatewayPaymentId: p.id,
       refundId,

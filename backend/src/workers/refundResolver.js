@@ -41,7 +41,10 @@ async function resolveOne(gatewayClient, refund, payment) {
       reference: refundId,
     });
     if (known.status === 'processed') {
-      return (await applyProcessed(refundId, known.refundId ?? refundId)) ? 'settled' : undefined;
+      const seen = { amount: known.amount, currency: known.currency };
+      return (await applyProcessed(refundId, known.refundId ?? refundId, seen))
+        ? 'settled'
+        : undefined;
     }
     await gatewayClient.createRefund({
       gateway: payment.gateway,
@@ -64,8 +67,8 @@ async function resolveOne(gatewayClient, refund, payment) {
   }
 }
 
-/** @param {string} refundId @param {string} gatewayRefundId */
-async function applyProcessed(refundId, gatewayRefundId) {
+/** @param {string} refundId @param {string} gatewayRefundId @param {{ amount?: unknown, currency?: unknown }} seen what the gateway says it refunded */
+async function applyProcessed(refundId, gatewayRefundId, seen) {
   const session = await mongoose.startSession();
   try {
     let applied = false;
@@ -80,6 +83,7 @@ async function applyProcessed(refundId, gatewayRefundId) {
           payment,
           { refundId, amount: refund.amount, gatewayRefundId },
           session,
+          seen,
         )) === 'applied';
     });
     return applied;

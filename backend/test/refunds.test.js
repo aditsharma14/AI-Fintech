@@ -57,6 +57,7 @@ const confirm = (
     app,
     'swiftpay',
     event('refund.processed', {
+      currency: 'INR',
       gatewayPaymentId: p.gatewayPaymentId,
       refundId: `gw_${refundId}`,
       reference: refundId,
@@ -212,6 +213,7 @@ describe('concurrency', () => {
     await Promise.all(
       results.map(async (r) => {
         const body = event('refund.processed', {
+          currency: 'INR',
           gatewayPaymentId: payment.gatewayPaymentId,
           refundId: `gw_${r.body.data.id}`,
           reference: r.body.data.id,

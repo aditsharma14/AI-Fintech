@@ -49,6 +49,7 @@ async function history(/** @type {Array<{ amount: number, refunds: number[] }>} 
         app,
         'swiftpay',
         event('refund.processed', {
+          currency: 'INR',
           gatewayPaymentId: p.gatewayPaymentId,
           refundId: `gw_${r.body.data.id}`,
           reference: r.body.data.id,
@@ -158,6 +159,7 @@ describe('refunds in the settlement', () => {
       app,
       'swiftpay',
       event('refund.processed', {
+        currency: 'INR',
         gatewayPaymentId: m.out[0].p.gatewayPaymentId,
         refundId: `gw_${r.body.data.id}`,
         reference: r.body.data.id,

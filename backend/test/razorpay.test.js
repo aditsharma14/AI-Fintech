@@ -205,7 +205,12 @@ describe('refunds', () => {
     const f = fakeFetch({ 'GET /v1/refunds?count=100': { body: fixture('refunds_list') } });
     expect(
       await client(f).getRefundStatus({ gateway: 'razorpay', reference: 'ref_syn_1' }),
-    ).toEqual({ status: 'processed', refundId: 'rfnd_Syn000000001' });
+    ).toEqual({
+      status: 'processed',
+      refundId: 'rfnd_Syn000000001',
+      amount: 10000,
+      currency: 'INR',
+    });
     expect(
       await client(f).getRefundStatus({ gateway: 'razorpay', reference: 'never-sent' }),
     ).toEqual({ status: 'not_found' });
@@ -282,6 +287,7 @@ describe('event mapping', () => {
         refundId: 'rfnd_Syn000000001',
         reference: 'ref_syn_1',
         amount: 10000,
+        currency: 'INR',
       },
     });
   });

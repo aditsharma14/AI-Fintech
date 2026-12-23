@@ -233,6 +233,7 @@ async function onRefundProcessed(data, payment, session) {
   if (!refund || String(refund.paymentId) !== String(payment._id)) {
     return { status: 'ignored', note: 'anomaly:unknown_refund', merchantId };
   }
+  const seen = { amount: data.amount, currency: data.currency };
   const result = await settlement.applyRefundProcessed(
     payment,
     {
@@ -241,7 +242,9 @@ async function onRefundProcessed(data, payment, session) {
       gatewayRefundId: String(data.refundId),
     },
     session,
+    seen,
   );
+  if (result === 'held') return { status: 'ignored', note: 'anomaly:refund_mismatch', merchantId };
   return {
     status: result === 'applied' ? 'processed' : 'ignored',
     note: result === 'applied' ? undefined : ALREADY,

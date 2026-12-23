@@ -188,6 +188,7 @@ const base = [
         w,
         i,
         event('refund.processed', {
+          currency: 'INR',
           gatewayPaymentId: w.reals[i].payment.gatewayPaymentId,
           refundId: `gwr_${refund?._id}`,
           reference: String(refund?._id),
@@ -236,6 +237,7 @@ const base = [
         w,
         i,
         event('refund.processed', {
+          currency: 'INR',
           gatewayPaymentId: w.reals[i].payment.gatewayPaymentId,
           refundId: `gwr_${t.id}`,
           reference: t.id,

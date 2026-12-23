@@ -107,6 +107,7 @@ const commands = [
         app,
         'swiftpay',
         event('refund.processed', {
+          currency: 'INR',
           gatewayPaymentId: r.payment.gatewayPaymentId,
           refundId: `gwr_${target.id}`,
           reference: target.id,

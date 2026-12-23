@@ -21,6 +21,8 @@ const REASONS = {
   partial_settlement: 'Paid in part: the remainder is still owed by the gateway',
   capture_mismatch:
     'Gateway reported a capture that does not match our payment; held, money may have moved',
+  refund_mismatch:
+    'Gateway reported a refund that does not match ours; not settled, money may have moved',
   chargeback_unbooked: 'Chargeback taken by the gateway, not booked in our ledger',
 };
 

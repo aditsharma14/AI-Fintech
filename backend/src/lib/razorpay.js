@@ -48,7 +48,7 @@ async function send(o, method, path, body) {
 
 /**
  * @typedef {{ id?: string, receipt?: string, status?: unknown, order_id?: string, amount?: number, currency?: string }} RzpPayment
- * @typedef {{ id?: string, receipt?: string, amount?: number }} RzpRefund
+ * @typedef {{ id?: string, receipt?: string, amount?: number, currency?: string }} RzpRefund
  * @typedef {{ event?: string, payload?: { payment?: { entity?: RzpPayment }, refund?: { entity?: RzpRefund } } }} RzpHook
  */
 
@@ -124,7 +124,12 @@ export function createRazorpayClient(o) {
       );
       if (!match) return { status: 'not_found' };
       if (match.status !== 'processed') throw new GatewayError('unknown'); // pending or failed: not an outcome yet
-      return { status: 'processed', refundId: match.id };
+      return {
+        status: 'processed',
+        refundId: match.id,
+        amount: match.amount,
+        currency: match.currency,
+      };
     },
   };
 }
@@ -162,6 +167,7 @@ const refundEvent = (id, payment, refund) =>
           refundId: refund.id,
           reference: refund.receipt,
           amount: refund.amount,
+          currency: refund.currency,
         },
       }
     : null;

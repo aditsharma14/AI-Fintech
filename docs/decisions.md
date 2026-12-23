@@ -624,3 +624,11 @@ Decision:
 - `backend/test/captureCheck.test.js` fails if any file other than `settlementService.js` moves a payment to `captured`, or if a caller of `settlement.capture` omits the observed values.
 
 Known limit: resolving the exception does not release the hold automatically yet; see `docs/known-limitations.md`.
+
+## D85: A refund the gateway processed must match ours in amount and currency
+
+Status: accepted (audit round 1, finding 2). Defect: `onRefundProcessed` and the refund resolver settled with OUR refund amount and never looked at the amount or currency the gateway reported, so a gateway that refunded 5 paise, or in USD, was booked as the full refund. An earlier version of this file's progress note said the event had no currency field; that was wrong (the mock gateway sends `currency`, and the Razorpay refund entity has one, now mapped).
+
+Decision: `settlementService.applyRefundProcessed(payment, refund, session, seen)` is the only path that settles a refund, and it compares `seen.amount` and `seen.currency` with ours first (a missing value is a mismatch). `getRefundStatus` returns both for the mock gateway and for Razorpay. On a mismatch nothing is booked, the refund stays unsettled, and a `refund_mismatch` reconciliation exception is opened (Reconciliation page, open-exceptions metric and alert). `backend/test/refundCheck.test.js` covers the webhook, the resolver and the Razorpay mapping, and fails if a caller omits `seen`.
+
+Known limit: the refund reservation stays held until a human resolves it; see `docs/known-limitations.md`.

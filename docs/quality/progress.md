@@ -101,7 +101,7 @@ New: `docs/architecture.md` (diagrams, parts, guarantees), `docs/money-flows.md`
 
 ## Final state before audit (commit 9441725)
 
-- Currency defect, found by reading the webhook code and fixed test-first: a `payment.captured` event in a non-INR currency with the right amount was booked as rupees. Now ignored as `anomaly:currency_mismatch` (`backend/test/currencyMismatch.test.js`; `evidence/p1-currency-mismatch-FAILING.txt` / `-PASSING.txt`). Refund events carry no currency in our event model, so no check is possible there (see limits below).
+- Currency defect, found by reading the webhook code and fixed test-first: a `payment.captured` event in a non-INR currency with the right amount was booked as rupees. Now ignored as `anomaly:currency_mismatch` (`backend/test/currencyMismatch.test.js`; `evidence/p1-currency-mismatch-FAILING.txt` / `-PASSING.txt`). (An earlier version of this note said refund events carry no currency; that was wrong: the mock gateway sends one and the Razorpay refund entity has one. Corrected in audit round 1, D85.)
 - Mutation gate defect: the floor step piped into `tee`, which hid the failing exit code, so run 51368290255 reported success with secretBox at 79.66 %. The step now uses `shell: bash` (pipefail). secretBox helpers became function declarations so Stryker can mutate and kill them; four equivalent or load-time mutants carry a Stryker-disable comment with the reason.
 - **Mutation, run 51380054346 (success, floor enforced), per file:** secretBox 100, shutdown 96.88, ssrf 93.06, idempotency 96.04, rateLimit 95.45, actorGuard 96.88, disputeService 98.62, ledgerService 97.87, paymentService 98.68, paymentStateMachine 91.11, reconciliationService 91.75, refundService 92.00, settlementService 100, webhookService 98.48, outboxDispatcher 95.10, scheduler 97.06. All files 95.57.
 - **CI run 51380052644 (success):** backend 1437 tests, frontend 144 tests, AI 134 tests (96.14 % coverage); backend coverage 97.89 % statements, 91.54 % branches, 99.04 % lines; Schemathesis 2101 generated, 2101 passed; e2e 18 and 32 passed. CodeQL 51380052690, semgrep 51380052676, demo 51380053039 green on the same commit. Latest scheduled runs: uptime 51319088665, e2e-stability 50775234533, image-scan 51358981201, slo 51365855752, all success.
@@ -109,7 +109,7 @@ New: `docs/architecture.md` (diagrams, parts, guarantees), `docs/money-flows.md`
 
 ## Not proven
 
-- Refund webhooks are not currency-checked (no currency in the event); Razorpay test mode only, never real money or live keys.
+- Razorpay: the adapter has never been run against Razorpay itself (no account, no keys); it is tested only against recorded synthetic fixtures. No real money or live keys.
 - Mutation covers the 16 listed modules only; routes, models and the frontend are not mutation-tested.
 - Visual baselines are Linux-only and cover 8 pages in 2 themes and 2 widths; no real-device or screen-reader test.
 - The scheduled uptime and e2e-stability runs predate the last commit.

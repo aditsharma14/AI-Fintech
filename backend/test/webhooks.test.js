@@ -220,6 +220,7 @@ describe('refund.processed', () => {
     /** @type {number} */ amount,
   ) =>
     event('refund.processed', {
+      currency: 'INR',
       gatewayPaymentId: p.gatewayPaymentId,
       refundId: `gwr_${refundId}`,
       reference: refundId,

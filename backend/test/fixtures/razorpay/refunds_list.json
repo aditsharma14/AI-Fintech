@@ -17,7 +17,8 @@
       "payment_id": "pay_Syn000000002",
       "receipt": "ref_syn_1",
       "status": "processed",
-      "amount": 10000
+      "amount": 10000,
+      "currency": "INR"
     }
   ]
 }

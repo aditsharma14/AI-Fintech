@@ -46,6 +46,7 @@ async function paid(amount = 100000, refunds = /** @type {number[]} */ ([])) {
       app,
       'swiftpay',
       event('refund.processed', {
+        currency: 'INR',
         gatewayPaymentId: p.gatewayPaymentId,
         refundId: `gw_${r.body.data.id}`,
         reference: r.body.data.id,

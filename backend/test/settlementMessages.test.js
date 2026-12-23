@@ -33,7 +33,10 @@ async function applyProcessed(
   try {
     return await session.withTransaction(async () => {
       const p = await Payment.findById(paymentId).session(session);
-      return settlement.applyRefundProcessed(/** @type {any} */ (p), refund, session);
+      return settlement.applyRefundProcessed(/** @type {any} */ (p), refund, session, {
+        amount: refund.amount,
+        currency: 'INR',
+      });
     });
   } finally {
     await session.endSession();

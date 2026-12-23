@@ -142,6 +142,7 @@ describe('crash between every pair of steps in refund settlement', () => {
       const refundId = asked.body.data.id;
       const before = await books(payment.id);
       const body = event('refund.processed', {
+        currency: 'INR',
         gatewayPaymentId: payment.gatewayPaymentId,
         refundId: `gw_${refundId}`,
         reference: refundId,

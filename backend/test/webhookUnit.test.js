@@ -40,6 +40,7 @@ const refundEvent = (p, refundId, amount, id = `evt_${Math.random().toString(36)
       refundId: `gwr_${refundId}`,
       reference: refundId,
       amount,
+      currency: 'INR',
     },
     id,
   );

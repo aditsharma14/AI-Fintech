@@ -97,3 +97,9 @@ What this system does not do, why, what that risks, and what to do about it toda
 - **Reason:** `captureHold` is cleared by no code path yet; resolving the `capture_mismatch` exception only marks it resolved.
 - **Risk:** a payment held after a mismatch stays `pending` until an operator fixes it in the database, and the order stays unpaid.
 - **Workaround:** refund at the gateway if money was taken, then unset `captureHold` on the payment so the poller can expire it.
+
+## A held refund mismatch keeps its reservation
+
+- **Reason:** a `refund_mismatch` exception leaves the refund unsettled and the amount reserved; nothing resolves it automatically.
+- **Risk:** the merchant balance stays reduced by the reservation until an operator acts.
+- **Workaround:** compare with the gateway dashboard, then cancel the reservation or settle by hand, and resolve the exception.

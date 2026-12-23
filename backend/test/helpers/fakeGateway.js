@@ -11,7 +11,7 @@ export function fakeGateway(opts = {}) {
   /** @type {Map<string, { amount?: number, currency?: string }>} */
   const observed = new Map();
   /** Refunds the fake gateway has really processed, keyed by our reference (dedupes like a real gateway). */
-  /** @type {Map<string, { refundId: string, amount: number }>} */
+  /** @type {Map<string, { refundId: string, amount: number, currency?: string }>} */
   const refunds = new Map();
   /** Payments the fake gateway really created, keyed by our reference (dedupes like the mock gateway). */
   /** @type {Map<string, { gatewayPaymentId: string, checkoutUrl: string }>} */
@@ -52,7 +52,14 @@ export function fakeGateway(opts = {}) {
     },
     async getRefundStatus({ reference }) {
       const r = refunds.get(reference);
-      return r ? { status: 'processed', refundId: r.refundId } : { status: 'not_found' };
+      return r
+        ? {
+            status: 'processed',
+            refundId: r.refundId,
+            amount: r.amount,
+            currency: r.currency ?? 'INR',
+          }
+        : { status: 'not_found' };
     },
     async getStatus(_gateway, gatewayPaymentId) {
       return {

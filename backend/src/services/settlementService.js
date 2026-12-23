@@ -105,11 +105,46 @@ export const close = (p, to, reason, session) =>
   transition(String(p.merchantId), String(p._id), to, { reason, session });
 
 /**
- * Applies a gateway-confirmed refund: settles the refund, moves the payment, posts Dr refunds_payable / Cr gateway_receivable.
- * @param {PaymentDoc} p @param {{ refundId: string, amount: number, gatewayRefundId: string }} refund @param {Session} session
- * @returns {Promise<'applied' | 'already_settled'>}
+ * Opens a reconciliation exception for a refund whose gateway amount or currency differs from ours; the refund stays unsettled.
+ * @param {PaymentDoc} p @param {{ refundId: string, expected: number, difference: string, seen: Observed }} what @param {Session} session
  */
-export async function applyRefundProcessed(p, { refundId, amount, gatewayRefundId }, session) {
+async function holdRefund(p, { refundId, expected, difference, seen }, session) {
+  const date = new Date().toISOString().slice(0, 10);
+  await ReconException.updateOne(
+    { gateway: p.gateway ?? 'unknown', date, reason: 'refund_mismatch', reference: refundId },
+    {
+      $setOnInsert: {
+        merchantId: p.merchantId,
+        expected,
+        actual: typeof seen.amount === 'number' ? seen.amount : undefined,
+        note: difference,
+      },
+    },
+    { upsert: true, session },
+  );
+  logger.error(
+    { refundId, difference },
+    'refund does not match what the gateway processed: held for review',
+  );
+}
+
+/**
+ * Applies a gateway-confirmed refund: settles the refund, moves the payment, posts Dr refunds_payable / Cr gateway_receivable.
+ * The gateway's own amount and currency (`seen`) must equal ours (ADR D85); a missing value is a mismatch. Otherwise it is held for a human.
+ * @param {PaymentDoc} p @param {{ refundId: string, amount: number, gatewayRefundId: string }} refund @param {Session} session @param {Observed} seen
+ * @returns {Promise<'applied' | 'already_settled' | 'held'>}
+ */
+export async function applyRefundProcessed(
+  p,
+  { refundId, amount, gatewayRefundId },
+  session,
+  seen,
+) {
+  const difference = captureMismatch({ ...p, amount }, seen);
+  if (difference) {
+    await holdRefund(p, { refundId, expected: amount, difference, seen }, session);
+    return 'held';
+  }
   const settled = await refundRepo.settle(refundId, 'processed', session, { gatewayRefundId });
   if (!settled) return 'already_settled';
   if (settled.orphan) {

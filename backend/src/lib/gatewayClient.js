@@ -9,7 +9,7 @@ import { createRazorpayClient } from './razorpay.js';
  *   getStatus(gateway: string, gatewayPaymentId: string): Promise<{ status: string, amount?: number, currency?: string }>,
  *   createRefund(input: { gateway: string, gatewayPaymentId: string, amount: number, reference: string }): Promise<{ refundId: string }>,
  *   findPayment(input: { gateway: string, reference: string }): Promise<{ status: 'found' | 'not_found', gatewayPaymentId?: string, checkoutUrl?: string }>,
- *   getRefundStatus(input: { gateway: string, reference: string }): Promise<{ status: 'processed' | 'not_found', refundId?: string }>,
+ *   getRefundStatus(input: { gateway: string, reference: string }): Promise<{ status: 'processed' | 'not_found', refundId?: string, amount?: number, currency?: string }>,
  * }} GatewayClient
  */
 
