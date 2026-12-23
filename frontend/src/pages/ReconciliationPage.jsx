@@ -28,6 +28,8 @@ const REASONS = {
     'Gateway reported a capture that does not match our payment; held, money may have moved',
   refund_mismatch:
     'Gateway reported a refund that does not match ours; not settled, money may have moved',
+  dispute_anomaly:
+    'A dispute event could not be booked; refunds on this payment are stopped until you resolve this',
   chargeback_unbooked: 'Chargeback taken by the gateway, not booked in our ledger',
 };
 

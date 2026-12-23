@@ -1,6 +1,7 @@
 // Cardholder disputes: opened holds the money, won releases it, lost gives it away. Runs inside the webhook transaction (D71).
 import { Dispute } from '../models/dispute.js';
 import { Payment } from '../models/payment.js';
+import * as exceptions from '../repositories/reconExceptionRepo.js';
 import * as ledgerService from './ledgerService.js';
 
 /** @typedef {import('mongoose').ClientSession} Session */
@@ -39,7 +40,7 @@ function openProblem(data, payment) {
 }
 
 /** dispute.opened: Dr merchant_balance / Cr disputes_held. @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
-export async function onOpened(data, payment, session) {
+async function open(data, payment, session) {
   const merchantId = payment.merchantId;
   const problem = openProblem(data, payment);
   if (problem) return { ...problem, merchantId };
@@ -78,7 +79,7 @@ export async function onOpened(data, payment, session) {
  * dispute.won (hold released) or dispute.lost (hold given to the cardholder via the gateway).
  * @param {'won' | 'lost'} to @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>}
  */
-export async function onClosed(to, data, payment, session) {
+async function close(to, data, payment, session) {
   const merchantId = payment.merchantId;
   const gateway = payment.gateway;
   const existing =
@@ -120,3 +121,32 @@ export async function onClosed(to, data, payment, session) {
   });
   return { status: 'processed', merchantId };
 }
+
+/**
+ * Every anomaly:dispute_* result is something a human must look at: it opens one exception for the payment (and refunds on it stop until
+ * it is resolved, see requestRefund). Nothing is booked, so the ledger is unchanged, but the anomaly is never only a webhook note.
+ * @param {Outcome} result @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>}
+ */
+async function flagAnomaly(result, payment, session) {
+  if (!result.note?.startsWith('anomaly:dispute_')) return result;
+  await exceptions.openOnce(
+    {
+      merchantId: payment.merchantId,
+      gateway: payment.gateway,
+      reason: 'dispute_anomaly',
+      reference: String(payment._id),
+      expected: payment.amount,
+      note: result.note,
+    },
+    session,
+  );
+  return result;
+}
+
+/** dispute.opened. @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
+export const onOpened = async (data, payment, session) =>
+  flagAnomaly(await open(data, payment, session), payment, session);
+
+/** dispute.won or dispute.lost. @param {'won' | 'lost'} to @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
+export const onClosed = async (to, data, payment, session) =>
+  flagAnomaly(await close(to, data, payment, session), payment, session);

@@ -1,0 +1,30 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+ ❯ test/disputeAnomaly.test.js (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/disputeAnomaly.test.js [ test/disputeAnomaly.test.js ]
+Error: Vitest failed to find the runner. One of the following is possible:
+- "vitest" is imported directly without running "vitest" command
+- "vitest" is imported inside "globalSetup" (to fix this, use "setupFiles" instead, because "globalSetup" runs in a different context)
+- "vitest" is imported inside Vite / Vitest config file
+- Otherwise, it might be a Vitest bug. Please report it to https://github.com/vitest-dev/vitest/issues
+
+ ❯ test/disputeAnomaly.test.js:12:1
+     10| /** @type {import('express').Express} */
+     11| let app;
+     12| beforeAll(async () => {
+       | ^
+     13|   ({ app } = await startTestApp());
+     14| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  02:21:06
+   Duration  5.61s (setup 92%, transform 6%, worker 2%)
+

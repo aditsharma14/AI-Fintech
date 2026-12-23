@@ -5,6 +5,7 @@ import { badRequest, conflict, notFound, GatewayError } from '../lib/errors.js';
 import { refundableOf } from '../lib/refundable.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
+import * as exceptions from '../repositories/reconExceptionRepo.js';
 import * as ledgerRepo from '../repositories/ledgerRepo.js';
 import * as ledgerService from './ledgerService.js';
 import * as commands from './gatewayCommands.js';
@@ -149,6 +150,12 @@ export const refundView = (r) => ({
 export async function requestRefund(deps, merchantId, paymentId, input) {
   const payment = await paymentRepo.findById(merchantId, paymentId);
   if (!payment) throw notFound('Payment not found');
+  // A dispute event we could not book is waiting for a human; refunding on top of it could pay out money the dispute holds.
+  if (await exceptions.hasOpen(merchantId, 'dispute_anomaly', paymentId))
+    throw conflict(
+      'A dispute on this payment needs review before it can be refunded (see Reconciliation)',
+      'PAYMENT_UNDER_REVIEW',
+    );
   // No amount means "refund whatever is still refundable".
   const amount = input.amount ?? refundableOf(payment);
   if (amount <= 0) throw badRequest('Nothing left to refund', 'REFUND_EXCEEDS_CAPTURED');

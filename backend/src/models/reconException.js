@@ -20,6 +20,7 @@ const schema = new mongoose.Schema(
         'chargeback_unbooked',
         'capture_mismatch',
         'refund_mismatch',
+        'dispute_anomaly',
       ],
       required: true,
     },
