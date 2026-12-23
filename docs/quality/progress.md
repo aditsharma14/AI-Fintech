@@ -98,3 +98,21 @@ First full run over the new scope scored 84.16 % overall; under the 90 floor: se
 ## Phase 8 docs
 
 New: `docs/architecture.md` (diagrams, parts, guarantees), `docs/money-flows.md` (worked postings, fee numbers recomputed by a test), `docs/decisions-index.md` (all 83 decisions, kept in step by a test), `docs/known-limitations.md` (14 entries, each with reason, risk, workaround; structure enforced by a test), a threat-model table for D73 to D83, a founder-readable "In one minute" at the top of the README. `backend/test/docsConsistency.test.js` (66 checks) failed first (`evidence/p8-docs-test-FAILING.txt`) and found real drift, now fixed: `docs/state-machine.md` omitted `created -> failed`; `ledger-postings.md` said a capture after `failed` is never applied (it is auto-refunded when the order was paid); the game-day postmortem cited a runbook file that never existed; the README said webhook secrets are stored plain (they are encrypted, D79) and that the author has no local Docker. `scripts/check-doc-links.mjs` now walks `docs/` recursively plus `ai/README.md` (45 files, was 19). AI suite re-run after the doc changes: 134 passed, 96.14 % coverage.
+
+## Final state before audit (commit 9441725)
+
+- Currency defect, found by reading the webhook code and fixed test-first: a `payment.captured` event in a non-INR currency with the right amount was booked as rupees. Now ignored as `anomaly:currency_mismatch` (`backend/test/currencyMismatch.test.js`; `evidence/p1-currency-mismatch-FAILING.txt` / `-PASSING.txt`). Refund events carry no currency in our event model, so no check is possible there (see limits below).
+- Mutation gate defect: the floor step piped into `tee`, which hid the failing exit code, so run 51368290255 reported success with secretBox at 79.66 %. The step now uses `shell: bash` (pipefail). secretBox helpers became function declarations so Stryker can mutate and kill them; four equivalent or load-time mutants carry a Stryker-disable comment with the reason.
+- **Mutation, run 51380054346 (success, floor enforced), per file:** secretBox 100, shutdown 96.88, ssrf 93.06, idempotency 96.04, rateLimit 95.45, actorGuard 96.88, disputeService 98.62, ledgerService 97.87, paymentService 98.68, paymentStateMachine 91.11, reconciliationService 91.75, refundService 92.00, settlementService 100, webhookService 98.48, outboxDispatcher 95.10, scheduler 97.06. All files 95.57.
+- **CI run 51380052644 (success):** backend 1437 tests, frontend 144 tests, AI 134 tests (96.14 % coverage); backend coverage 97.89 % statements, 91.54 % branches, 99.04 % lines; Schemathesis 2101 generated, 2101 passed; e2e 18 and 32 passed. CodeQL 51380052690, semgrep 51380052676, demo 51380053039 green on the same commit. Latest scheduled runs: uptime 51319088665, e2e-stability 50775234533, image-scan 51358981201, slo 51365855752, all success.
+- `docs/quality/audit-prompt.md` written for a fresh session.
+
+## Not proven
+
+- Refund webhooks are not currency-checked (no currency in the event); Razorpay test mode only, never real money or live keys.
+- Mutation covers the 16 listed modules only; routes, models and the frontend are not mutation-tested.
+- Visual baselines are Linux-only and cover 8 pages in 2 themes and 2 widths; no real-device or screen-reader test.
+- The scheduled uptime and e2e-stability runs predate the last commit.
+- Dependabot PRs (about 30) are untriaged; none merged.
+- Local test-runner flake needed `--pool=vmThreads`; CI uses the default pool.
+- Items in `docs/known-limitations.md` remain open by design.
