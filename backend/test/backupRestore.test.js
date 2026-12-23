@@ -17,11 +17,13 @@ import { connectDb } from '../src/db/connect.js';
 /** @type {import('express').Express} */
 let app;
 /** @type {string} */
-let dir;
-/** @type {Array<{ merchantId: string, balances: Record<string, number> }>} */
-let before;
-/** @type {string} */
 let dbName;
+/** @type {string[]} */
+const dirs = [];
+
+/** The live database handle (typed non-null: the drill always runs connected). */
+const database = () =>
+  /** @type {import('mongodb').Db} */ (/** @type {unknown} */ (mongoose.connection.db));
 
 const snapshot = async (/** @type {string[]} */ ids) =>
   Promise.all(
@@ -33,17 +35,11 @@ const snapshot = async (/** @type {string[]} */ ids) =>
     })),
   );
 
-/** The live database handle (typed non-null: the drill always runs connected). */
-const database = () =>
-  /** @type {import('mongodb').Db} */ (/** @type {unknown} */ (mongoose.connection.db));
-
-/** @type {string[]} */
-let merchants;
-beforeAll(async () => {
-  ({ app } = await startTestApp());
-  dbName = mongoose.connection.name;
-  dir = await mkdtemp(path.join(tmpdir(), 'aegis-backup-'));
-  merchants = [];
+/** Empties the database, rebuilds validator and indexes, then books two merchants of activity. Each test starts here, so order never matters. */
+async function freshLedger() {
+  await mongoose.connection.dropDatabase();
+  await connectDb(process.env.TEST_MONGO_URL ?? '', dbName, { applyValidator: true });
+  const merchants = [];
   for (let i = 0; i < 2; i++) {
     const m = await registerMerchant(app);
     merchants.push(m.merchantId);
@@ -54,21 +50,26 @@ beforeAll(async () => {
     await postWebhook(app, 'swiftpay', capturedEvent(late)); // books money and reserves an auto refund
     await resolveRefunds({ gatewayClient: fakeGateway(), staleAfterMs: 0 });
   }
-  before = await snapshot(merchants);
+  const dir = await mkdtemp(path.join(tmpdir(), 'aegis-backup-'));
+  dirs.push(dir);
+  return { merchants, dir, before: await snapshot(merchants) };
+}
+
+beforeAll(async () => {
+  ({ app } = await startTestApp());
+  dbName = mongoose.connection.name;
 });
 afterAll(async () => {
-  await rm(dir, { recursive: true, force: true });
+  for (const d of dirs) await rm(d, { recursive: true, force: true });
   await stopTestApp();
 });
 
 describe('backup and restore', () => {
-  it('the ledger is balanced before the disaster (the drill starts from a known good state)', async () => {
+  it('the ledger is balanced before the disaster, then dump, drop, restore leaves every balance, entry and invariant identical', async () => {
+    const { merchants, dir, before } = await freshLedger();
     expect(await checkInvariants()).toEqual([]);
-    expect(before.every((b) => Object.keys(b.balances).length > 0)).toBe(true);
     expect(before[0].balances.merchant_balance).toBeGreaterThan(0);
-  });
 
-  it('dump, drop the database, restore: every balance, entry and invariant is identical', async () => {
     const counts = await dumpDatabase(database(), dir);
     expect(counts.journalentries).toBeGreaterThan(4);
     const entriesBefore = await database().collection('journalentries').countDocuments();
@@ -78,19 +79,18 @@ describe('backup and restore', () => {
 
     // A fresh start: validator and indexes exist first, so the restore passes through the same guards as the app.
     await connectDb(process.env.TEST_MONGO_URL ?? '', dbName, { applyValidator: true });
-    const restored = await restoreDatabase(database(), dir);
-    expect(restored).toEqual(counts);
-
+    expect(await restoreDatabase(database(), dir)).toEqual(counts);
     expect(await database().collection('journalentries').countDocuments()).toBe(entriesBefore);
     expect(await snapshot(merchants)).toEqual(before);
     expect(await checkInvariants()).toEqual([]);
-  });
 
-  it('refuses to restore over a database that already holds data', async () => {
+    // Restoring again over data is refused, so a second run cannot double every balance.
     await expect(restoreDatabase(database(), dir)).rejects.toThrow(/not empty/i);
   });
 
   it('a tampered dump is rejected by the journal validator, not silently loaded', async () => {
+    const { dir } = await freshLedger();
+    await dumpDatabase(database(), dir);
     const file = path.join(dir, 'journalentries.jsonl');
     const lines = (await readFile(file, 'utf8')).trim().split('\n');
     const doc = JSON.parse(lines[0]);
