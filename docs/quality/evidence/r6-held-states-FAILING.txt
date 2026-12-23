@@ -1,0 +1,42 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(node:25312) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:25312) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:25312) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:25312) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:25312) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:25312) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:25312) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ ❯ test/heldStates.test.js (4 tests | 1 failed) 1188ms
+   ❯ a gateway event that dies for a known merchant (1)
+     × opens an exception a person can resolve, instead of ending as a row nobody reads 450ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/heldStates.test.js > a gateway event that dies for a known merchant > opens an exception a person can resolve, instead of ending as a row nobody reads
+AssertionError: expected undefined to be 'open' // Object.is equality
+
+- Expected:
+"open"
+
++ Received:
+undefined
+
+ ❯ test/heldStates.test.js:74:24
+     72|     expect((await WebhookEvent.findOne({ eventId: early.id }))?.status…
+     73|     const ex = await ReconException.findOne({ reason: 'webhook_dead', …
+     74|     expect(ex?.status).toBe('open');
+       |                        ^
+     75|     const res = await request(app)
+     76|       .post(`/api/v1/reconciliation/exceptions/${ex?._id}/resolve`)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  02:31:47
+   Duration  5.51s (import 43%, tests 32%, transform 15%, setup 10%)
+

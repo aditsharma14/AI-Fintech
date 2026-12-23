@@ -17,6 +17,7 @@ import * as orderRepo from '../repositories/orderRepo.js';
 import { reserveOrphanRefundIn } from './refundService.js';
 import * as settlement from './settlementService.js';
 import * as disputes from './disputeService.js';
+import * as exceptions from '../repositories/reconExceptionRepo.js';
 
 const MAX_ATTEMPTS = 10;
 
@@ -129,6 +130,8 @@ export async function processEvent(eventId) {
       const outcome = await dispatch(event, session);
       const exhausted = outcome.status === 'deferred' && event.attempts >= MAX_ATTEMPTS;
       finalStatus = exhausted ? 'dead' : outcome.status;
+      // A dead event for a known merchant is something a person has to look at; it must not end only as a row nobody reads.
+      if (exhausted && outcome.merchantId) await flagDead(event, outcome, session);
       /** @type {Record<string, unknown>} */
       const set = { status: finalStatus, note: outcome.note, merchantId: outcome.merchantId };
       // Exponential backoff for deferred events: 5s, 10s, 20s ... capped at 1h.
@@ -144,6 +147,20 @@ export async function processEvent(eventId) {
   } finally {
     await session.endSession();
   }
+}
+
+/** @param {{ _id: unknown, gateway: string, type: string, eventId: string, gatewayPaymentId?: string | null }} event @param {{ note?: string, merchantId?: unknown }} outcome @param {Session} session */
+async function flagDead(event, outcome, session) {
+  await exceptions.openOnce(
+    {
+      merchantId: outcome.merchantId,
+      gateway: event.gateway,
+      reason: 'webhook_dead',
+      reference: event.eventId,
+      note: `${event.type} not applied after ${MAX_ATTEMPTS} attempts: ${outcome.note ?? 'deferred'} (payment ${event.gatewayPaymentId ?? 'unknown'})`,
+    },
+    session,
+  );
 }
 
 /** After a payment moves forward, events that arrived too early (e.g. refund before capture) can now apply. */
