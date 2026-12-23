@@ -545,3 +545,11 @@ Status: accepted (Phase 4).
 Limit: the signal path is proven on the helper and the scheduler with real sockets and fake timers. Delivering a real SIGTERM to the process is not tested here because Windows does not deliver POSIX signals to a child; the container run is an owner-side check (see `docs/runbooks`, to be written in Phase 8).
 
 Proof: `backend/test/shutdown.test.js`; failing run `docs/quality/evidence/p4-shutdown-FAILING.txt`, passing run `p4-shutdown-PASSING.txt`.
+
+## D77: Backup and restore is a tested drill that must leave the ledger balanced
+
+Status: accepted (Phase 4).
+
+`src/db/backup.js` dumps every collection as canonical EJSON and restores only into an empty database that already has the journal validator, so a restored entry passes the same guard as a live one. The drill (`backupRestore.test.js`) takes two merchants with captures and a late-capture auto refund, dumps, drops the database, restores, and asserts identical balances, identical entry counts and no invariant problem. A tampered dump is rejected (validator code 121). Limits are written in `docs/runbooks/BackupRestore.md`: logical dump, not point-in-time, not run against Atlas.
+
+Proof: `docs/quality/evidence/p4-backup-FAILING.txt` and `p4-backup-PASSING.txt`.

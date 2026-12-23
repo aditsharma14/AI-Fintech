@@ -45,4 +45,5 @@ Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 
 - Done: 503 + Retry-After mapping, `/ready`, request deadline (D75). Evidence: `evidence/p4-unavailable-*.txt`.
 - Done: clear startup failure, graceful shutdown for API and worker scheduler (D76). Evidence: `evidence/p4-shutdown-*.txt`. Note: a run that overlapped my own manual node processes failed 8 tests and was discarded; the clean rerun passed 1187.
-- Next: backup/restore drill proving the ledger balances, three failure drills with postmortems.
+- Done: backup/restore drill (D77, `evidence/p4-backup-*.txt`, `docs/runbooks/BackupRestore.md`).
+- Next: three more failure drills with honest postmortems (see `docs/postmortems` for the existing format).
