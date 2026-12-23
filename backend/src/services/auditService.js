@@ -3,8 +3,9 @@ import { runTransaction } from '../db/transaction.js';
 import { buildPage } from '../lib/pagination.js';
 import { currentTraceId } from '../lib/trace.js';
 import * as repo from '../repositories/auditRepo.js';
+import { assertActorActive } from './actorGuard.js';
 
-/** @typedef {{ merchantId: string, userId: string | null, kind: 'user' | 'apikey', keyId?: string }} Actor */
+/** @typedef {import('./actorGuard.js').Actor} Actor */
 /** @typedef {{ action: string, target: { type: string, id: string }, before?: unknown, after?: unknown }} Change */
 
 /**
@@ -16,8 +17,9 @@ import * as repo from '../repositories/auditRepo.js';
  * @returns {Promise<T>}
  */
 export function audited(actor, name, fn) {
-  return runTransaction(name, (session) =>
-    fn({
+  return runTransaction(name, async (session) => {
+    await assertActorActive(actor, session); // revoked or demoted since authentication: no change, no audit entry
+    return fn({
       session,
       record: (change) =>
         repo.add(
@@ -32,8 +34,8 @@ export function audited(actor, name, fn) {
           },
           session,
         ),
-    }),
-  );
+    });
+  });
 }
 
 /** @param {{ _id: unknown, actor?: unknown, action: string, target?: unknown, before?: unknown, after?: unknown, createdAt?: Date }} e */

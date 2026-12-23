@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ok } from '../lib/envelope.js';
 import { paiseSchema } from '../lib/money.js';
-import { getPrincipal, getValidated } from '../lib/requestContext.js';
+import { actorOf, getPrincipal, getValidated } from '../lib/requestContext.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
 import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
@@ -29,7 +29,7 @@ export function createRefundsRouter(config, deps) {
         deps,
         getPrincipal(req).merchantId,
         String(req.params.id),
-        body,
+        { ...body, actor: actorOf(getPrincipal(req)) },
       );
       // 202: accepted; the payment status changes when the gateway confirms.
       res.status(202).json(ok(refund));

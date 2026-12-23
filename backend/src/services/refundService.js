@@ -7,18 +7,28 @@ import * as refundRepo from '../repositories/refundRepo.js';
 import * as ledgerRepo from '../repositories/ledgerRepo.js';
 import * as ledgerService from './ledgerService.js';
 import * as commands from './gatewayCommands.js';
+import { assertActorActive } from './actorGuard.js';
 
 /**
  * Accepts a refund request: reserves capacity, creates the refund and posts Dr merchant_balance / Cr refunds_payable,
  * all in one transaction. Capacity is claimed by a conditional update, so concurrent requests cannot over-refund.
  * @param {string} merchantId @param {string} paymentId @param {number} amount @param {string} [reason]
  */
-export async function reserveRefund(merchantId, paymentId, amount, reason) {
+export const reserveRefund = (merchantId, paymentId, amount, reason) =>
+  reserveRefundFor(merchantId, paymentId, { amount, reason });
+
+/**
+ * Same, on behalf of an actor who is re-checked inside the transaction (D74).
+ * @param {string} merchantId @param {string} paymentId
+ * @param {{ amount: number, reason?: string, actor?: import('./actorGuard.js').Actor }} input
+ */
+export async function reserveRefundFor(merchantId, paymentId, { amount, reason, actor }) {
   const session = await mongoose.startSession();
   try {
     /** @type {Awaited<ReturnType<typeof refundRepo.create>> | undefined} */
     let refund;
     await withCountedTransaction(session, 'refund_reserve', async () => {
+      if (actor) await assertActorActive(actor, session);
       refund = await reserveRefundIn(session, merchantId, paymentId, { amount, reason });
     });
     if (!refund) throw new Error('refund reservation produced no refund');
@@ -132,7 +142,8 @@ export const refundView = (r) => ({
  * Public entry: reserve, then ask the gateway. The payment status moves only when the gateway confirms by webhook.
  * A gateway error releases the reservation so the merchant balance and refundable amount are restored.
  * @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps
- * @param {string} merchantId @param {string} paymentId @param {{ amount?: number, reason?: string }} input
+ * @param {string} merchantId @param {string} paymentId
+ * @param {{ amount?: number, reason?: string, actor?: import('./actorGuard.js').Actor }} input `actor` is re-checked in the transaction
  */
 export async function requestRefund(deps, merchantId, paymentId, input) {
   const payment = await paymentRepo.findById(merchantId, paymentId);
@@ -140,7 +151,11 @@ export async function requestRefund(deps, merchantId, paymentId, input) {
   // No amount means "refund whatever is still refundable".
   const amount = input.amount ?? payment.amount - payment.refundedAmount - payment.refundPending;
   if (amount <= 0) throw badRequest('Nothing left to refund', 'REFUND_EXCEEDS_CAPTURED');
-  const refund = await reserveRefund(merchantId, paymentId, amount, input.reason);
+  const refund = await reserveRefundFor(merchantId, paymentId, {
+    amount,
+    reason: input.reason,
+    actor: input.actor,
+  });
   try {
     await deps.gatewayClient.createRefund({
       gateway: payment.gateway,

@@ -26,7 +26,8 @@ Local quirk: a single backend test file cannot be run alone on this machine ("fa
 - [x] Operator objects ($ne, $in, $gt, $where) in every declared body and query field are 400; malformed `:id` is 4xx never 5xx (`routeInjection.test.js`, 57 tests). No defect found: this is a proof, run `evidence/p3-injection-PASSING-first-complete-run.txt`.
 - [x] Cross-tenant on all 13 `:id` routes with A's real ids and an unchanged-snapshot check (`crossTenant.test.js`); a dropped `merchantId` filter is caught (`evidence/p3-cross-tenant-MUTANT-no-merchant-filter.txt`). No defect found.
 - [x] Role x route and single-scope-key x route matrix (`permissionMatrix.test.js`, 292 tests). No defect found.
-- [ ] Race tests (50+ runs): double refund, refund vs dispute, capture vs expiry, key revoked mid-request, member removed mid-request; recheck actor inside the transaction
+- [x] Actor re-checked inside the transaction for refunds and every audited admin action (D74, `actorRecheck.test.js`): revoked/expired/other-merchant key, demoted and removed user. Failing run `evidence/p3-actor-recheck-FAILING.txt`.
+- [x] Races, 50 runs each (`races.test.js`, `actorRecheck.test.js`): double refund, refund vs dispute, capture vs expiry, key revoked while refunding. Run 4 (`evidence/p3-races-run4.txt`): capture vs expiry captured 18 / expired 32; refund vs dispute refund-first 32 / dispute-first 18; revoke race refund won 36 / lost 14. A first version of two races only ever exercised ONE order (0 of 50), so a staggered start and a both-orders assertion were added. 'Member removed mid-request' is covered as a removed or demoted user (there is no membership API).
 - [ ] Leases: heartbeat, claim token, retry limit, stale worker cannot write
 - [ ] Webhook secret encrypted at rest; rotation exists (D59); no-secret-in-logs test
 

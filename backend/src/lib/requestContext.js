@@ -7,6 +7,7 @@ export const actorOf = (p) => ({
   merchantId: p.merchantId,
   userId: p.userId,
   kind: p.kind,
+  role: p.role,
   keyId: p.keyId,
 });
 
