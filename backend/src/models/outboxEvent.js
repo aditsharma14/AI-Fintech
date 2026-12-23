@@ -12,6 +12,8 @@ const schema = new mongoose.Schema(
     status: { type: String, enum: ['pending', 'delivered', 'dead', 'skipped'], default: 'pending' },
     lastError: { type: String },
     attempts: { type: Number, default: 0 },
+    // Set by the worker that claims the row; only that worker may record the outcome (a stalled one is fenced out).
+    claimToken: { type: String },
     nextAttemptAt: { type: Date, default: () => new Date() },
   },
   { timestamps: true },

@@ -553,3 +553,13 @@ Status: accepted (Phase 4).
 `src/db/backup.js` dumps every collection as canonical EJSON and restores only into an empty database that already has the journal validator, so a restored entry passes the same guard as a live one. The drill (`backupRestore.test.js`) takes two merchants with captures and a late-capture auto refund, dumps, drops the database, restores, and asserts identical balances, identical entry counts and no invariant problem. A tampered dump is rejected (validator code 121). Limits are written in `docs/runbooks/BackupRestore.md`: logical dump, not point-in-time, not run against Atlas.
 
 Proof: `docs/quality/evidence/p4-backup-FAILING.txt` and `p4-backup-PASSING.txt`.
+
+## D78: Outbox outcomes are written through a claim token
+
+Status: accepted (Phase 3 and Phase 4 drill 1).
+
+A worker that stalls past its 60 s lease must not be able to record an outcome after another worker took the event over. `claimNext` writes a random `claimToken`; `finishClaimed` updates only where `_id`, `status: pending` and the token all match, and reports whether it did. `dispatchOutbox` counts the other case as `lost`. Operator redelivery (`outboxRepo.update`) is unchanged because it is a deliberate human action on a dead event.
+
+Why a token and not a heartbeat: the send has a 5 s ceiling, so the lease is already a bound. The token is what makes a stale write harmless even if the bound is ever exceeded.
+
+Proof: `p3-stale-worker-outbox-FAILING.txt` (`expected 'dead' to be 'delivered'`) and `p3-stale-worker-outbox-PASSING.txt`. Postmortem: `docs/postmortems/2026-12-drills-phase-4.md`.

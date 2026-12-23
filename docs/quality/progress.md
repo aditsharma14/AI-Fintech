@@ -46,4 +46,5 @@ Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 - Done: 503 + Retry-After mapping, `/ready`, request deadline (D75). Evidence: `evidence/p4-unavailable-*.txt`.
 - Done: clear startup failure, graceful shutdown for API and worker scheduler (D76). Evidence: `evidence/p4-shutdown-*.txt`. Note: a run that overlapped my own manual node processes failed 8 tests and was discarded; the clean rerun passed 1187.
 - Done: backup/restore drill (D77, `evidence/p4-backup-*.txt`, `docs/runbooks/BackupRestore.md`).
-- Next: three more failure drills with honest postmortems (see `docs/postmortems` for the existing format).
+- Done: three failure drills with postmortem `docs/postmortems/2026-12-drills-phase-4.md` (stale outbox worker: defect fixed, D78; database gone: no defect; poison webhook: no defect, one gap noted).
+- Phase 4 complete except: the claim-token pattern is only on the outbox; refund resolver, payment sweeper and gateway-command sync still rely on state checks (Phase 3 leftover).

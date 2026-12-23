@@ -1,4 +1,5 @@
 // Persistence for outbox rows; written inside the caller's transaction.
+import { randomToken } from '../lib/crypto.js';
 import { currentTraceId } from '../lib/trace.js';
 import { OutboxEvent } from '../models/outboxEvent.js';
 
@@ -17,9 +18,22 @@ export const listForAggregate = (merchantId, aggregateId) =>
 export const claimNext = (now, leaseUntil) =>
   OutboxEvent.findOneAndUpdate(
     { status: 'pending', nextAttemptAt: { $lte: now } },
-    { $set: { nextAttemptAt: leaseUntil } },
+    { $set: { nextAttemptAt: leaseUntil, claimToken: randomToken(16) } },
     { sort: { nextAttemptAt: 1, _id: 1 }, new: true },
   );
+
+/**
+ * Records the outcome of a claimed event only if this worker still holds the claim and the event is still pending.
+ * @param {{ _id: unknown, claimToken?: string | null }} event @param {Record<string, unknown>} set @param {Record<string, unknown>} [inc]
+ * @returns {Promise<boolean>} false when another worker took the event over (nothing was written)
+ */
+export async function finishClaimed(event, set, inc = {}) {
+  const res = await OutboxEvent.updateOne(
+    { _id: event._id, status: 'pending', claimToken: event.claimToken ?? null },
+    { $set: set, $inc: inc },
+  );
+  return res.modifiedCount === 1;
+}
 
 /** @param {string} id @param {Record<string, unknown>} set @param {Record<string, unknown>} [inc] */
 export const update = (id, set, inc = {}) =>
