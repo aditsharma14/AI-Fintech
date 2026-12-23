@@ -585,3 +585,17 @@ Why a switch and not a new deployment: a wrong key must be impossible to start w
 Limits: fixtures follow documented shapes and are not recordings; disputes and settlement files are not mapped for Razorpay; the refund lookup window is the 100 most recent refunds.
 
 Proof: `docs/quality/evidence/p2-razorpay-wiring-FAILING.txt` and `p2-razorpay-wiring-PASSING.txt`.
+
+## D81: CI and container policy is enforced by a test
+
+Status: accepted (Phase 7).
+
+`scripts/check-workflows.mjs` (run by `backend/test/workflowPolicy.test.js` and by hand) fails when any workflow job has no `timeout-minutes`, any workflow has no `permissions` (top level or per job), any third-party action is not pinned to a 40-character commit SHA, Dependabot does not cover npm (root, backend, frontend), pip (ai), github-actions and docker (three images), there is no CodeQL or Trivy image scan, a Dockerfile has no non-root `USER`, or the `api`, `worker`, `mockgw`, `ai` and `web` services are not `read_only` with `cap_drop: ALL` and `no-new-privileges`.
+
+What changed to meet it: all actions pinned (tag kept in a comment; Dependabot raises PRs to move the pin), timeouts added to the nine jobs that had none, least-privilege `permissions: contents: read` on every workflow, new `dependabot.yml`, `codeql.yml` and `image-scan.yml`, `USER node` for the backend image, a dedicated user for the AI image, and the web image moved to `nginx-unprivileged` (port 8080 inside the container, still 8080 on the host). The AI Copilot index now lives in tmpfs (`RAG_INDEX_DIR=/tmp/rag-index`) because the root filesystem is read-only.
+
+Verified locally with `docker compose up --wait`: all services healthy, `scripts/smoke.mjs` passes ("COMPOSE SMOKE OK"), uids are 1000, 1000, 1000, 10001 and 101, and the web root is read-only. Not verified here: the Trivy result (first run is in CI) and CodeQL findings (first run is in CI).
+
+Limit: a pinned SHA is only as fresh as the last Dependabot PR; base images are pinned by tag, not by digest.
+
+Proof: `docs/quality/evidence/p7-workflow-policy-checker-FAILING.txt` (75 findings before) and `p7-workflow-policy-PASSING.txt`.

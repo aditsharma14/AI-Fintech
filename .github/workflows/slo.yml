@@ -20,16 +20,19 @@ on:
       - 'scripts/check-runbooks.mjs'
       - '.github/workflows/slo.yml'
 
+permissions:
+  contents: read
 jobs:
   promtool:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Check Prometheus rule syntax
         run: |
           docker run --rm -v "$PWD/docker:/c:ro" --entrypoint promtool prom/prometheus:v2.55.1 \
             check rules /c/alerts.yml /c/slo-recording-rules.yml /c/slo-alerts.yml
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 24 }
       - name: Every alert has a runbook
         run: node scripts/check-runbooks.mjs

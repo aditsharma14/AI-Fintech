@@ -31,6 +31,10 @@ services:
 
   api:
     build: ./backend
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
     environment:
       MONGO_URL: mongodb://aegisapp:${MONGO_APP_PASSWORD:-dev-app-password}@mongo:27017/aegis?replicaSet=rs0&authSource=admin
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please}
@@ -65,6 +69,10 @@ services:
 
   worker:
     build: ./backend
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
     command: ['node', 'src/workers/runWorker.js']
     environment:
       SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-dev-only-secrets-encryption-key-change-me} # the worker decrypts webhook secrets to sign deliveries
@@ -91,6 +99,10 @@ services:
 
   mockgw:
     build: ./backend
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
     command: ['node', 'mockgw/server.js']
     environment:
       API_URL: http://api:3000
@@ -115,11 +127,17 @@ services:
 
   ai:
     build: ./ai
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
     environment:
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
       AI_METRICS_TOKEN: ${AI_METRICS_TOKEN:-dev-metrics-token} # must match docker/prometheus.yml
       SHADOW_MODEL_PATH: model/candidate.joblib # the model that lost the shifted evaluation scores alongside the live one (A1)
       DOCS_DIR: /docs # the Ops Copilot indexes these on first start (A3)
+      RAG_INDEX_DIR: /tmp/rag-index # the root filesystem is read-only, so the index lives in tmpfs
+      PYTHONDONTWRITEBYTECODE: '1'
     volumes:
       - ./docs:/docs:ro
     healthcheck:
@@ -137,12 +155,16 @@ services:
 
   web:
     build: ./frontend
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
     depends_on:
       api: { condition: service_healthy }
-    ports: ['8080:80']
+    ports: ['8080:8080']
     healthcheck:
       # Proves nginx serves the built SPA entry document, not just that the process is up.
-      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1/index.html | grep -q ''id="root"''']
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8080/index.html | grep -q ''id="root"''']
       interval: 5s
       timeout: 5s
       retries: 20

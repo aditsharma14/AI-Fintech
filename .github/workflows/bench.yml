@@ -12,13 +12,15 @@ on:
       merchants:
         description: 'Merchants for a Zipf-skewed multi-merchant run (bench/multi.mjs); 0 = the single-merchant run'
         default: '0'
+permissions:
+  contents: read
 jobs:
   bench:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 24 }
       - name: Generate throwaway secrets and lift the abuse limits the benchmark would otherwise trip
         run: |
@@ -54,7 +56,7 @@ jobs:
           done
         env:
           BENCH_NOTE: GitHub-hosted ubuntu runner; docker compose stack (mongo, api, worker, mockgw, ai, nginx) and the load generator share the same VM
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: bench-results

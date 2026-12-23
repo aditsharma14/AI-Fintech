@@ -60,3 +60,9 @@ Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 
 - Razorpay test mode wired behind the gateway interface, off by default, live keys refused at startup (D80). `backend/test/razorpayWiring.test.js`, evidence `p2-razorpay-wiring-*.txt`. NOT RUN AGAINST RAZORPAY: fixtures are documented shapes, not recordings. Owner steps added to `docs/OWNER-TASKS.md`.
 - Remaining order: Phase 7 (gates), 6 (AI), 5 (frontend), 8 (docs), 9 (audit prompt). Phase 1 still open: crash tests between every pair of steps (capture, refund, settlement), refund reconciliation wrong currency and late refund.
+
+## Phase 7 in progress
+
+- Done: workflow and container policy test (D81): timeouts, SHA pins, permissions, Dependabot, CodeQL workflow, Trivy workflow, non-root read-only containers (verified with a local `docker compose up`).
+- To check in CI after push: first runs of `codeql` and `image-scan` (a red first run is a real finding to fix).
+- Still open in Phase 7: coverage floors for middleware, routes, repositories, workers; per-file Stryker floors for reconciliation, dispute and payment services; Schemathesis with no 5xx.

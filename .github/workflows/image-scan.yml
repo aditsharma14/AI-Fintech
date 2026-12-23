@@ -1,0 +1,38 @@
+# Image scan: builds the three service images and fails on fixable HIGH or CRITICAL vulnerabilities (Trivy). Weekly, because new CVEs appear without a code change.
+name: image-scan
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/Dockerfile'
+      - 'backend/package*.json'
+      - 'ai/Dockerfile'
+      - 'ai/requirements.txt'
+      - 'frontend/Dockerfile'
+      - 'frontend/package*.json'
+      - '.github/workflows/image-scan.yml'
+  schedule:
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trivy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [backend, ai, frontend]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Build ${{ matrix.image }}
+        run: docker build -t aegis-${{ matrix.image }}:scan ./${{ matrix.image }}
+      - name: Scan ${{ matrix.image }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: aegis-${{ matrix.image }}:scan
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table

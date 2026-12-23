@@ -8,10 +8,13 @@ on:
     branches: [main]
   workflow_dispatch:
 concurrency: { group: deploy, cancel-in-progress: false }
+permissions:
+  contents: read
 jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     env:
       RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
       RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
@@ -27,10 +30,10 @@ jobs:
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         if: steps.cfg.outputs.run == 'true'
         with: { ref: '${{ github.event.workflow_run.head_sha || github.sha }}' }
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         if: steps.cfg.outputs.run == 'true'
         with: { node-version: 24 }
       - name: Remember the live deploy (rollback target)

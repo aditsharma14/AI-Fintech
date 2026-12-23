@@ -9,6 +9,7 @@ permissions: { contents: write }
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     env:
       DEPLOY_URL: ${{ vars.DEPLOY_URL }}
     steps:
@@ -16,7 +17,7 @@ jobs:
         if: env.DEPLOY_URL == ''
         run: |
           echo "DEPLOY_URL not set, nothing to check." | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         if: env.DEPLOY_URL != ''
       - name: Check and record
         if: env.DEPLOY_URL != ''

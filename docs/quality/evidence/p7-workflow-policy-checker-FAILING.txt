@@ -1,0 +1,76 @@
+POLICY: bench.yml: job "bench" has no permissions block and the workflow has none at the top
+POLICY: bench.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: bench.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: bench.yml: actions/upload-artifact@v4 is not pinned to a commit SHA
+POLICY: ci.yml: job "node" has no timeout-minutes
+POLICY: ci.yml: job "node" has no permissions block and the workflow has none at the top
+POLICY: ci.yml: job "flake-guard" has no permissions block and the workflow has none at the top
+POLICY: ci.yml: job "secret-scan" has no timeout-minutes
+POLICY: ci.yml: job "secret-scan" has no permissions block and the workflow has none at the top
+POLICY: ci.yml: job "ai" has no timeout-minutes
+POLICY: ci.yml: job "ai" has no permissions block and the workflow has none at the top
+POLICY: ci.yml: job "docker" has no permissions block and the workflow has none at the top
+POLICY: ci.yml: job "chaos" has no permissions block and the workflow has none at the top
+POLICY: ci.yml: job "e2e" has no permissions block and the workflow has none at the top
+POLICY: ci.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: ci.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: ci.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: ci.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: ci.yml: actions/checkout@v4 is not pinned to a commit SHA
+POLICY: ci.yml: gitleaks/gitleaks-action@v2 is not pinned to a commit SHA
+POLICY: ci.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: ci.yml: actions/setup-python@v6 is not pinned to a commit SHA
+POLICY: ci.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: ci.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: ci.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: ci.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: ci.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: ci.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: demo.yml: job "build" has no timeout-minutes
+POLICY: demo.yml: job "deploy" has no timeout-minutes
+POLICY: demo.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: demo.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: demo.yml: actions/upload-artifact@v4 is not pinned to a commit SHA
+POLICY: demo.yml: actions/configure-pages@v5 is not pinned to a commit SHA
+POLICY: demo.yml: actions/upload-pages-artifact@v4 is not pinned to a commit SHA
+POLICY: demo.yml: actions/deploy-pages@v4 is not pinned to a commit SHA
+POLICY: deploy.yml: job "deploy" has no timeout-minutes
+POLICY: deploy.yml: job "deploy" has no permissions block and the workflow has none at the top
+POLICY: deploy.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: deploy.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: e2e-stability.yml: job "e2e-x10" has no permissions block and the workflow has none at the top
+POLICY: e2e-stability.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: e2e-stability.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: mutation.yml: job "stryker" has no permissions block and the workflow has none at the top
+POLICY: mutation.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: mutation.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: mutation.yml: actions/cache@v4 is not pinned to a commit SHA
+POLICY: mutation.yml: actions/upload-artifact@v4 is not pinned to a commit SHA
+POLICY: semgrep.yml: job "scan" has no timeout-minutes
+POLICY: semgrep.yml: actions/checkout@v4 is not pinned to a commit SHA
+POLICY: semgrep.yml: actions/setup-python@v5 is not pinned to a commit SHA
+POLICY: semgrep.yml: actions/upload-artifact@v4 is not pinned to a commit SHA
+POLICY: slo.yml: job "promtool" has no timeout-minutes
+POLICY: slo.yml: job "promtool" has no permissions block and the workflow has none at the top
+POLICY: slo.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: slo.yml: actions/setup-node@v5 is not pinned to a commit SHA
+POLICY: uptime.yml: job "check" has no timeout-minutes
+POLICY: uptime.yml: actions/checkout@v5 is not pinned to a commit SHA
+POLICY: .github/dependabot.yml is missing
+POLICY: no CodeQL analysis workflow
+POLICY: no image scan (trivy) in any workflow
+POLICY: backend/Dockerfile does not run as a non-root USER
+POLICY: ai/Dockerfile does not run as a non-root USER
+POLICY: frontend/Dockerfile does not run as a non-root USER
+POLICY: compose service api is not read_only
+POLICY: compose service api does not drop capabilities
+POLICY: compose service api lacks no-new-privileges
+POLICY: compose service worker is not read_only
+POLICY: compose service worker does not drop capabilities
+POLICY: compose service worker lacks no-new-privileges
+POLICY: compose service ai is not read_only
+POLICY: compose service ai does not drop capabilities
+POLICY: compose service ai lacks no-new-privileges
+POLICY: compose service frontend is not read_only
+POLICY: compose service frontend does not drop capabilities
+POLICY: compose service frontend lacks no-new-privileges
