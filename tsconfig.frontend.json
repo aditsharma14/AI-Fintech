@@ -1,6 +1,11 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "jsx": "react-jsx", "moduleResolution": "Bundler", "module": "ESNext", "types": [] },
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "moduleResolution": "Bundler",
+    "module": "ESNext",
+    "types": []
+  },
   "include": ["frontend/src/**/*.js", "frontend/src/**/*.jsx", "frontend/src/env.d.ts"],
   "exclude": ["**/node_modules", "**/dist"]
 }
