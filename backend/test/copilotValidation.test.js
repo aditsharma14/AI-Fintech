@@ -6,8 +6,9 @@ import { createApp } from '../src/app.js';
 import { fakeGateway } from './helpers/fakeGateway.js';
 
 /** The AI service's own rule (ai/app.py): Python strip(), then 3 to 500 characters counted as code points. */
-const pythonStrip = (/** @type {string} */ s) =>
-  s.replace(/^[\s\x1c-\x1f\x85]+|[\s\x1c-\x1f\x85]+$/g, '');
+// eslint-disable-next-line no-control-regex -- the control characters are the point: Python's strip() removes them
+const PY_WHITESPACE_EDGES = /^[\s\x1c-\x1f\x85]+|[\s\x1c-\x1f\x85]+$/g;
+const pythonStrip = (/** @type {string} */ s) => s.replace(PY_WHITESPACE_EDGES, '');
 const aiAccepts = (/** @type {string} */ q) => {
   const n = [...pythonStrip(q)].length;
   return n >= 3 && n <= 500;

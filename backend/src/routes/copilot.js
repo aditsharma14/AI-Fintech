@@ -9,8 +9,9 @@ import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
 
 /** The AI service strips with Python's str.strip(), which also removes \x1c-\x1f and NEL; JavaScript's trim() does not. Measure the same way, so what we accept it accepts. */
-const pythonStripped = (/** @type {string} */ s) =>
-  s.replace(/^[\s\x1c-\x1f\x85]+|[\s\x1c-\x1f\x85]+$/g, '');
+// eslint-disable-next-line no-control-regex -- the control characters are the point: Python's strip() removes them
+const PY_WHITESPACE_EDGES = /^[\s\x1c-\x1f\x85]+|[\s\x1c-\x1f\x85]+$/g;
+const pythonStripped = (/** @type {string} */ s) => s.replace(PY_WHITESPACE_EDGES, '');
 
 export const askSchema = z
   .object({
