@@ -1,0 +1,1 @@
+local trivy (aquasec/trivy:latest) on 2026-12-23 after the Dockerfile changes: backend exit 0, frontend exit 0 with --severity HIGH,CRITICAL --ignore-unfixed. The CI run image-scan 51300111830 before the change: backend 3 HIGH (npm's bundled tar) + 22 HIGH OS, frontend 78 (3 CRITICAL).

@@ -599,3 +599,5 @@ Verified locally with `docker compose up --wait`: all services healthy, `scripts
 Limit: a pinned SHA is only as fresh as the last Dependabot PR; base images are pinned by tag, not by digest.
 
 Proof: `docs/quality/evidence/p7-workflow-policy-checker-FAILING.txt` (75 findings before) and `p7-workflow-policy-PASSING.txt`.
+
+First CI run of the image scan (run 51300111830) found real issues, not noise: the backend image had 3 HIGH findings in the tar package bundled inside npm plus 22 HIGH OS packages, and the web image (nginx 1.27) had 78 findings including 3 CRITICAL. Fixes: the backend runtime stage no longer contains npm (a build stage installs the dependencies) and runs `apk upgrade`; the web image moved to nginx-unprivileged 1.31 and also runs `apk upgrade`. A local Trivy run after the change exits 0 for both (`docs/quality/evidence/p7-image-scan-local-after.txt`); the CI run on the next push is the proof that counts. The AI image was clean on the first run. Every scan reports only fixable HIGH and CRITICAL; unfixed ones are not hidden, they are excluded by `ignore-unfixed` and so can still appear in a later scan once a fix exists.
