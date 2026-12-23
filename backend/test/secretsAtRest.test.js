@@ -134,6 +134,7 @@ describe('production config', () => {
       WEBHOOK_SECRET_FLAKYPAY: 'whsec_5be018c3d9e2',
       WEBHOOK_SECRET_UPISLOW: 'whsec_c47d22f0b61a',
       AI_INTERNAL_TOKEN: 'k3Jx8v0Qp2mZr7Lw',
+      DEMO_CONSOLE_MAIL: 'true',
     };
     expect(() => loadConfig(real)).toThrow(/SECRETS_ENCRYPTION_KEY/);
     expect(() =>

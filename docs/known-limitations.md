@@ -113,7 +113,7 @@ What this system does not do, why, what that risks, and what to do about it toda
 ## Mail is printed to the API log, not sent
 
 - **Reason:** there is no mail provider (it needs an account; see `docs/OWNER-TASKS.md`). Invitation and password-reset messages go through the console mailer.
-- **Risk:** anyone who can read the API log can read a live invitation or reset link. In the public demo the forgot-password page shows the link itself; that is demo-only.
+- **Risk:** anyone who can read the API log can read a live invitation or reset link. Production refuses to start with it unless `DEMO_CONSOLE_MAIL=true`, so it cannot happen by accident, but there is then no way to send mail at all. In the public demo the forgot-password page shows the link itself; that is demo-only.
 - **Workaround:** read the link from `docker compose logs api`. Do not run this configuration with real users until a provider is wired to the outbox mailer.
 
 ## Forgot password may differ in timing between known and unknown addresses

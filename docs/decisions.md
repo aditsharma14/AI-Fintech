@@ -649,6 +649,7 @@ Decision:
 - A password change, a password reset, a role change and a member removal end that user's sessions (`authRepo.revokeUserSessions`). A password change starts a fresh session for the caller.
 - The last owner cannot be demoted or removed (`LAST_OWNER`). Two owners demoting each other at once is a write-skew, so each change also bumps `Merchant.teamVersion` in the same transaction and the loser retries.
 - `team:manage` is owner-only and is not a scope an API key can carry.
+- Audit round 2: in production the console mailer is refused at startup unless `DEMO_CONSOLE_MAIL=true` (`config.js`, `consoleMailProduction.test.js`), so live links are never printed by accident. A reset or a password change cancels every outstanding reset link in the same transaction, and a unique index on the account makes two simultaneous requests leave one live link.
 
 Evidence: `backend/test/team.test.js`, `password.test.js` (failing first: `evidence/r5b-team-FAILING.txt`, `r5c-password-FAILING.txt`), and browser tests in `e2e/`.
 

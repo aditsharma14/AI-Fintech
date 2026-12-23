@@ -19,6 +19,7 @@ services:
       - { key: WEBHOOK_SECRET_UPISLOW, sync: false }
       - { key: METRICS_TOKEN, sync: false }
       - { key: TRUST_PROXY, value: '1' }
+      - { key: DEMO_CONSOLE_MAIL, sync: false } # there is no mail provider: set to true only for a demo (D87)
   # The worker (outbox, poller, sweeper, reconciliation) is a background-worker service, which Render does not offer on a
   # free plan. It is declared so the cost is explicit; deploy it only after choosing a paid plan, or run the API alone and
   # accept that deferred webhooks, outbox delivery and sweeping do not run. See docs/deploy.md.

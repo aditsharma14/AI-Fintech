@@ -1,0 +1,54 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+ ❯ test/consoleMailProduction.test.js (3 tests | 2 failed) 52ms
+   ❯ console mail in production (3)
+     × is refused by default 35ms
+     × is allowed only with the explicit demo setting 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/consoleMailProduction.test.js > console mail in production > is refused by default
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ test/consoleMailProduction.test.js:19:36
+     17| describe('console mail in production', () => {
+     18|   it('is refused by default', () => {
+     19|     expect(() => loadConfig(prod)).toThrow(/DEMO_CONSOLE_MAIL/);
+       |                                    ^
+     20|   });
+     21|   it('is allowed only with the explicit demo setting', () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/consoleMailProduction.test.js > console mail in production > is allowed only with the explicit demo setting
+AssertionError: expected undefined to be 'true' // Object.is equality
+
+- Expected:
+"true"
+
++ Received:
+undefined
+
+ ❯ test/consoleMailProduction.test.js:22:82
+     20|   });
+     21|   it('is allowed only with the explicit demo setting', () => {
+     22|     expect(loadConfig({ ...prod, DEMO_CONSOLE_MAIL: 'true' }).DEMO_CON…
+       |                                                                                  ^
+     23|   });
+     24|   it('needs no setting outside production', () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  02:13:29
+   Duration  3.72s (setup 58%, import 32%, tests 5%, transform 4%, worker 1%)
+

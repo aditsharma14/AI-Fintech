@@ -40,3 +40,7 @@ Off by default. The adapter has never been run against Razorpay; this is how you
 3. On the API and worker services set `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `WEBHOOK_SECRET_RAZORPAY`.
 4. A live key (`rzp_live_`) makes the service refuse to start. That is intended.
 5. Run `node scripts/razorpay-e2e.mjs` locally with the two key variables set to exercise the real API, then save the redacted report it writes under `docs/quality/evidence/`.
+
+## Mail: choose a provider, or mark the deploy a demo
+
+There is no mail provider. In production the API refuses to start unless `DEMO_CONSOLE_MAIL=true`, because the only mailer prints invitation and password-reset links (secrets) to the log. For a demo deploy set it on the Render service. For real users, a provider has to be wired into `backend/src/lib/mailer.js` (an account and a sender domain are needed, which is why this is yours).

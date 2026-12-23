@@ -62,6 +62,8 @@ const schema = z.object({
   APP_URL: z.string().url().default('http://localhost:8080'),
   // Per client address, for the public password and invite endpoints (window: RL_LOGIN_WINDOW_SECONDS).
   RL_PASSWORD_IP_LIMIT: z.coerce.number().int().default(20),
+  // Console mail prints live reset and invite links to the log. Production refuses it unless this says it is a demo.
+  DEMO_CONSOLE_MAIL: z.enum(['true', 'false']).default('false'),
   JSON_BODY_LIMIT: z.string().default('100kb'),
   // Express "trust proxy" setting; only enable behind a proxy that overwrites X-Forwarded-For (nginx in compose).
   TRUST_PROXY: z.string().default('false'),
@@ -117,6 +119,10 @@ function productionProblems(config) {
         `${key}_PREVIOUS must differ from ${key} (a rotation overlap needs the old value)`,
       );
   }
+  if (config.DEMO_CONSOLE_MAIL !== 'true')
+    problems.push(
+      'there is no mail provider, so reset and invite links would be printed to the log: set DEMO_CONSOLE_MAIL=true only for a demo (ADR D87)',
+    );
   return problems;
 }
 

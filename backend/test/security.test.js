@@ -50,6 +50,7 @@ describe('security headers', () => {
         WEBHOOK_SECRET_UPISLOW: 'whsec_prod_c',
         AI_INTERNAL_TOKEN: 'k3Jx8v0Qp2mZr7Lw',
         SECRETS_ENCRYPTION_KEY: 'test-encryption-key-not-a-real-secret',
+        DEMO_CONSOLE_MAIL: 'true',
       }),
       { gatewayClient: fakeGateway() },
     );
