@@ -3,7 +3,10 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: '.',
-  testMatch: '*.demo.js',
+  // The visual test needs the pinned Linux image, so it only runs when e2e/run-visual.sh sets VISUAL=1.
+  testMatch: process.env.VISUAL ? 'visual.demo.js' : '*.demo.js',
+  testIgnore: process.env.VISUAL ? [] : ['visual.demo.js'],
+  snapshotPathTemplate: '{testDir}/visual-baselines/{arg}{ext}',
   timeout: 60000,
   workers: 1,
   reporter: [['list']],

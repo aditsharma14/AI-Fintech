@@ -1,0 +1,62 @@
+
+Running 10 tests using 1 worker
+
+  ok  1 keyboard.demo.js:36:3 › keyboard › the skip link is the first tab stop and moves focus into main (1.4s)
+  x   2 keyboard.demo.js:46:5 › keyboard › payments: every tab stop has a name and a visible focus ring (2.1s)
+  ok  3 keyboard.demo.js:46:5 › keyboard › ledger: every tab stop has a name and a visible focus ring (1.6s)
+  ok  4 keyboard.demo.js:46:5 › keyboard › reconciliation: every tab stop has a name and a visible focus ring (1.4s)
+  ok  5 keyboard.demo.js:46:5 › keyboard › deliveries: every tab stop has a name and a visible focus ring (1.6s)
+  ok  6 keyboard.demo.js:46:5 › keyboard › api-keys: every tab stop has a name and a visible focus ring (1.5s)
+  ok  7 keyboard.demo.js:46:5 › keyboard › checkout: every tab stop has a name and a visible focus ring (1.4s)
+  ok  8 keyboard.demo.js:46:5 › keyboard › copilot: every tab stop has a name and a visible focus ring (1.2s)
+  ok  9 keyboard.demo.js:46:5 › keyboard › investigations: every tab stop has a name and a visible focus ring (1.4s)
+  ok 10 keyboard.demo.js:65:3 › keyboard on a phone › the menu opens with Enter and closes with Escape (573ms)
+
+
+  1) keyboard.demo.js:46:5 › keyboard › payments: every tab stop has a name and a visible focus ring 
+
+    Error: tab stops without a name or focus ring
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 14
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "html": "<input aria-label=\"From\" class=\"rounded border border-line bg-surface px-2 py-1.",
+    +     "name": "From",
+    +     "ring": false,
+    +     "tag": "INPUT",
+    +   },
+    +   Object {
+    +     "html": "<input aria-label=\"To\" class=\"rounded border border-line bg-surface px-2 py-1.5 ",
+    +     "name": "To",
+    +     "ring": false,
+    +     "tag": "INPUT",
+    +   },
+    + ]
+
+      55 |         if (!f.name || !f.ring) bad.push(f);
+      56 |       }
+    > 57 |       expect(bad, 'tab stops without a name or focus ring').toEqual([]);
+         |                                                             ^
+      58 |     });
+      59 |   }
+      60 | });
+        at C:\MyCode\AI-Fintech\e2e\keyboard.demo.js:57:61
+
+    Error Context: test-results\keyboard.demo.js-keyboard--f18bf-me-and-a-visible-focus-ring\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\keyboard.demo.js-keyboard--f18bf-me-and-a-visible-focus-ring\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\keyboard.demo.js-keyboard--f18bf-me-and-a-visible-focus-ring\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    keyboard.demo.js:46:5 › keyboard › payments: every tab stop has a name and a visible focus ring 
+  9 passed (21.7s)

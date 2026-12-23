@@ -40,12 +40,12 @@ export function createScheduler({ onError, wrap = (job) => job(), onTick }) {
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let timer;
     const limit = new Promise((r) => {
-      timer = setTimeout(() => r('timeout'), timeoutMs);
+      timer = setTimeout(() => r(false), timeoutMs);
     });
-    const result = await Promise.race([Promise.allSettled([...running]).then(() => 'done'), limit]);
+    const drained = await Promise.race([Promise.allSettled([...running]).then(() => true), limit]);
     clearTimeout(timer);
-    return { drained: result === 'done' };
+    return { drained };
   }
 
-  return { every, stop };
+  return { every, stop, inFlight: () => running.size };
 }

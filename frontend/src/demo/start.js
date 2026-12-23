@@ -27,9 +27,9 @@ export async function startDemo() {
     onUnhandledFrame: 'bypass',
     quiet: true,
   });
-  const banner = document.createElement('div');
+  const banner = document.createElement('aside'); // a landmark, so axe finds no content outside one
   banner.setAttribute('data-testid', DEMO_MARKER);
-  banner.setAttribute('role', 'note');
+  banner.setAttribute('aria-label', 'Demo notice');
   banner.style.cssText =
     'background:#1e3a8a;color:#fff;font:13px system-ui;padding:6px 12px;text-align:center';
   banner.textContent =

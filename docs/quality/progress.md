@@ -79,3 +79,14 @@ Dies after each of the 5 write steps in capture and each of the 4 in refund sett
 ## Phase 5: strict JSDoc checking of the frontend
 
 `tsconfig.frontend.json` (strict, checkJs) is part of `npm run typecheck` and CI. First run: 81 errors (`evidence/p5-frontend-typecheck-FAILING.txt`), now 0. It found one real bug: `demo/start.js` passed `onUnhandledRequest`, which msw 3 does not have (it is `onUnhandledFrame`), so the setting was silently ignored. Limit: API response objects are typed as `Record<string, any>` in page callbacks, not generated from the OpenAPI spec.
+
+## Phase 5 gates added
+
+- `e2e/a11y.demo.js`: axe, **any** impact, zero violations on 8 pages x light/dark x 1280/360 px. First run failed 32/32 on one rule (`region`: the demo banner sat outside a landmark); fixed by making it an `<aside>`. Evidence: `p5-axe-zero-FAILING.txt`, `p5-axe-zero-PASSING.txt`.
+- `e2e/keyboard.demo.js`: skip link first and working, every tab stop named and with a visible focus ring, phone menu opens with Enter and closes with Escape. Passed after fixing the probe (a date input's picker button sits in the browser's shadow tree; that was a probe artifact, not an app defect: `p5-keyboard-FAILING-probe-artifact.txt`).
+- `e2e/visual.demo.js` + `e2e/run-visual.sh`: 32 Linux baselines in `e2e/visual-baselines`, generated and verified in the pinned Playwright image (`mcr.microsoft.com/playwright:v1.65.2-noble`); a second run in a fresh container matched; a one-line CSS change fails it (`p5-visual-regression-CATCHES-CHANGE.txt`). CI job `visual` runs it in the same image. Baselines are Linux-only; the test skips elsewhere.
+- `frontend/test/viewerPermissions.test.jsx`: the viewer role sees no refund form, evidence button or endpoint form.
+
+## Phase 7 mutation, round 1 result (run 51349949181, honest)
+
+First full run over the new scope scored 84.16 % overall; under the 90 floor: secretBox 72.9, shutdown 67.7, idempotency 76.5, actorGuard 81.3, disputeService 82.3, paymentService 69.7, reconciliationService 74.6, webhookService 85.8, outboxDispatcher 74.5, scheduler 81.1. Not lowered: tests are being added for the survivors (secretBoxUnit, shutdownMutants, actorGuardUnit, idempotencyMutants, outboxDispatcherMutants so far).

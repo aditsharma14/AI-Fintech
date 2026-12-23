@@ -1,0 +1,15 @@
+
+Running 10 tests using 1 worker
+
+  ok  1 keyboard.demo.js:38:3 › keyboard › the skip link is the first tab stop and moves focus into main (1.4s)
+  ok  2 keyboard.demo.js:48:5 › keyboard › payments: every tab stop has a name and a visible focus ring (2.1s)
+  ok  3 keyboard.demo.js:48:5 › keyboard › ledger: every tab stop has a name and a visible focus ring (1.5s)
+  ok  4 keyboard.demo.js:48:5 › keyboard › reconciliation: every tab stop has a name and a visible focus ring (1.5s)
+  ok  5 keyboard.demo.js:48:5 › keyboard › deliveries: every tab stop has a name and a visible focus ring (1.7s)
+  ok  6 keyboard.demo.js:48:5 › keyboard › api-keys: every tab stop has a name and a visible focus ring (1.5s)
+  ok  7 keyboard.demo.js:48:5 › keyboard › checkout: every tab stop has a name and a visible focus ring (1.4s)
+  ok  8 keyboard.demo.js:48:5 › keyboard › copilot: every tab stop has a name and a visible focus ring (1.4s)
+  ok  9 keyboard.demo.js:48:5 › keyboard › investigations: every tab stop has a name and a visible focus ring (1.5s)
+  ok 10 keyboard.demo.js:67:3 › keyboard on a phone › the menu opens with Enter and closes with Escape (609ms)
+
+  10 passed (19.4s)

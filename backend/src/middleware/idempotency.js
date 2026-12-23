@@ -56,7 +56,10 @@ async function resolveDuplicate(merchantId, key, requestHash) {
 }
 
 /** @param {unknown} body */
-const isRedacted = (body) => typeof body === 'object' && body !== null && REDACTED in body;
+const isRedacted = (body) =>
+  typeof body === 'object' &&
+  body !== null &&
+  /** @type {Record<string, unknown>} */ (body)[REDACTED] === true;
 
 /** @param {import("express").Request} req @returns {string} */
 function fingerprint(req) {

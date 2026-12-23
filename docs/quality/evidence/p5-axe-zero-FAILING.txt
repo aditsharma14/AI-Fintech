@@ -1,0 +1,1126 @@
+
+Running 32 tests using 1 worker
+
+  x   1 a11y.demo.js:22:9 › axe light 1280px › payments has no axe violations (2.6s)
+  x   2 a11y.demo.js:22:9 › axe light 1280px › ledger has no axe violations (2.5s)
+  x   3 a11y.demo.js:22:9 › axe light 1280px › reconciliation has no axe violations (2.3s)
+  x   4 a11y.demo.js:22:9 › axe light 1280px › webhooks has no axe violations (2.4s)
+  x   5 a11y.demo.js:22:9 › axe light 1280px › api-keys has no axe violations (2.3s)
+  x   6 a11y.demo.js:22:9 › axe light 1280px › checkout has no axe violations (2.2s)
+  x   7 a11y.demo.js:22:9 › axe light 1280px › copilot has no axe violations (2.2s)
+  x   8 a11y.demo.js:22:9 › axe light 1280px › investigations has no axe violations (2.2s)
+  x   9 a11y.demo.js:22:9 › axe light 360px › payments has no axe violations (2.7s)
+  x  10 a11y.demo.js:22:9 › axe light 360px › ledger has no axe violations (2.7s)
+  x  11 a11y.demo.js:22:9 › axe light 360px › reconciliation has no axe violations (2.4s)
+  x  12 a11y.demo.js:22:9 › axe light 360px › webhooks has no axe violations (2.4s)
+  x  13 a11y.demo.js:22:9 › axe light 360px › api-keys has no axe violations (2.3s)
+  x  14 a11y.demo.js:22:9 › axe light 360px › checkout has no axe violations (2.2s)
+  x  15 a11y.demo.js:22:9 › axe light 360px › copilot has no axe violations (2.3s)
+  x  16 a11y.demo.js:22:9 › axe light 360px › investigations has no axe violations (2.3s)
+  x  17 a11y.demo.js:22:9 › axe dark 1280px › payments has no axe violations (2.5s)
+  x  18 a11y.demo.js:22:9 › axe dark 1280px › ledger has no axe violations (2.5s)
+  x  19 a11y.demo.js:22:9 › axe dark 1280px › reconciliation has no axe violations (2.3s)
+  x  20 a11y.demo.js:22:9 › axe dark 1280px › webhooks has no axe violations (2.4s)
+  x  21 a11y.demo.js:22:9 › axe dark 1280px › api-keys has no axe violations (2.4s)
+  x  22 a11y.demo.js:22:9 › axe dark 1280px › checkout has no axe violations (2.3s)
+  x  23 a11y.demo.js:22:9 › axe dark 1280px › copilot has no axe violations (2.2s)
+  x  24 a11y.demo.js:22:9 › axe dark 1280px › investigations has no axe violations (2.3s)
+  x  25 a11y.demo.js:22:9 › axe dark 360px › payments has no axe violations (2.7s)
+  x  26 a11y.demo.js:22:9 › axe dark 360px › ledger has no axe violations (2.6s)
+  x  27 a11y.demo.js:22:9 › axe dark 360px › reconciliation has no axe violations (2.5s)
+  x  28 a11y.demo.js:22:9 › axe dark 360px › webhooks has no axe violations (2.5s)
+  x  29 a11y.demo.js:22:9 › axe dark 360px › api-keys has no axe violations (2.2s)
+  x  30 a11y.demo.js:22:9 › axe dark 360px › checkout has no axe violations (2.2s)
+  x  31 a11y.demo.js:22:9 › axe dark 360px › copilot has no axe violations (2.1s)
+  x  32 a11y.demo.js:22:9 › axe dark 360px › investigations has no axe violations (2.2s)
+
+
+  1) a11y.demo.js:22:9 › axe light 1280px › payments has no axe violations ─────────────────────────
+
+    Error: axe violations on payments (light, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-1280px-payments-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-1280px-payments-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-1280px-payments-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) a11y.demo.js:22:9 › axe light 1280px › ledger has no axe violations ───────────────────────────
+
+    Error: axe violations on ledger (light, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-1280px-ledger-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-1280px-ledger-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-1280px-ledger-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) a11y.demo.js:22:9 › axe light 1280px › reconciliation has no axe violations ───────────────────
+
+    Error: axe violations on reconciliation (light, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-128-db3ed-ation-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-128-db3ed-ation-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-128-db3ed-ation-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) a11y.demo.js:22:9 › axe light 1280px › webhooks has no axe violations ─────────────────────────
+
+    Error: axe violations on webhooks (light, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-1280px-webhooks-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-1280px-webhooks-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-1280px-webhooks-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) a11y.demo.js:22:9 › axe light 1280px › api-keys has no axe violations ─────────────────────────
+
+    Error: axe violations on api-keys (light, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-1280px-api-keys-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-1280px-api-keys-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-1280px-api-keys-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) a11y.demo.js:22:9 › axe light 1280px › checkout has no axe violations ─────────────────────────
+
+    Error: axe violations on checkout (light, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-1280px-checkout-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-1280px-checkout-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-1280px-checkout-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) a11y.demo.js:22:9 › axe light 1280px › copilot has no axe violations ──────────────────────────
+
+    Error: axe violations on copilot (light, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-1280px-copilot-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-1280px-copilot-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-1280px-copilot-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  8) a11y.demo.js:22:9 › axe light 1280px › investigations has no axe violations ───────────────────
+
+    Error: axe violations on investigations (light, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-128-913d3-tions-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-128-913d3-tions-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-128-913d3-tions-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9) a11y.demo.js:22:9 › axe light 360px › payments has no axe violations ──────────────────────────
+
+    Error: axe violations on payments (light, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-360px-payments-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-360px-payments-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-360px-payments-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  10) a11y.demo.js:22:9 › axe light 360px › ledger has no axe violations ───────────────────────────
+
+    Error: axe violations on ledger (light, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-360px-ledger-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-360px-ledger-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-360px-ledger-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  11) a11y.demo.js:22:9 › axe light 360px › reconciliation has no axe violations ───────────────────
+
+    Error: axe violations on reconciliation (light, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-360-042ba-ation-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-360-042ba-ation-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-360-042ba-ation-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  12) a11y.demo.js:22:9 › axe light 360px › webhooks has no axe violations ─────────────────────────
+
+    Error: axe violations on webhooks (light, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-360px-webhooks-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-360px-webhooks-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-360px-webhooks-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  13) a11y.demo.js:22:9 › axe light 360px › api-keys has no axe violations ─────────────────────────
+
+    Error: axe violations on api-keys (light, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-360px-api-keys-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-360px-api-keys-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-360px-api-keys-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  14) a11y.demo.js:22:9 › axe light 360px › checkout has no axe violations ─────────────────────────
+
+    Error: axe violations on checkout (light, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-360px-checkout-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-360px-checkout-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-360px-checkout-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  15) a11y.demo.js:22:9 › axe light 360px › copilot has no axe violations ──────────────────────────
+
+    Error: axe violations on copilot (light, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-360px-copilot-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-360px-copilot-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-360px-copilot-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  16) a11y.demo.js:22:9 › axe light 360px › investigations has no axe violations ───────────────────
+
+    Error: axe violations on investigations (light, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-light-360-cd645-tions-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-light-360-cd645-tions-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-light-360-cd645-tions-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  17) a11y.demo.js:22:9 › axe dark 1280px › payments has no axe violations ─────────────────────────
+
+    Error: axe violations on payments (dark, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-1280px-payments-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-1280px-payments-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-1280px-payments-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  18) a11y.demo.js:22:9 › axe dark 1280px › ledger has no axe violations ───────────────────────────
+
+    Error: axe violations on ledger (dark, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-1280px-ledger-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-1280px-ledger-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-1280px-ledger-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  19) a11y.demo.js:22:9 › axe dark 1280px › reconciliation has no axe violations ───────────────────
+
+    Error: axe violations on reconciliation (dark, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-1280-d643b-ation-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-1280-d643b-ation-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-1280-d643b-ation-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  20) a11y.demo.js:22:9 › axe dark 1280px › webhooks has no axe violations ─────────────────────────
+
+    Error: axe violations on webhooks (dark, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-1280px-webhooks-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-1280px-webhooks-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-1280px-webhooks-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  21) a11y.demo.js:22:9 › axe dark 1280px › api-keys has no axe violations ─────────────────────────
+
+    Error: axe violations on api-keys (dark, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-1280px-api-keys-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-1280px-api-keys-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-1280px-api-keys-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  22) a11y.demo.js:22:9 › axe dark 1280px › checkout has no axe violations ─────────────────────────
+
+    Error: axe violations on checkout (dark, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-1280px-checkout-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-1280px-checkout-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-1280px-checkout-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  23) a11y.demo.js:22:9 › axe dark 1280px › copilot has no axe violations ──────────────────────────
+
+    Error: axe violations on copilot (dark, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-1280px-copilot-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-1280px-copilot-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-1280px-copilot-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  24) a11y.demo.js:22:9 › axe dark 1280px › investigations has no axe violations ───────────────────
+
+    Error: axe violations on investigations (dark, 1280px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-1280-3a1e8-tions-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-1280-3a1e8-tions-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-1280-3a1e8-tions-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  25) a11y.demo.js:22:9 › axe dark 360px › payments has no axe violations ──────────────────────────
+
+    Error: axe violations on payments (dark, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-360px-payments-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-360px-payments-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-360px-payments-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  26) a11y.demo.js:22:9 › axe dark 360px › ledger has no axe violations ────────────────────────────
+
+    Error: axe violations on ledger (dark, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-360px-ledger-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-360px-ledger-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-360px-ledger-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  27) a11y.demo.js:22:9 › axe dark 360px › reconciliation has no axe violations ────────────────────
+
+    Error: axe violations on reconciliation (dark, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-360p-5e4a1-ation-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-360p-5e4a1-ation-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-360p-5e4a1-ation-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  28) a11y.demo.js:22:9 › axe dark 360px › webhooks has no axe violations ──────────────────────────
+
+    Error: axe violations on webhooks (dark, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-360px-webhooks-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-360px-webhooks-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-360px-webhooks-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  29) a11y.demo.js:22:9 › axe dark 360px › api-keys has no axe violations ──────────────────────────
+
+    Error: axe violations on api-keys (dark, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-360px-api-keys-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-360px-api-keys-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-360px-api-keys-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  30) a11y.demo.js:22:9 › axe dark 360px › checkout has no axe violations ──────────────────────────
+
+    Error: axe violations on checkout (dark, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-360px-checkout-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-360px-checkout-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-360px-checkout-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  31) a11y.demo.js:22:9 › axe dark 360px › copilot has no axe violations ───────────────────────────
+
+    Error: axe violations on copilot (dark, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-360px-copilot-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-360px-copilot-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-360px-copilot-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  32) a11y.demo.js:22:9 › axe dark 360px › investigations has no axe violations ────────────────────
+
+    Error: axe violations on investigations (dark, 360px)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "moderate region: All page content should be contained by landmarks (1 nodes)",
+    + ]
+
+      29 |             violations.map((v) => `${v.impact} ${v.id}: ${v.help} (${v.nodes.length} nodes)`),
+      30 |             `axe violations on ${slug} (${theme}, ${width}px)`,
+    > 31 |           ).toEqual([]);
+         |             ^
+      32 |         });
+      33 |       }
+      34 |     });
+        at c:\MyCode\AI-Fintech\e2e\a11y.demo.js:31:13
+
+    Error Context: test-results\a11y.demo.js-axe-dark-360p-7ce81-tions-has-no-axe-violations\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y.demo.js-axe-dark-360p-7ce81-tions-has-no-axe-violations\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y.demo.js-axe-dark-360p-7ce81-tions-has-no-axe-violations\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  32 failed
+    a11y.demo.js:22:9 › axe light 1280px › payments has no axe violations ──────────────────────────
+    a11y.demo.js:22:9 › axe light 1280px › ledger has no axe violations ────────────────────────────
+    a11y.demo.js:22:9 › axe light 1280px › reconciliation has no axe violations ────────────────────
+    a11y.demo.js:22:9 › axe light 1280px › webhooks has no axe violations ──────────────────────────
+    a11y.demo.js:22:9 › axe light 1280px › api-keys has no axe violations ──────────────────────────
+    a11y.demo.js:22:9 › axe light 1280px › checkout has no axe violations ──────────────────────────
+    a11y.demo.js:22:9 › axe light 1280px › copilot has no axe violations ───────────────────────────
+    a11y.demo.js:22:9 › axe light 1280px › investigations has no axe violations ────────────────────
+    a11y.demo.js:22:9 › axe light 360px › payments has no axe violations ───────────────────────────
+    a11y.demo.js:22:9 › axe light 360px › ledger has no axe violations ─────────────────────────────
+    a11y.demo.js:22:9 › axe light 360px › reconciliation has no axe violations ─────────────────────
+    a11y.demo.js:22:9 › axe light 360px › webhooks has no axe violations ───────────────────────────
+    a11y.demo.js:22:9 › axe light 360px › api-keys has no axe violations ───────────────────────────
+    a11y.demo.js:22:9 › axe light 360px › checkout has no axe violations ───────────────────────────
+    a11y.demo.js:22:9 › axe light 360px › copilot has no axe violations ────────────────────────────
+    a11y.demo.js:22:9 › axe light 360px › investigations has no axe violations ─────────────────────
+    a11y.demo.js:22:9 › axe dark 1280px › payments has no axe violations ───────────────────────────
+    a11y.demo.js:22:9 › axe dark 1280px › ledger has no axe violations ─────────────────────────────
+    a11y.demo.js:22:9 › axe dark 1280px › reconciliation has no axe violations ─────────────────────
+    a11y.demo.js:22:9 › axe dark 1280px › webhooks has no axe violations ───────────────────────────
+    a11y.demo.js:22:9 › axe dark 1280px › api-keys has no axe violations ───────────────────────────
+    a11y.demo.js:22:9 › axe dark 1280px › checkout has no axe violations ───────────────────────────
+    a11y.demo.js:22:9 › axe dark 1280px › copilot has no axe violations ────────────────────────────
+    a11y.demo.js:22:9 › axe dark 1280px › investigations has no axe violations ─────────────────────
+    a11y.demo.js:22:9 › axe dark 360px › payments has no axe violations ────────────────────────────
+    a11y.demo.js:22:9 › axe dark 360px › ledger has no axe violations ──────────────────────────────
+    a11y.demo.js:22:9 › axe dark 360px › reconciliation has no axe violations ──────────────────────
+    a11y.demo.js:22:9 › axe dark 360px › webhooks has no axe violations ────────────────────────────
+    a11y.demo.js:22:9 › axe dark 360px › api-keys has no axe violations ────────────────────────────
+    a11y.demo.js:22:9 › axe dark 360px › checkout has no axe violations ────────────────────────────
+    a11y.demo.js:22:9 › axe dark 360px › copilot has no axe violations ─────────────────────────────
+    a11y.demo.js:22:9 › axe dark 360px › investigations has no axe violations ──────────────────────

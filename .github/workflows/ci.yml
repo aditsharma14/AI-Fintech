@@ -186,3 +186,17 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+  # Visual regression runs in the same Playwright image that generated the baselines, so fonts and rendering match.
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.65.2-noble
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: bash e2e/run-visual.sh "$GITHUB_WORKSPACE" --reporter=list,github
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: visual-diffs
+          path: e2e/test-results
+          if-no-files-found: ignore
