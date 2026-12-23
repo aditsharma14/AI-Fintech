@@ -23,6 +23,7 @@ async function disputed() {
     event('dispute.opened', {
       gatewayPaymentId: p.gatewayPaymentId,
       disputeId: `dp_${p.id}`,
+      currency: 'INR',
       amount: 40000,
     }),
   );

@@ -1,0 +1,9 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  23:21:42
+   Duration  1.70s (setup 64%, worker 17%, environment 9%, transform 4%, tests 4%, import 1%)
+

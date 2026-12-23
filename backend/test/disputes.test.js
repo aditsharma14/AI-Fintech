@@ -35,7 +35,12 @@ async function captured(amount = 100000) {
 const disputeEvent = (p, kind, amount, id) =>
   event(
     `dispute.${kind}`,
-    { gatewayPaymentId: p.gatewayPaymentId, disputeId: `dp_${p.gatewayPaymentId}`, amount },
+    {
+      gatewayPaymentId: p.gatewayPaymentId,
+      disputeId: `dp_${p.gatewayPaymentId}`,
+      currency: 'INR',
+      amount,
+    },
     id,
   );
 
@@ -145,7 +150,12 @@ describe('tenancy and old merchants', () => {
     const own = `dp_${a.payment.gatewayPaymentId}`;
     const quoting = event(
       'dispute.lost',
-      { gatewayPaymentId: b.payment.gatewayPaymentId, disputeId: own, amount: 20000 },
+      {
+        gatewayPaymentId: b.payment.gatewayPaymentId,
+        disputeId: own,
+        currency: 'INR',
+        amount: 20000,
+      },
       'e_x',
     );
     const res = await postWebhook(app, 'swiftpay', quoting);

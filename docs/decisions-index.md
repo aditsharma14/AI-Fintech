@@ -89,3 +89,4 @@ Every architecture decision record in [decisions.md](decisions.md), one line eac
 | D83 | The AI stays advisory, and that is a test                                                                       |
 | D84 | One capture check for every path, and a mismatch is held, not expired                                           |
 | D85 | A refund the gateway processed must match ours in amount and currency                                           |
+| D86 | Every path that changes money state applies the same gateway-fact checks                                        |

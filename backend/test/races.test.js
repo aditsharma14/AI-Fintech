@@ -89,6 +89,7 @@ describe('refund vs dispute', () => {
             event('dispute.opened', {
               gatewayPaymentId: p.gatewayPaymentId,
               disputeId: `dp_${i}_${p.id}`,
+              currency: 'INR',
               amount: A,
             }),
           ),

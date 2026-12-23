@@ -276,6 +276,7 @@ const base = [
           event('dispute.opened', {
             gatewayPaymentId: r.payment.gatewayPaymentId,
             disputeId: disputeId(r),
+            currency: 'INR',
             amount,
           }),
         );
@@ -305,6 +306,7 @@ const base = [
         event(`dispute.${kind}`, {
           gatewayPaymentId: r.payment.gatewayPaymentId,
           disputeId: disputeId(r),
+          currency: 'INR',
           amount,
         }),
       );

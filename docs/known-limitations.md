@@ -103,3 +103,9 @@ What this system does not do, why, what that risks, and what to do about it toda
 - **Reason:** a `refund_mismatch` exception leaves the refund unsettled and the amount reserved; nothing resolves it automatically.
 - **Risk:** the merchant balance stays reduced by the reservation until an operator acts.
 - **Workaround:** compare with the gateway dashboard, then cancel the reservation or settle by hand, and resolve the exception.
+
+## Reconciliation files carry no currency
+
+- **Reason:** the settlement file format (`SettlementRow`) has amounts but no currency column.
+- **Risk:** a settlement in another currency would be compared by amount only.
+- **Workaround:** every capture, refund and dispute is already currency-checked when it arrives (`docs/money-state-paths.md`); reconcile one gateway account per currency.

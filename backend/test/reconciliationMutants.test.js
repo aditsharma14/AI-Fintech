@@ -267,6 +267,7 @@ describe('transactions', () => {
         event('dispute.opened', {
           gatewayPaymentId: m.p.gatewayPaymentId,
           disputeId: `dp_${m.p.id}`,
+          currency: 'INR',
           amount: 5000,
         }),
       );
@@ -276,6 +277,7 @@ describe('transactions', () => {
         event('dispute.lost', {
           gatewayPaymentId: m.p.gatewayPaymentId,
           disputeId: `dp_${m.p.id}`,
+          currency: 'INR',
           amount: 5000,
         }),
       );
@@ -294,6 +296,7 @@ describe('transactions', () => {
       event('dispute.opened', {
         gatewayPaymentId: m.p.gatewayPaymentId,
         disputeId: `dp_${m.p.id}`,
+        currency: 'INR',
         amount: 5000,
       }),
     );
@@ -303,6 +306,7 @@ describe('transactions', () => {
       event('dispute.lost', {
         gatewayPaymentId: m.p.gatewayPaymentId,
         disputeId: `dp_${m.p.id}`,
+        currency: 'INR',
         amount: 5000,
       }),
     );
@@ -411,6 +415,7 @@ describe('chargeback lines', () => {
         event(`dispute.${kind}`, {
           gatewayPaymentId: m.p.gatewayPaymentId,
           disputeId,
+          currency: 'INR',
           amount: 40000,
         }),
       );

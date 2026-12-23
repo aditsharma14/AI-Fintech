@@ -348,7 +348,12 @@ describe('lost disputes in the settlement (D71)', () => {
       await postWebhook(
         app,
         'swiftpay',
-        event(`dispute.${kind}`, { gatewayPaymentId: p.gatewayPaymentId, disputeId, amount }),
+        event(`dispute.${kind}`, {
+          gatewayPaymentId: p.gatewayPaymentId,
+          disputeId,
+          currency: 'INR',
+          amount,
+        }),
       );
     }
     return { ...m, p, disputeId };

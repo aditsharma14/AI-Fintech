@@ -4,7 +4,7 @@ import { Payment } from '../models/payment.js';
 import * as ledgerService from './ledgerService.js';
 
 /** @typedef {import('mongoose').ClientSession} Session */
-/** @typedef {{ _id: unknown, merchantId: unknown, gateway: string, status: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, disputedAmount?: number | null }} PaymentDoc */
+/** @typedef {{ _id: unknown, merchantId: unknown, gateway: string, status: string, currency?: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, disputedAmount?: number | null }} PaymentDoc */
 /** @typedef {{ status: 'processed' | 'deferred' | 'ignored', note?: string, merchantId?: unknown }} Outcome */
 
 const HOLDABLE = ['captured', 'partially_refunded', 'refunded'];
@@ -20,10 +20,15 @@ const book = (payment, session, { lines, key }) =>
     session,
   });
 
-/** Why this dispute.opened cannot be booked now, or null. @param {{ disputeId?: unknown, amount?: unknown }} data @param {PaymentDoc} payment @returns {{ status: 'deferred' | 'ignored', note: string } | null} */
+/** @param {{ currency?: unknown }} data @param {PaymentDoc} payment Same rule as a capture: a missing or different currency is a mismatch, never a pass. */
+const wrongCurrency = (data, payment) => data.currency !== (payment.currency ?? 'INR');
+
+/** Why this dispute.opened cannot be booked now, or null. @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @returns {{ status: 'deferred' | 'ignored', note: string } | null} */
 function openProblem(data, payment) {
   if (typeof data.disputeId !== 'string' || !isPaise(data.amount))
     return { status: 'ignored', note: 'anomaly:dispute_malformed' };
+  if (wrongCurrency(data, payment))
+    return { status: 'ignored', note: 'anomaly:dispute_currency_mismatch' };
   if (payment.status === 'pending' || payment.status === 'created')
     return { status: 'deferred', note: 'dispute_before_capture' };
   if (!HOLDABLE.includes(payment.status))
@@ -33,7 +38,7 @@ function openProblem(data, payment) {
   return null;
 }
 
-/** dispute.opened: Dr merchant_balance / Cr disputes_held. @param {{ disputeId?: unknown, amount?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
+/** dispute.opened: Dr merchant_balance / Cr disputes_held. @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
 export async function onOpened(data, payment, session) {
   const merchantId = payment.merchantId;
   const problem = openProblem(data, payment);
@@ -71,7 +76,7 @@ export async function onOpened(data, payment, session) {
 
 /**
  * dispute.won (hold released) or dispute.lost (hold given to the cardholder via the gateway).
- * @param {'won' | 'lost'} to @param {{ disputeId?: unknown, amount?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>}
+ * @param {'won' | 'lost'} to @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>}
  */
 export async function onClosed(to, data, payment, session) {
   const merchantId = payment.merchantId;
@@ -84,6 +89,8 @@ export async function onClosed(to, data, payment, session) {
     return { status: 'deferred', note: 'dispute_before_open', merchantId };
   if (existing.amount !== data.amount)
     return { status: 'ignored', note: 'anomaly:dispute_amount_mismatch', merchantId };
+  if (wrongCurrency(data, payment))
+    return { status: 'ignored', note: 'anomaly:dispute_currency_mismatch', merchantId };
   // Legal transitions: only opened -> won | lost. The conditional update is what makes two racing closes safe.
   const closed = await Dispute.findOneAndUpdate(
     { _id: existing._id, status: 'opened' },

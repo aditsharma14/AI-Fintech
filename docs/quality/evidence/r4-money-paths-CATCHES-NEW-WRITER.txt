@@ -1,0 +1,40 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+ ❯ test/moneyPaths.test.js (1 test | 1 failed) 19ms
+   ❯ money state writers (1)
+     × lists exactly the files that call transition, post to the ledger or settle a refund 18ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/moneyPaths.test.js > money state writers > lists exactly the files that call transition, post to the ledger or settle a refund
+AssertionError: expected [ Array(7) ] to deeply equal [ …(6) ]
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[33m@@ -1,6 +1,7 @@[39m
+[2m  [[22m
+[31m+   "backend/src/lib/tmpWriter.js",[39m
+[2m    "backend/src/services/disputeService.js",[22m
+[2m    "backend/src/services/paymentService.js",[22m
+[2m    "backend/src/services/reconciliationService.js",[22m
+[2m    "backend/src/services/refundService.js",[22m
+[2m    "backend/src/services/settlementService.js",[22m
+
+ ❯ test/moneyPaths.test.js:39:40
+     37|     ];
+     38|     expect(found.filter((f) => entry.includes(f))).toEqual([]);
+     39|     expect([...new Set(found)].sort()).toEqual([...listed].sort());
+       |                                        ^
+     40|   });
+     41| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  23:21:38
+   Duration  1.55s (setup 59%, worker 21%, environment 9%, tests 5%, transform 4%, import 2%)
+
