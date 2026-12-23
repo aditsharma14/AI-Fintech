@@ -38,6 +38,8 @@ const schema = z.object({
   RL_API_MERCHANT_LIMIT: z.coerce.number().int().default(3000),
   // Refresh and logout take only a cookie, so they are limited per IP (generous: many users can share one address).
   RL_SESSION_IP_LIMIT: z.coerce.number().int().default(600),
+  // Hard ceiling on one request (ms); a hung database answers 503 at this point instead of holding the socket forever.
+  REQUEST_TIMEOUT_MS: z.coerce.number().int().default(30000),
   RL_API_WINDOW_SECONDS: z.coerce.number().int().default(60),
   RL_WEBHOOK_GATEWAY_LIMIT: z.coerce.number().int().default(6000),
   RL_WEBHOOK_WINDOW_SECONDS: z.coerce.number().int().default(60),

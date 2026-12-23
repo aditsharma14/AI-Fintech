@@ -39,6 +39,7 @@ describe('demo API conforms to the OpenAPI document', () => {
     await call('POST', '/auth/login', { email: 'a@b.co', password: 'password-1' });
     await call('POST', '/auth/refresh');
     await call('GET', '/health');
+    await call('GET', '/ready');
 
     const list = await call('GET', '/payments', undefined, { limit: '5' });
     expect(list.body.data).toHaveLength(5);

@@ -183,4 +183,5 @@ export const evidencePack = z.object({
 });
 export const evidencePackExport = evidencePack.extend({ markdown: z.string() });
 export const health = z.object({ status: z.string() });
+export const ready = z.object({ status: z.string(), mongo: z.string() });
 export const webhookReceipt = z.object({ duplicate: z.boolean(), status: z.string() });

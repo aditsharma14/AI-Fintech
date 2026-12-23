@@ -55,6 +55,7 @@ const ROUTES = [
   ['POST', /^\/auth\/refresh$/, (c) => h.auth.session(c)],
   ['POST', /^\/auth\/logout$/, h.auth.logout],
   ['GET', /^\/health$/, h.auth.health],
+  ['GET', /^\/ready$/, h.auth.ready],
   ['GET', /^\/payments$/, h.payments.list],
   ['GET', new RegExp(`^/payments/${ID}$`), h.payments.get],
   ['POST', /^\/orders$/, h.payments.createOrder],

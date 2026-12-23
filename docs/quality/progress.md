@@ -40,3 +40,8 @@ Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 - `npx vitest run` sometimes reports "failed to find the runner" for every file; re-running works. Single-file runs always fail. Piping the output into `head` also breaks it. Use a redirect to a file.
 - Many full runs in a row exhaust Windows ephemeral ports (`EADDRINUSE`); wait about 90 s. One such run was discarded, not counted as evidence.
 - Under load, one run each showed `refunds.test.js > 50 concurrent refunds ... refunded` failing (8000 paise left pending) and `investigations.test.js` ECONNRESET; both passed on re-run. Not understood: if it recurs on CI it is a real finding.
+
+## Phase 4 (in progress)
+
+- Done: 503 + Retry-After mapping, `/ready`, request deadline (D75). Evidence: `evidence/p4-unavailable-*.txt`.
+- Next: clear startup failure, graceful shutdown (API + worker scheduler), backup/restore drill, three failure drills with postmortems.

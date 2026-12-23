@@ -3,6 +3,23 @@ import { AppError, RateLimitedError } from '../lib/errors.js';
 import { fail } from '../lib/envelope.js';
 import { logger } from '../lib/logger.js';
 
+/** Server codes that mean "the database cannot serve this right now": shutdown, step-down, not primary, max-time expired. */
+const TRANSIENT_CODES = new Set([50, 91, 189, 10107, 11600, 13435, 13436]);
+const OUTAGE_NAMES = new Set([
+  'MongoNetworkError',
+  'MongoNetworkTimeoutError',
+  'MongoServerSelectionError',
+  'MongoTopologyClosedError',
+  'MongoNotConnectedError',
+]);
+
+/** True when the error says Mongo is unreachable or temporarily unwritable (a retry later can succeed). @param {any} err */
+export function isDatabaseOutage(err) {
+  if (!err) return false;
+  if (OUTAGE_NAMES.has(err.name)) return true;
+  return err.name === 'MongoServerError' && TRANSIENT_CODES.has(err.code);
+}
+
 /** @type {import('express').ErrorRequestHandler} */
 export function errorHandler(err, _req, res, _next) {
   if (err instanceof AppError) {
@@ -17,6 +34,15 @@ export function errorHandler(err, _req, res, _next) {
   }
   if (err?.type === 'entity.parse.failed') {
     res.status(400).json(fail('INVALID_JSON', 'Request body is not valid JSON'));
+    return;
+  }
+  // A database outage is the client's cue to retry, not an application bug; the message hides host details.
+  if (isDatabaseOutage(err)) {
+    logger.warn({ err: { name: err.name, code: err.code } }, 'database unavailable');
+    res.set('Retry-After', '5');
+    res
+      .status(503)
+      .json(fail('SERVICE_UNAVAILABLE', 'Service temporarily unavailable, retry shortly'));
     return;
   }
   // Unknown errors may carry internals, so the client only sees a generic message.

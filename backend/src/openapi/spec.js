@@ -68,6 +68,16 @@ export const OPERATIONS = [
     data: s.health,
   },
   {
+    method: 'get',
+    path: '/ready',
+    id: 'getReady',
+    tag: 'System',
+    summary: 'Readiness check (Mongo answers); 503 with Retry-After when it does not',
+    public: true,
+    data: s.ready,
+    notes: 'Answers 503 NOT_READY when the database is unreachable.',
+  },
+  {
     method: 'post',
     path: '/auth/register',
     id: 'register',

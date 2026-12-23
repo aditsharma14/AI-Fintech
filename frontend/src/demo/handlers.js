@@ -73,6 +73,7 @@ export const auth = {
   session: ({ db }, status = 200) => ok(session(db), status),
   logout: () => ok({ loggedOut: true }),
   health: () => ok({ status: 'ok' }),
+  ready: () => ok({ status: 'ready', mongo: 'ok' }),
 };
 
 export const payments = {

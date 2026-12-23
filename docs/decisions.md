@@ -517,3 +517,19 @@ Context: keys were all-powerful developers, a leaked key or secret could not be 
 **Why inside the transaction.** The check reads in the same snapshot the change commits against, so a revoke that completed before the change began is always seen. A revoke that commits after the change began is ordered after it, which is a legal outcome (the change was authorised when it started).
 **Not covered.** Order and payment creation, reconciliation resolve and investigation decisions still trust the authentication at the start of the request; they either move no money by themselves (order, payment creation: the customer pays) or their effect is bounded by the refund path they call. Read endpoints are not rechecked, so a revoked credential can still complete a read that began before the revoke. Webhook-driven refunds have no actor.
 **Proof.** `actorRecheck.test.js`: revoked, expired, other-merchant key, demoted, removed user, and the admin path; and a 50-run race of a key refunding while it is revoked (every run: a 202 left exactly one refund, a 401 left none, balanced ledger; after the revoke, the key is refused). Races in `races.test.js`.
+
+## D75: Database outages are 503 with Retry-After, with a readiness probe and a request deadline
+
+Status: accepted (Phase 4).
+
+Problem: a Mongo network error, a failed server selection or a primary step-down came back as 500 `INTERNAL`, which clients cannot tell from a bug, and a hung query held the socket open with no limit.
+
+Decision:
+
+- `errorHandler` maps Mongo network and selection errors and the transient server codes (50, 91, 189, 10107, 11600, 13435, 13436) to 503 `SERVICE_UNAVAILABLE` with `Retry-After: 5`. A duplicate-key error (11000) is not an outage and stays a 500. The message names no host.
+- `GET /api/v1/ready` pings Mongo with a 2 s limit and answers 200 or 503 `NOT_READY`. `/health` stays pure liveness, so an orchestrator restarts a dead process but only stops routing to one that cannot reach Mongo.
+- `deadline` middleware answers 503 `REQUEST_TIMEOUT` with `Retry-After` after `REQUEST_TIMEOUT_MS` (default 30 s). The payment event stream is exempt.
+
+Limit: the deadline answers the client; it does not cancel the database work already started. A write that was in flight when the deadline fired may still commit, which is why every write has an Idempotency-Key and the client can retry safely.
+
+Proof: `backend/test/unavailable.test.js`; failing run `docs/quality/evidence/p4-unavailable-FAILING.txt`, passing run `p4-unavailable-PASSING.txt`.

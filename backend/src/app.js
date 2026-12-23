@@ -25,6 +25,7 @@ import { createMetricsRouter } from './routes/metrics.js';
 import { observeHttp } from './lib/metrics.js';
 import { tracing } from './lib/trace.js';
 import { cors, securityHeaders } from './middleware/securityHeaders.js';
+import { deadline } from './middleware/deadline.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './lib/errors.js';
 
@@ -54,6 +55,7 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
     });
     next();
   });
+  app.use(deadline(config));
   app.use(securityHeaders(config), cors(config));
   // Only trust X-Forwarded-For when a known proxy sets it; otherwise clients could pick their own rate-limit key.
   app.set(
