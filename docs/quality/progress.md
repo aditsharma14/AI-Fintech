@@ -71,3 +71,7 @@ Not started. Order of work: finish Phase 3, then 2, 4, 7, 6, 5, 8, 9.
 
 - AI safety matrix, exact data flow (`docs/ai-data-flow.md`), foreign ids scrubbed from AI text, synthetic-label test, UI label (D83).
 - Phase 7 additions: coverage gate over all src (D82), Schemathesis in CI (found: compose api had no AI_URL, so Copilot, investigations and evidence packs were 503 in the stack; fixed). Stryker floors for new files: the local dry run timed out twice while other work was running; add the files to `backend/stryker.config.json` and let the scheduled mutation workflow measure them.
+
+## Phase 1 crash pairs (backend/test/crashPairs.test.js)
+
+Dies after each of the 5 write steps in capture and each of the 4 in refund settlement; 9 tests. No defect found: all passed on the first run (`evidence/p1-crash-pairs-PASSING.txt`). The injection is proven live because each test first asserts the webhook answered 5xx and the books are unchanged. Settlement here means refund settlement (settlementService); there is no separate payout batch.
