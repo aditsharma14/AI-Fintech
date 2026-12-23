@@ -1,0 +1,151 @@
+Schemathesis v4.36.5
+--------------------
+
+ ?  Loaded specification from http://localhost:3000/api/v1/openapi.json (in
+ 1.13s)
+
+     Base URL:         http://localhost:3000/api/v1
+     Specification:    Open API 3.1.0
+     Operations:       36 selected / 36 total
+
+ ?  API capabilities:
+
+     Supports NULL byte in headers:                            ?
+     Accepts backslash and control characters in URL paths:    ?
+
+ ?   Examples (in 0.05s)
+
+     ?  36 skipped
+
+ ?  Coverage (in 43.75s)
+
+     ? 34 passed  ?  2 failed
+
+ ?  Fuzzing (in 31.86s)
+
+     ? 34 passed  ?  2 failed
+
+ ?  Stateful (in 8.36s)
+
+     Scenarios:    35
+     API Links:    10 covered / 62 selected / 62 total (62 inferred)
+
+     ? 33 passed  ? 2 failed
+
+=================================== FAILURES ===================================
+______________________________ POST /copilot/ask _______________________________
+1. Test Case ID: bHtEL7
+
+- ST101 Server error
+
+[503] Service Unavailable:
+
+    `{"success":false,"data":null,"error":{"code":"COPILOT_UNAVAILABLE","message":"The assistant is unavailable right now"},"meta":{}}`
+
+Reproduce with:
+
+    curl -X POST -H 'Authorization: [Filtered]' -H 'Content-Type: application/json' -d '{"question": "000"}' http://localhost:3000/api/v1/copilot/ask
+
+    st replay bHtEL7
+
+_____________________________ POST /evidence-packs _____________________________
+1. Test Case ID: 1ICNHG
+
+- ST101 Server error
+
+[503] Service Unavailable:
+
+    `{"success":false,"data":null,"error":{"code":"EVIDENCE_UNAVAILABLE","message":"The evidence assistant is unavailable right now"},"meta":{}}`
+
+Reproduce with:
+
+    curl -X POST -H 'Authorization: [Filtered]' -H 'Content-Type: application/json' -d '{"paymentId": "6b2bae35643767c4092c8dcc", "reason": "general"}' http://localhost:3000/api/v1/evidence-packs
+
+    st replay 1ICNHG
+
+________________________________ Stateful tests ________________________________
+1. Test Case ID: wSEuYw
+
+- ST101 Server error
+
+[502] Bad Gateway:
+
+    `{"success":false,"data":null,"error":{"code":"GATEWAY_ERROR","message":"Payment gateway unavailable"},"meta":{}}`
+
+Reproduce with:
+
+    curl -X POST -H 'Authorization: [Filtered]' -H 'Content-Type: application/json' -d '{"gateway": "flakypay", "riskContext": {"customerIp": "\ud820\ude1c", "deviceId": "3\u00ca=X/\u009d\u009b", "cardToken": "[Filtered]"}}' http://localhost:3000/api/v1/orders/6b2bae4a643767c4092c8e09/payments
+
+    st replay wSEuYw
+
+=================================== WARNINGS ===================================
+
+Authentication failed: 2 operations returned only 401/403 responses
+
+401 Unauthorized (2 operations):
+  - POST /auth/login
+  - POST /auth/refresh
+
+? Ensure valid authentication credentials are set via `--auth` or `-H`
+
+Rate limited: 1 operation mostly returned 429 Too Many Requests, leaving the logic behind them untested
+
+  - POST /auth/register
+
+? Send requests no faster than the API allows with `--rate-limit`, e.g. `--rate-limit=100/m`
+
+Missing test data: 8 operations repeatedly returned 404 Not Found, preventing tests from reaching your API's core logic
+
+Reachable via links, but stateful testing never reached them (3 operations):
+  - GET /evidence-packs/{id}
+  - PATCH /evidence-packs/{id}
+  - POST /reconciliation/exceptions/{id}/resolve
+
+? Raise `phases.stateful.max-steps` or run longer so stateful testing reaches these operations
+
+Reached via links, but the linked data was not usable (5 operations):
+  - POST /evidence-packs/{id}/export
+  - POST /investigations
+  - POST /investigations/{id}/decision
+  - POST /payments/{id}/refunds
+  - POST /webhook-deliveries/{id}/redeliver
+
+? Check the operations that create this data - their responses do not yield usable identifiers
+
+Schema validation mismatch: 3 operations mostly rejected generated data due to validation errors, indicating schema constraints don't match API validation
+
+  - POST /payments/{id}/refunds
+  - POST /webhook-deliveries/{id}/redeliver
+  - POST /webhooks/{gateway}
+
+? Check your schema constraints - API validation may be stricter than documented
+
+=================================== SUMMARY ====================================
+
+API Operations:
+  Selected: 36/36
+  Tested: 36
+
+Test Phases:
+  ?  Examples
+  ? Coverage
+  ? Fuzzing
+  ? Stateful
+
+Failures:
+  ? ST101 Server error: 3
+
+For more information, run `st explain ST101`.
+
+Warnings:
+  ?? Authentication failed: 2 operations returned only 401/403 responses
+  ?? Rate limited: 1 operation mostly returned 429 responses
+  ?? Missing test data: 8 operations repeatedly returned 404 responses
+  ?? Schema validation mismatch: 3 operations mostly rejected generated data
+
+Test cases:
+  2017 generated, 3 found 3 unique failures, 5 skipped
+
+Seed: 44318887021213828110579416872012435001
+
+======================= 3 failures, 4 warnings in 84.30s =======================

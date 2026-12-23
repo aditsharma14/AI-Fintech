@@ -40,6 +40,8 @@ services:
   api:
     build: ./backend
     environment:
+      AI_URL: http://toxiproxy:15000 # without this the Copilot, investigations and evidence packs answered 503 in the compose stack
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
       MONGO_URL: mongodb://aegisapp:${MONGO_APP_PASSWORD:-dev-app-password}@mongo:27017/aegis?replicaSet=rs0&authSource=admin
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please}
       SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-dev-only-secrets-encryption-key-change-me}

@@ -36,6 +36,8 @@ services:
     cap_drop: ['ALL']
     security_opt: ['no-new-privileges:true']
     environment:
+      AI_URL: http://ai:5000 # without this the Copilot, investigations and evidence packs answered 503 in the compose stack
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
       MONGO_URL: mongodb://aegisapp:${MONGO_APP_PASSWORD:-dev-app-password}@mongo:27017/aegis?replicaSet=rs0&authSource=admin
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please}
       SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-dev-only-secrets-encryption-key-change-me}
@@ -49,6 +51,7 @@ services:
       RL_SESSION_IP_LIMIT: ${RL_SESSION_IP_LIMIT:-600}
       RL_LOGIN_IP_LIMIT: ${RL_LOGIN_IP_LIMIT:-50}
       RL_REGISTER_IP_LIMIT: ${RL_REGISTER_IP_LIMIT:-20}
+      RL_LOGIN_EMAIL_IP_LIMIT: ${RL_LOGIN_EMAIL_IP_LIMIT:-10}
       METRICS_TOKEN: ${METRICS_TOKEN:-dev-metrics-token} # must match docker/prometheus.yml
       TRUST_PROXY: '1' # nginx (web) overwrites X-Forwarded-For; publishing :3000 directly would let a client spoof it
     depends_on:

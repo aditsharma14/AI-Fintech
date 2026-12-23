@@ -1,0 +1,90 @@
+Schemathesis v4.36.5
+--------------------
+
+ ?  Loaded specification from http://localhost:3000/api/v1/openapi.json (in
+ 0.97s)
+
+     Base URL:         http://localhost:3000/api/v1
+     Specification:    Open API 3.1.0
+     Operations:       36 selected / 36 total
+
+ ?  API capabilities:
+
+     Supports NULL byte in headers:                            ?
+     Accepts backslash and control characters in URL paths:    ?
+
+ ?   Examples (in 0.05s)
+
+     ?  36 skipped
+
+ ?  Coverage (in 47.12s)
+
+     ? 36 passed
+
+ ?  Fuzzing (in 36.10s)
+
+     ? 36 passed
+
+ ?  Stateful (in 7.54s)
+
+     Scenarios:    29
+     API Links:    9 covered / 62 selected / 62 total (62 inferred)
+
+     ? 29 passed
+
+=================================== WARNINGS ===================================
+
+Authentication failed: 2 operations returned only 401/403 responses
+
+401 Unauthorized (2 operations):
+  - POST /auth/login
+  - POST /auth/refresh
+
+? Ensure valid authentication credentials are set via `--auth` or `-H`
+
+Missing test data: 5 operations repeatedly returned 404 Not Found, preventing tests from reaching your API's core logic
+
+Reachable via links, but stateful testing never reached it:
+  - POST /reconciliation/exceptions/{id}/resolve
+
+? Raise `phases.stateful.max-steps` or run longer so stateful testing reaches these operations
+
+Reached via links, but the linked data was not usable (4 operations):
+  - POST /investigations
+  - POST /investigations/{id}/decision
+  - POST /payments/{id}/refunds
+  - POST /webhook-deliveries/{id}/redeliver
+
+? Check the operations that create this data - their responses do not yield usable identifiers
+
+Schema validation mismatch: 3 operations mostly rejected generated data due to validation errors, indicating schema constraints don't match API validation
+
+  - POST /payments/{id}/refunds
+  - POST /webhook-deliveries/{id}/redeliver
+  - POST /webhooks/{gateway}
+
+? Check your schema constraints - API validation may be stricter than documented
+
+=================================== SUMMARY ====================================
+
+API Operations:
+  Selected: 36/36
+  Tested: 36
+
+Test Phases:
+  ?  Examples
+  ? Coverage
+  ? Fuzzing
+  ? Stateful
+
+Warnings:
+  ?? Authentication failed: 2 operations returned only 401/403 responses
+  ?? Missing test data: 5 operations repeatedly returned 404 responses
+  ?? Schema validation mismatch: 3 operations mostly rejected generated data
+
+Test cases:
+  2106 generated, 2106 passed
+
+Seed: 180819656126912521119339726673461533781
+
+============================= 3 warnings in 91.03s =============================
