@@ -1,0 +1,27 @@
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+ ❯ test/copilotValidation.test.js (5 tests | 3 failed) 1134ms
+   ❯ the question limits agree with the AI service (5)
+     × a control character that Python strips is refused with 400, and the AI is not asked 249ms
+     × a NEL that Python strips is refused with 400, and the AI is not asked 64ms
+     × only separators is refused with 400, and the AI is not asked 62ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/copilotValidation.test.js > the question limits agree with the AI service > a control character that Python strips is refused with 400, and the AI is not asked
+ FAIL  test/copilotValidation.test.js > the question limits agree with the AI service > a NEL that Python strips is refused with 400, and the AI is not asked
+ FAIL  test/copilotValidation.test.js > the question limits agree with the AI service > only separators is refused with 400, and the AI is not asked
+AssertionError: expected 503 to be 400 // Object.is equality
+[32m- Expected[39m
+[31m+ Received[39m
+[32m- 400[39m
+[31m+ 503[39m
+ ❯ test/copilotValidation.test.js:48:24
+     46|       .set({ Authorization: `Bearer ${m.token}` })
+     47|       .send({ question });
+     48|     expect(res.status).toBe(400);
+       |                        ^
+     49|     expect(res.body.error.code).toBe('VALIDATION_ERROR');
+     50|     expect(asked).toBe(0);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+   Start at  20:44:59
+   Duration  4.98s (import 40%, tests 33%, transform 12%, setup 10%, worker 3%, environment 2%)

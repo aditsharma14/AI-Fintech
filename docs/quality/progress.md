@@ -90,3 +90,7 @@ Dies after each of the 5 write steps in capture and each of the 4 in refund sett
 ## Phase 7 mutation, round 1 result (run 51349949181, honest)
 
 First full run over the new scope scored 84.16 % overall; under the 90 floor: secretBox 72.9, shutdown 67.7, idempotency 76.5, actorGuard 81.3, disputeService 82.3, paymentService 69.7, reconciliationService 74.6, webhookService 85.8, outboxDispatcher 74.5, scheduler 81.1. Not lowered: tests are being added for the survivors (secretBoxUnit, shutdownMutants, actorGuardUnit, idempotencyMutants, outboxDispatcherMutants so far).
+
+## Defect found by Schemathesis (CI run 51349944571), fixed test-first
+
+`POST /copilot/ask` with `{"question": "00\u001f"}` returned 503. Cause: Express trimmed with JavaScript `trim()` and accepted it; the AI service strips with Python `strip()` (which also removes `\x1c-\x1f` and NEL), saw 2 characters, answered 400, and we mapped any AI failure to 503. Two validators disagreed. Fix: the schema also measures with Python's strip rule, so the request is a 400 before the AI is asked. Evidence: `p7-copilot-validation-FAILING.txt` / `-PASSING.txt`, test `copilotValidation.test.js`. Reproduced locally with the CI seed 97147717815173231578717644993450210695 against the compose stack.
