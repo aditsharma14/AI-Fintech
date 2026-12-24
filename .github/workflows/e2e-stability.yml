@@ -24,6 +24,7 @@ jobs:
           echo "RL_REGISTER_IP_LIMIT=5000" >> "$GITHUB_ENV"
           echo "RL_LOGIN_IP_LIMIT=5000" >> "$GITHUB_ENV"
           echo "RL_PASSWORD_IP_LIMIT=5000" >> "$GITHUB_ENV"
+          echo "RL_SESSION_IP_LIMIT=100000" >> "$GITHUB_ENV"
           for gw in SWIFTPAY FLAKYPAY UPISLOW; do
             echo "WEBHOOK_SECRET_$gw=whsec_ci_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           done
