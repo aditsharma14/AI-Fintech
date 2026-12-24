@@ -64,17 +64,6 @@ export const blocksRefunds = async (merchantId, paymentId, session) =>
     }).session(session ?? null),
   );
 
-/** Is an exception of this reason open for the item? @param {unknown} merchantId @param {HoldReason} reason @param {string} reference @param {import('mongoose').ClientSession} [session] */
-export const hasOpen = async (merchantId, reason, reference, session) =>
-  Boolean(
-    await ReconException.exists({
-      merchantId: new mongoose.Types.ObjectId(String(merchantId)),
-      reason,
-      reference,
-      status: 'open',
-    }).session(session ?? null),
-  );
-
 /**
  * Closes the open exception of a reason for an item, because the situation resolved itself; one write, in the caller's transaction.
  * @param {{ merchantId: unknown, reason: HoldReason, reference: string, outcome: string, note: string }} what @param {import('mongoose').ClientSession} session
