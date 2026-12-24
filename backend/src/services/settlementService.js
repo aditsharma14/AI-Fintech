@@ -16,6 +16,9 @@ import { transition } from './paymentStateMachine.js';
 /** @typedef {{ _id: unknown, merchantId: unknown, orderId: unknown, gateway?: string, status?: string, currency?: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, captureHold?: unknown, captureOutcome?: string | null }} PaymentDoc */
 /** @typedef {{ amount?: unknown, currency?: unknown }} Observed what the gateway says it charged */
 
+/** The currency of a payment; one that never recorded it is in rupees. @param {{ currency?: string }} p */
+const currencyOf = (p) => p.currency ?? 'INR';
+
 /**
  * The one capture check (ADR D84): the gateway's amount and currency must equal ours. A missing value is a mismatch, not a pass.
  * @param {PaymentDoc} p @param {Observed} seen @returns {string | null} what differs, or null
@@ -149,8 +152,10 @@ export const close = (p, to, reason, session) =>
   transition(String(p.merchantId), String(p._id), to, { reason, session });
 
 /** What the exception says when the gateway reports a refund again under another id or with other figures. */
+// Stryker disable StringLiteral: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned word for word by webhookHolds.test.js and r9ExternalRefund.test.js
 export const REPEATED_NOTE =
   'the gateway reports this refund again with another id or other figures: it may have refunded twice';
+// Stryker restore StringLiteral
 
 /**
  * A second gateway refund id under one of our refunds gets a review of its own (a refund booked once per gateway id), whatever the first one did.
@@ -165,13 +170,13 @@ async function openRepeated(
   await exceptions.openOnce(
     {
       merchantId: p.merchantId,
-      gateway: p.gateway ?? 'unknown',
+      gateway: String(p.gateway),
       reason: 'refund_repeated',
       reference: `${refundId}:${gatewayRef}`,
       paymentId: p._id,
       gatewayRef,
       expected,
-      expectedCurrency: p.currency ?? 'INR',
+      expectedCurrency: currencyOf(p),
       actual,
       actualCurrency,
       note: REPEATED_NOTE,
@@ -202,7 +207,7 @@ async function holdRefund(p, { refundId, expected, difference, seen, gatewayRefu
       reason: 'refund_mismatch',
       reference: refundId,
       expected,
-      expectedCurrency: p.currency ?? 'INR',
+      expectedCurrency: currencyOf(p),
       actual,
       actualCurrency,
       gatewayRef: gatewayRefundId,
@@ -223,9 +228,9 @@ async function holdRefund(p, { refundId, expected, difference, seen, gatewayRefu
  * @returns {Promise<number>} the amount to book
  */
 async function assertBookable(p, gw, ownRefundId, session) {
-  if (gw.currency !== (p.currency ?? 'INR'))
+  if (gw.currency !== currencyOf(p))
     throw conflict(
-      `The gateway refunded in ${String(gw.currency ?? 'an unknown currency')}, the payment is in ${p.currency ?? 'INR'}: it cannot be booked here`,
+      `The gateway refunded in ${String(gw.currency ?? 'an unknown currency')}, the payment is in ${currencyOf(p)}: it cannot be booked here`,
       'REFUND_CURRENCY_MISMATCH',
     );
   if (typeof gw.amount !== 'number' || !Number.isSafeInteger(gw.amount) || gw.amount < 1)
@@ -292,7 +297,7 @@ export async function rebookReleasedRefund(p, refund, gw, session) {
     now,
     { refundId, amount, gatewayRefundId: gw.gatewayRefundId },
     session,
-    { amount, currency: now.currency ?? 'INR' },
+    { amount, currency: currencyOf(now) },
   );
 }
 
@@ -317,7 +322,7 @@ export async function bookExternalRefund(p, gw, session) {
     now,
     { refundId: String(refund._id), amount, gatewayRefundId: gw.gatewayRefundId },
     session,
-    { amount, currency: now.currency ?? 'INR' },
+    { amount, currency: currencyOf(now) },
   );
 }
 
