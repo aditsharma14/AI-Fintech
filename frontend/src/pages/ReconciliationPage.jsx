@@ -54,11 +54,13 @@ const OUTCOMES = /** @type {Record<string, Array<[string, string]>>} */ ({
   capture_mismatch: [
     ['customer_refunded_at_gateway', 'The customer was refunded at the gateway'],
     ['not_charged', 'The customer was not charged'],
+    ['recorded_elsewhere', 'Charged another way, handled outside this system: book nothing'],
   ],
   refund_mismatch: [
     ['settle', 'The gateway refunded what we asked: book the refund'],
     ['release', 'The gateway did not refund: release the reservation'],
     ['book_gateway_amount', 'The gateway refunded another amount: book what it refunded'],
+    ['recorded_elsewhere', 'Refunded in another currency or way, handled outside: book nothing'],
   ],
   refund_after_release: [
     ['book_refund', 'The gateway really refunded it: book the amount it refunded'],
@@ -68,10 +70,15 @@ const OUTCOMES = /** @type {Record<string, Array<[string, string]>>} */ ({
   refund_unknown: [
     ['book_external_refund', 'The gateway really made this refund: record it'],
     ['not_refunded', 'The gateway did not refund: nothing to book'],
+    [
+      'recorded_elsewhere',
+      'It was made but cannot be booked here (another currency, or more than the payment can take): book nothing',
+    ],
   ],
   refund_repeated: [
     ['book_external_refund', 'The gateway really made this second refund: record it'],
     ['not_refunded', 'The gateway did not refund again: nothing to book'],
+    ['recorded_elsewhere', 'It was made but cannot be booked here: book nothing'],
   ],
 });
 const OUTCOME_HELP = /** @type {Record<string, string>} */ ({

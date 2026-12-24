@@ -167,12 +167,14 @@ export async function requestRefund(deps, merchantId, paymentId, input) {
     actor: input.actor,
   });
   try {
-    await deps.gatewayClient.createRefund({
+    const sent = await deps.gatewayClient.createRefund({
       gateway: payment.gateway,
       gatewayPaymentId: String(payment.gatewayPaymentId),
       amount,
       reference: String(refund._id),
     });
+    if (sent.refundId)
+      await refundRepo.noteGatewayId(String(refund._id), payment.gateway, sent.refundId);
   } catch (err) {
     // Only a definite rejection proves nothing happened. A timeout may hide a processed refund, so keep the
     // reservation (money may really have left) and let the webhook or the resolver settle it.
@@ -208,10 +210,10 @@ export async function cancelReservation(merchantId, refundId) {
 
 /**
  * The reservation undo itself, inside the caller's transaction (also used when a human releases a held refund).
- * @param {string} merchantId @param {string} refundId @param {import('mongoose').ClientSession} session
+ * @param {string} merchantId @param {string} refundId @param {import('mongoose').ClientSession} session @param {Record<string, unknown>} [extra] what to record on the ended request
  */
-export async function releaseReservation(merchantId, refundId, session) {
-  const failed = await refundRepo.settle(refundId, 'failed', session);
+export async function releaseReservation(merchantId, refundId, session, extra = {}) {
+  const failed = await refundRepo.settle(refundId, 'failed', session, extra);
   if (!failed) return false; // already settled by a webhook; nothing to undo
   if (!failed.orphan)
     await paymentRepo.releaseRefundCapacity(

@@ -95,3 +95,4 @@ Every architecture decision record in [decisions.md](decisions.md), one line eac
 | D89 | A hold ends with an explicit, audited human outcome, and a held thing leaves every automatic queue              |
 | D90 | Every gateway event against every state has a row, and money the gateway moved is booked or raised              |
 | D91 | A refund the gateway made is booked at its own figures, once per id, or stays in review                         |
+| D92 | One booking per gateway refund id, enforced where refunds settle; what "recorded elsewhere" leaves refundable   |

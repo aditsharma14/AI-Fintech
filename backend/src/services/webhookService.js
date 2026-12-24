@@ -326,7 +326,9 @@ async function refundReview(wanted, { payment, refund, data }, session) {
       return { reason: 'refund_repeated', reference: `${base}:${gw}` };
     return { reason: wanted, reference: base };
   }
-  return { reason: wanted, reference: gw ? `${base}:${gw}` : base };
+  // An id the gateway reports for money none of our refunds explains is keyed by payment too: the same id on two payments is two reviews, each blocking its own payment.
+  const own = refund ? '' : `:${String(payment._id)}`;
+  return { reason: wanted, reference: gw ? `${base}:${gw}${own}` : `${base}${own}` };
 }
 
 /**
@@ -335,6 +337,17 @@ async function refundReview(wanted, { payment, refund, data }, session) {
  * @param {{ payment: PaymentDoc, refund: { _id: unknown, amount: number } | null, data: HookData }} what @param {Session} session @returns {Promise<Outcome>}
  */
 async function flagRefund(wanted, { payment, refund, data }, session) {
+  // A person already said this very gateway refund was made elsewhere (or not at all): the same report again is not news.
+  if (
+    data.refundId !== undefined &&
+    (await exceptions.wasClosedAsOutside(
+      payment.merchantId,
+      payment._id,
+      String(data.refundId),
+      session,
+    ))
+  )
+    return { status: 'ignored', note: ALREADY, merchantId: payment.merchantId };
   const { reason, reference } = await refundReview(wanted, { payment, refund, data }, session);
   await exceptions.openOnce(
     {
@@ -375,19 +388,40 @@ async function isBooked(payment, data, session) {
   );
 }
 
+/**
+ * A repeat of a refund already booked is not news, unless it is the answer to a request of ours still waiting: that request must end (once).
+ * @param {{ paymentId: unknown, status: string } | null} refund @param {PaymentDoc} payment @param {HookData} data @param {Session} session
+ */
+async function isRepeat(refund, payment, data, session) {
+  const waiting =
+    refund !== null &&
+    String(refund.paymentId) === String(payment._id) &&
+    ['pending', 'unknown'].includes(refund.status);
+  return !waiting && (await isBooked(payment, data, session));
+}
+
 /** @param {HookData} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
 async function onRefundProcessed(data, payment, session) {
   const merchantId = payment.merchantId;
   // Refund before capture: keep it and retry once the capture lands (never lost).
   if (payment.status === 'pending' || payment.status === 'created')
     return { status: 'deferred', note: 'refund_before_capture', merchantId };
-  if (await isBooked(payment, data, session))
-    return { status: 'ignored', note: ALREADY, merchantId };
   const refund = await refundRepo.findById(String(data.reference), session);
+  if (await isRepeat(refund, payment, data, session))
+    return { status: 'ignored', note: ALREADY, merchantId };
   if (!refund || String(refund.paymentId) !== String(payment._id))
     return flagRefund('refund_unknown', { payment, refund: null, data }, session);
   const problem = settledRefundProblem(refund, payment, data);
   if (problem) return flagRefund(problem, { payment, refund, data }, session);
+  return settleRefund(refund, payment, data, session);
+}
+
+/**
+ * Our own waiting request, answered by the gateway: settle it at the gateway's figures, and answer any review about that very id.
+ * @param {{ _id: unknown, amount: number }} refund @param {PaymentDoc} payment @param {HookData} data @param {Session} session @returns {Promise<Outcome>}
+ */
+async function settleRefund(refund, payment, data, session) {
+  const merchantId = payment.merchantId;
   const seen = { amount: data.amount, currency: data.currency };
   const result = await settlement.applyRefundProcessed(
     payment,
@@ -400,6 +434,8 @@ async function onRefundProcessed(data, payment, session) {
     seen,
   );
   if (result === 'held') return { status: 'ignored', note: 'anomaly:refund_mismatch', merchantId };
+  if (result === 'applied')
+    await settlement.answerReviewsFor(payment, String(data.refundId), session);
   return {
     status: result === 'applied' ? 'processed' : 'ignored',
     note: result === 'applied' ? undefined : ALREADY,

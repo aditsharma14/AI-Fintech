@@ -16,11 +16,11 @@ import * as commands from './gatewayCommands.js';
 
 /** The outcomes a human can choose, per reason. A reason not listed takes no outcome, only a note. */
 export const OUTCOMES = /** @type {const} */ ({
-  capture_mismatch: ['customer_refunded_at_gateway', 'not_charged'],
-  refund_mismatch: ['settle', 'release', 'book_gateway_amount'],
+  capture_mismatch: ['customer_refunded_at_gateway', 'not_charged', 'recorded_elsewhere'],
+  refund_mismatch: ['settle', 'release', 'book_gateway_amount', 'recorded_elsewhere'],
   refund_after_release: ['book_refund', 'not_refunded', 'recorded_elsewhere'],
-  refund_unknown: ['book_external_refund', 'not_refunded'],
-  refund_repeated: ['book_external_refund', 'not_refunded'],
+  refund_unknown: ['book_external_refund', 'not_refunded', 'recorded_elsewhere'],
+  refund_repeated: ['book_external_refund', 'not_refunded', 'recorded_elsewhere'],
 });
 
 /** @param {string} reason @param {string | undefined} outcome */
@@ -49,7 +49,7 @@ async function endHeldCapture(ex, outcome, session) {
  */
 function assertStillTrue(refund, outcome) {
   const contradicts =
-    (outcome === 'release' && refund.status === 'processed') ||
+    (['release', 'recorded_elsewhere'].includes(outcome) && refund.status === 'processed') ||
     (outcome !== 'release' && refund.status === 'failed') ||
     (outcome === 'book_gateway_amount' && refund.status === 'processed');
   if (contradicts)

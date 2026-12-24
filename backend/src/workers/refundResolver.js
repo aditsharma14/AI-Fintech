@@ -85,6 +85,7 @@ async function applyProcessed(refundId, gatewayRefundId, seen) {
           session,
           seen,
         )) === 'applied';
+      if (applied) await settlement.answerReviewsFor(payment, gatewayRefundId, session);
     });
     return applied;
   } finally {

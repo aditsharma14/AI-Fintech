@@ -201,7 +201,10 @@ describe('a review that cannot be booked has a truthful way to close (item 2)', 
       refundEvent(c.p, { refundId: 'gwr_usd', reference: 'x', currency: 'USD' }),
     );
     const ex = await ReconException.findOne({ paymentId: c.p.id, reason: 'refund_unknown' });
-    const res = await resolve(c.auth, ex?.id, { note: 'done in USD', outcome: 'recorded_elsewhere' });
+    const res = await resolve(c.auth, ex?.id, {
+      note: 'done in USD',
+      outcome: 'recorded_elsewhere',
+    });
     expect(res.status).toBe(200);
     expect(await Refund.countDocuments({ paymentId: c.p.id })).toBe(0);
     expect((await getBalances(c.m.merchantId)).balanced).toBe(true);
@@ -251,7 +254,10 @@ describe('a review that cannot be booked has a truthful way to close (item 2)', 
       currency: 'USD',
     });
     await sweep();
-    const ex = await ReconException.findOne({ reference: String(own?._id), reason: 'refund_mismatch' });
+    const ex = await ReconException.findOne({
+      reference: String(own?._id),
+      reason: 'refund_mismatch',
+    });
     expect(ex?.status).toBe('open');
     const bad = await resolve(c.auth, ex?.id, { note: 'x', outcome: 'book_gateway_amount' });
     expect(bad.status).toBe(409);
@@ -283,7 +289,11 @@ describe('a repeated gateway id is keyed by payment (P1)', () => {
     const a = await paid();
     const b = await paid();
     for (const p of [a, b])
-      await postWebhook(app, 'swiftpay', refundEvent(p, { refundId: 'gwr_shared', reference: 'x' }));
+      await postWebhook(
+        app,
+        'swiftpay',
+        refundEvent(p, { refundId: 'gwr_shared', reference: 'x' }),
+      );
     for (const p of [a, b]) {
       expect(await ReconException.countDocuments({ paymentId: p.id, status: 'open' })).toBe(1);
       expect((await askRefund(auth, p.id, 1000)).status).toBe(409);

@@ -143,3 +143,10 @@ New: `docs/architecture.md` (diagrams, parts, guarantees), `docs/money-flows.md`
 - **Defects found on the way, fixed with tests:** a refund booked after another one was still waiting overwrote the payment's reserved total with a stale read; a second gateway id under one of our refunds was hidden behind the hold of the first; a correct event that settled a held refund silently closed the hold for the other id.
 - **Item 4 (walk, no fixes):** `walk/round-5-walk.md`, 17 reproduced findings ranked by harm, one that needs a repeated id, five suspected.
 - **CI:** the demo smoke test read the payment list before it loaded (run 51604860464); it polls now.
+
+## Audit round 6, batch A: money
+
+- **Item 1 (one gateway refund booked twice):** reproduced by `r10MoneyOnce.test.js` (12 failures first, `evidence/r10-batch-a-FAILING.txt`). One booking per gateway refund id is now enforced in `applyRefundProcessed`, with a unique partial index behind it (ADR D92); our own request ends truthfully (`failed`, `duplicateOf`, reservation freed, no second ledger entry). Both orders and both at once are tested.
+- **Item 2 (no truthful way to close):** `recorded_elsewhere` on refund_unknown, refund_repeated, refund_mismatch and capture_mismatch; what stays refundable afterwards is written in D92.
+- **Item 3 (P1):** the review is keyed by payment as well as gateway id.
+- **Item 4 (random test):** two payments per merchant, disputes, outside events that carry the id of one of our own refunds, misattributed ids, and a person deciding then the resolver (and the reverse). Sabotage: with the guard and the index removed the test fails with "gwr_… was booked 2 times" (`evidence/r10-random-SABOTAGE-no-one-booking-per-id.txt`).

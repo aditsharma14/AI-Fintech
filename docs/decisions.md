@@ -704,3 +704,18 @@ Decision:
 - `randomHistories.test.js` plays seeded histories against an independent record of the gateway; a difference needs an open review.
 
 Evidence: `evidence/r9-*`.
+
+## D92: One booking per gateway refund id, enforced where refunds settle; what "recorded elsewhere" leaves refundable
+
+Status: accepted (audit round 6, batch A). Reproduced: a refund the gateway made, reported under an unknown reference and booked by a person, was booked again when the resolver found the same gateway id on our own request (two processed refunds, `refundedAmount` 40000, no review).
+
+Decision:
+
+- `applyRefundProcessed` is the one place a refund settles (webhook, resolver, person). If the gateway id is already booked as another refund, our own request ends `failed` with `duplicateOf`, gives its reservation back and posts no settle entry. A unique partial index on merchant, gateway and `gatewayRefundId` is the second wall.
+- If our request settles first, open reviews about that id close by themselves (`matching_event`). If a review's id belongs to a refund of ours that is waiting, booking the review settles that refund instead. A person booking one review never closes a second review for the same id; it is refused with `REFUND_ALREADY_BOOKED`.
+- The index is built after the duplicates are listed in the log; nothing is ever deleted, and with duplicates the app starts without it (`db/refundIdIndex.js`).
+- A refund none of ours explains is keyed by gateway id and payment, so one id on two payments is two reviews.
+- `recorded_elsewhere` closes refund_unknown, refund_repeated, refund_mismatch and capture_mismatch when the money moved in a way this ledger cannot hold (another currency, more than the payment can take). It books nothing, gives back any reservation of ours and lifts the stop; the same report again is not news. Afterwards the payment can be refunded exactly as far as our books say; the gateway refuses what it cannot do and that ends our request cleanly. Evidence stays in the audit trail.
+- Every reason has an outcome for every case; the others take a note because there is nothing to book.
+
+Evidence: `evidence/r10-*`.

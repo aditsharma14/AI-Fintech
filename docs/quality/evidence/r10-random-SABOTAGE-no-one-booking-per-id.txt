@@ -1,0 +1,27 @@
+﻿
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+ ❯ test/randomHistories.test.js (1 test | 1 failed) 28908ms
+   ❯ random refund histories (seed 7000, 60 histories) (1)
+     × the books agree with the gateway, or a review is open for every difference 28151ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/randomHistories.test.js > random refund histories (seed 7000, 60 histories) > the books agree with the 
+gateway, or a review is open for every difference
+AssertionError: HISTORY_SEED=7040 HISTORIES=1
+payment 0: gwr_6b2d6e94925e96a5b76648dd was booked 2 times
+trace:
+  seed=7040
+  event payment.captured
+  event payment.captured
+  we ask a refund of 5000 (timeout_before_processing)
+  the resolver runs
+  the gateway reports gwr_6b2d6e94925e96a5b76648dd, one of our own, under an unknown reference
+  event refund.processed gwr_6b2d6e94925e96a5b76648dd 5000 INR ref=?
+  a person resolves refund_unknown 
+rf_908e193e-1ec3-422f-893d-42a24886ad11:gwr_6b2d6e94925e96a5b76648dd:6b2d6e94925e96a5b76648c8 with book_external_refund
+    -> 200 
+  the resolver runs
+  the resolver runs: expected [ Array(1) ] to deeply equal []
+

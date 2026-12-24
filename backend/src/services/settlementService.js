@@ -10,6 +10,7 @@ import * as refundRepo from '../repositories/refundRepo.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import { conflict } from '../lib/errors.js';
 import * as ledgerService from './ledgerService.js';
+import { releaseReservation } from './refundService.js';
 import { transition } from './paymentStateMachine.js';
 
 /** @typedef {import('mongoose').ClientSession} Session */
@@ -235,7 +236,12 @@ async function assertBookable(p, gw, ownRefundId, session) {
     );
   if (typeof gw.amount !== 'number' || !Number.isSafeInteger(gw.amount) || gw.amount < 1)
     throw conflict('The gateway named no usable amount for this refund', 'REFUND_AMOUNT_UNKNOWN');
-  const known = await refundRepo.findByGatewayId(String(p.merchantId), gw.gatewayRefundId, session);
+  const known = await refundRepo.findByGatewayId(
+    String(p.merchantId),
+    gw.gatewayRefundId,
+    session,
+    p.gateway,
+  );
   if (known && String(known._id) !== ownRefundId)
     throw conflict(
       `The gateway refund ${gw.gatewayRefundId} is already booked`,
@@ -307,6 +313,20 @@ export async function rebookReleasedRefund(p, refund, gw, session) {
  * @param {PaymentDoc} p @param {{ gatewayRefundId: string, amount?: unknown, currency?: unknown }} gw @param {Session} session
  */
 export async function bookExternalRefund(p, gw, session) {
+  const own = await refundRepo.findByGatewayId(
+    String(p.merchantId),
+    gw.gatewayRefundId,
+    session,
+    p.gateway,
+  );
+  // The gateway's own id already belongs to a refund of ours that nobody has settled: that refund is the one the gateway made, so it is settled, not booked a second time.
+  if (own && ['pending', 'unknown'].includes(own.status))
+    return applyRefundProcessed(
+      p,
+      { refundId: String(own._id), amount: own.amount, gatewayRefundId: gw.gatewayRefundId },
+      session,
+      { amount: gw.amount, currency: gw.currency },
+    );
   const amount = await assertBookable(p, gw, null, session);
   const refund = await refundRepo.create(
     {
@@ -357,6 +377,64 @@ async function endHold(p, { refundId, gatewayRefundId }, session) {
 }
 
 /**
+ * A refund of ours settled with the gateway's own id by the normal path (webhook or resolver): each review still open about that very id is answered.
+ * A person booking a review does not call this, so a second review for the same id stays open and is refused with its reason.
+ * @param {PaymentDoc} p @param {string} gatewayRefundId @param {Session} session
+ */
+export const answerReviewsFor = (p, gatewayRefundId, session) =>
+  exceptions.closeByGatewayRef(
+    {
+      merchantId: p.merchantId,
+      gatewayRef: gatewayRefundId,
+      outcome: 'matching_event',
+      note: 'auto: this gateway refund was booked as the refund it belongs to',
+    },
+    session,
+  );
+
+/**
+ * A refund a human already settled or released is finished (a late, odd event for it opens nothing). And one booking per gateway refund id, whoever asks:
+ * if the id is already booked as another refund, our own request ends here without a second booking.
+ * @param {PaymentDoc} p @param {{ refundId: string, gatewayRefundId: string }} what @param {Session} session
+ * @returns {Promise<'already_settled' | null>}
+ */
+async function alreadyFinished(p, { refundId, gatewayRefundId }, session) {
+  const current = await refundRepo.findById(refundId, session);
+  if (current && !['pending', 'unknown'].includes(current.status)) return 'already_settled';
+  const owner = await refundRepo.findByGatewayId(
+    String(p.merchantId),
+    gatewayRefundId,
+    session,
+    p.gateway,
+  );
+  if (owner && String(owner._id) !== refundId && owner.status === 'processed')
+    return endAsDuplicate(p, { refundId, ownerId: String(owner._id) }, session);
+  return null;
+}
+
+/**
+ * Our own request produced a gateway refund that is already booked as another refund: the money is counted once, so this request ends as failed,
+ * gives its reservation back (no settle entry is posted) and says which refund carries the id.
+ * @param {PaymentDoc} p @param {{ refundId: string, ownerId: string }} what @param {Session} session
+ * @returns {Promise<'already_settled'>}
+ */
+async function endAsDuplicate(p, { refundId, ownerId }, session) {
+  await releaseReservation(String(p.merchantId), refundId, session, { duplicateOf: ownerId });
+  await refundRepo.clearHold(refundId, session);
+  await exceptions.closeOpen(
+    {
+      merchantId: p.merchantId,
+      reason: 'refund_mismatch',
+      reference: refundId,
+      outcome: 'gateway_id_booked_elsewhere',
+      note: `auto: the gateway refund of this request is already booked as refund ${ownerId}`,
+    },
+    session,
+  );
+  return 'already_settled';
+}
+
+/**
  * Applies a gateway-confirmed refund: settles the refund, moves the payment, posts Dr refunds_payable / Cr gateway_receivable.
  * The gateway's own amount and currency (`seen`) must equal ours (ADR D85); a missing value is a mismatch. Otherwise it is held for a human.
  * @param {PaymentDoc} p @param {{ refundId: string, amount: number, gatewayRefundId: string }} refund @param {Session} session @param {Observed} seen
@@ -368,16 +446,19 @@ export async function applyRefundProcessed(
   session,
   seen,
 ) {
-  // A refund a human already settled or released is finished: a late, odd event for it opens nothing.
-  const current = await refundRepo.findById(refundId, session);
-  if (current && !['pending', 'unknown'].includes(current.status)) return 'already_settled';
+  const finished = await alreadyFinished(p, { refundId, gatewayRefundId }, session);
+  if (finished) return finished;
   const difference = captureMismatch({ ...p, amount }, seen);
   if (difference) {
     await holdRefund(p, { refundId, expected: amount, difference, seen, gatewayRefundId }, session);
     return 'held';
   }
-  const settled = await refundRepo.settle(refundId, 'processed', session, { gatewayRefundId });
+  const settled = await refundRepo.settle(refundId, 'processed', session, {
+    gatewayRefundId,
+    gateway: p.gateway,
+  });
   if (!settled) return 'already_settled';
+
   // A refund that was held and now settles is no longer held: its flag and its exception end in the same transaction.
   await refundRepo.clearHold(refundId, session);
   await endHold(p, { refundId, gatewayRefundId }, session);

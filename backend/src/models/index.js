@@ -26,6 +26,7 @@ import './evidencePack.js';
 import './webhookEvent.js';
 import './webhookEndpoint.js';
 import './webhookDelivery.js';
+import { upgradeRefundIdIndex } from '../db/refundIdIndex.js';
 
 /**
  * Reset links were once many rows per account behind a plain userId index; they are now one row per account behind a unique one.
@@ -50,5 +51,11 @@ async function upgradePasswordResetIndex() {
 /** Unique indexes are correctness (rules 4, 5), so wait for them before serving traffic. */
 export async function ensureIndexes() {
   await upgradePasswordResetIndex();
-  await Promise.all(Object.values(mongoose.models).map((m) => m.createIndexes()));
+  // Refund has its own upgrade: duplicate gateway ids are reported, never deleted, and do not stop the app from starting.
+  await Promise.all(
+    Object.values(mongoose.models)
+      .filter((m) => m.modelName !== 'Refund')
+      .map((m) => m.createIndexes()),
+  );
+  await upgradeRefundIdIndex();
 }

@@ -1,4 +1,4 @@
-// Seeded random histories of refunds against an independent record of the gateway: whatever the gateway moved and told us about must be booked at its own figures or have a review open (audit round 5, item 3).
+// Seeded random histories of refunds against an independent record of the gateway: whatever the gateway moved and told us about must be booked at its own figures or have a review open (audit round 5, item 3; extended in round 6: two payments per merchant, disputes, outside events that carry the id of one of OUR refunds, and the resolver running after a person decides).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -51,14 +51,22 @@ class History {
     this.next = rng(seed);
     /** @type {string[]} */
     this.trace = [`seed=${seed}`];
-    /** @type {Made[]} */
-    this.made = [];
     this.n = 0;
-    this.amount = [50000, 80000, 120000][this.pick(3)];
+    this.worth = [50000, 80000, 120000][this.pick(3)];
     /** @type {any} */
     this.m = null;
-    /** @type {any} */
-    this.p = null;
+    /** The merchant's payments, each with the refunds the gateway really made on it. @type {Array<{ p: any, made: Made[] }>} */
+    this.pays = [];
+    this.idx = 0;
+  }
+  get p() {
+    return this.pays[this.idx].p;
+  }
+  get made() {
+    return this.pays[this.idx].made;
+  }
+  get amount() {
+    return this.p.amount;
   }
   /** @param {number} n */
   pick(n) {
@@ -85,7 +93,16 @@ class History {
   /** The payment is captured, sometimes failed first, sometimes captured twice. */
   async capture() {
     this.m = await registerMerchant(app);
-    this.p = await pendingPayment(app, this.m.token, this.amount);
+    for (const worth of [this.worth, this.worth + 10000]) {
+      const p = await pendingPayment(app, this.m.token, worth);
+      this.pays.push({ p, made: [] });
+      this.idx = this.pays.length - 1;
+      await this.capturePayment();
+    }
+    this.idx = 0;
+  }
+
+  async capturePayment() {
     if (this.chance(0.15)) {
       this.say('event payment.failed');
       await this.hook('payment.failed');
@@ -98,18 +115,19 @@ class History {
 
   /** Refunds our own system asked the gateway for and the gateway really made: read from the gateway's own record. */
   async syncOurs() {
-    for (const r of await Refund.find({ paymentId: this.p.id })) {
-      const g = gateway.refunds.get(String(r._id));
-      if (g && !this.made.some((x) => x.ours === String(r._id)))
-        this.made.push({
-          id: g.refundId,
-          amount: g.amount,
-          currency: g.currency ?? 'INR',
-          ours: String(r._id),
-          told: false,
-          decided: false,
-        });
-    }
+    for (const { p, made } of this.pays)
+      for (const r of await Refund.find({ paymentId: p.id })) {
+        const g = gateway.refunds.get(String(r._id));
+        if (g && !made.some((x) => x.ours === String(r._id)))
+          made.push({
+            id: g.refundId,
+            amount: g.amount,
+            currency: g.currency ?? 'INR',
+            ours: String(r._id),
+            told: false,
+            decided: false,
+          });
+      }
   }
 
   /** @param {Made} g @param {string | null} reference */
@@ -199,6 +217,59 @@ class History {
     await this.deliver(g, named ? String(named._id) : null);
   }
 
+  /** The gateway reports a refund of OURS (its id is the one our own request produced) under a reference we do not know. */
+  async ourIdUnknownRef() {
+    const ours = this.made.filter((x) => x.ours);
+    if (!ours.length) return;
+    const g = ours[this.pick(ours.length)];
+    this.say(`the gateway reports ${g.id}, one of our own, under an unknown reference`);
+    await this.deliver(g, null);
+  }
+
+  /** The gateway's report of a refund made on the other payment arrives with this payment's gateway id (a misattributed event). */
+  async collide() {
+    const other = this.pays[1 - this.idx].made;
+    if (!other.length) return;
+    const g = other[this.pick(other.length)];
+    this.say(`the gateway's ${g.id} (made on the other payment) is reported on this one`);
+    await this.deliver({ ...g, ours: null }, null);
+  }
+
+  /** A cardholder dispute opens on the payment, and sometimes closes. */
+  async dispute() {
+    const id = `dp_${this.seed}_${(this.n += 1)}`;
+    const amount = [1000, 8000, 20000][this.pick(3)];
+    const send = (/** @type {string} */ type) =>
+      postWebhook(
+        app,
+        'swiftpay',
+        event(type, {
+          gatewayPaymentId: this.p.gatewayPaymentId,
+          disputeId: id,
+          amount,
+          currency: 'INR',
+        }),
+      );
+    this.say(`dispute ${id} of ${amount} opens`);
+    await send('dispute.opened');
+    if (this.chance(0.5)) {
+      const closing = this.chance(0.5) ? 'dispute.won' : 'dispute.lost';
+      this.say(`dispute ${id} ${closing}`);
+      await send(closing);
+    }
+  }
+
+  /** A person decides, and the resolver runs straight after (or the other way round). */
+  async decideThenSweep() {
+    if (this.chance(0.5)) {
+      await this.human();
+      await this.resolver();
+    } else {
+      await this.resolver();
+      await this.human();
+    }
+  }
+
   /** A refund of ours the gateway had rejected (or we released) that it confirms after all, at our amount or another. */
   async confirmReleased() {
     const failed = await Refund.find({ paymentId: this.p.id, status: 'failed' });
@@ -226,10 +297,17 @@ class History {
    */
   triesFor(ex) {
     const g = this.made.find((x) => x.id === ex.gatewayRef);
+    // The gateway's refund was made on the other payment: this report is misattributed, and the truth is "recorded elsewhere".
+    if (!g && this.pays.some((x) => x.made.some((y) => y.id === ex.gatewayRef)))
+      return ['recorded_elsewhere'];
     if (ex.reason === 'refund_after_release') return ['book_refund', 'recorded_elsewhere'];
     if (ex.reason === 'refund_unknown' || ex.reason === 'refund_repeated')
-      return g ? ['book_external_refund'] : [];
-    if (ex.reason !== 'refund_mismatch') return [];
+      return g ? ['book_external_refund', 'recorded_elsewhere'] : [];
+    return ex.reason === 'refund_mismatch' ? this.mismatchTries(ex, g) : [];
+  }
+
+  /** @param {InstanceType<typeof ReconException>} ex @param {Made | undefined} g @returns {string[]} */
+  mismatchTries(ex, g) {
     const ours = g ?? this.made.find((x) => x.ours === ex.reference);
     if (!ours) return ['release'];
     const asked = ours.amount === ex.expected && ours.currency === 'INR';
@@ -253,6 +331,10 @@ class History {
   /** A person goes through what is open and records what the gateway really did (or leaves it open when the books refuse it). */
   async human() {
     for (const ex of await ReconException.find({ merchantId: this.m.merchantId, status: 'open' })) {
+      const at = this.pays.findIndex(
+        (x) => String(x.p.id) === String(ex.paymentId ?? ex.reference),
+      );
+      if (at >= 0) this.idx = at;
       for (const outcome of this.triesFor(ex))
         if ((await this.resolveWith(ex, outcome)) === 200) break;
     }
@@ -272,6 +354,11 @@ class History {
       [3, () => this.resolver()],
       [3, () => this.human()],
       [1, () => this.noise()],
+      [2, () => this.ourIdUnknownRef()],
+      [1, () => this.collide()],
+      [1, () => this.dispute()],
+      [3, () => this.decideThenSweep()],
+      [1, async () => void (this.idx = this.pick(this.pays.length))],
     ]);
     let w = this.next() * ops.reduce((n, [weight]) => n + weight, 0);
     for (const [weight, run] of ops) {
@@ -286,7 +373,7 @@ class History {
       await this.resolver();
       await this.human();
     }
-    for (const g of this.made) {
+    for (const g of this.pays.flatMap((x) => x.made)) {
       const r = g.ours ? await Refund.findById(g.ours) : null;
       if (r && r.status !== 'failed') g.told = true; // the system asked the gateway, and learned its answer
     }
@@ -295,33 +382,38 @@ class History {
 
   /** The books against the gateway's record. @returns {Promise<string[]>} what differs, empty when it agrees */
   async compare() {
-    const pay = await Payment.findById(this.p.id);
-    const refunds = await Refund.find({ paymentId: this.p.id });
     const exs = await ReconException.find({ merchantId: this.m.merchantId });
     const books = await getBalances(this.m.merchantId);
-    return [
-      ...this.sumsProblems(pay, refunds, books),
-      ...this.bookedProblems(refunds),
-      ...this.toldProblems(refunds, exs),
-      ...this.chargedProblems(pay, refunds),
-    ];
-  }
-
-  /** @param {any} pay @param {any[]} refunds @param {Awaited<ReturnType<typeof getBalances>>} books */
-  sumsProblems(pay, refunds, books) {
-    const refunded = Number(pay?.refundedAmount);
-    const reserved = Number(pay?.refundPending);
-    const payable = books.accounts.find((a) => a.account === 'refunds_payable')?.balance ?? 0;
-    const waiting = sumOf(refunds, ['pending', 'unknown']);
-    const waitingWithOrphans = refunds
+    const all = await Refund.find({ merchantId: this.m.merchantId });
+    const waiting = all
       .filter((r) => ['pending', 'unknown'].includes(r.status))
       .reduce((n, r) => n + r.amount, 0);
+    const payable = books.accounts.find((a) => a.account === 'refunds_payable')?.balance ?? 0;
+    /** @type {string[]} */
+    const out = [];
+    if (!books.balanced) out.push('the ledger does not balance');
+    if (payable !== waiting) out.push(`refunds_payable ${payable} != refunds waiting ${waiting}`);
+    for (this.idx = 0; this.idx < this.pays.length; this.idx += 1) {
+      const pay = await Payment.findById(this.p.id);
+      const refunds = all.filter((r) => String(r.paymentId) === String(this.p.id));
+      const mine = exs.filter((e) => !e.paymentId || String(e.paymentId) === String(this.p.id));
+      const found = [
+        ...this.sumsProblems(pay, refunds),
+        ...this.bookedProblems(refunds),
+        ...this.toldProblems(refunds, mine),
+        ...this.chargedProblems(pay, refunds),
+      ];
+      out.push(...found.map((f) => `payment ${this.idx}: ${f}`));
+    }
+    return out;
+  }
+
+  /** @param {any} pay @param {any[]} refunds */
+  sumsProblems(pay, refunds) {
+    const refunded = Number(pay?.refundedAmount);
+    const reserved = Number(pay?.refundPending);
+    const waiting = sumOf(refunds, ['pending', 'unknown']);
     const checks = /** @type {Array<[boolean, string]>} */ ([
-      [!books.balanced, 'the ledger does not balance'],
-      [
-        payable !== waitingWithOrphans,
-        `refunds_payable ${payable} != refunds waiting ${waitingWithOrphans}`,
-      ],
       [
         refunded !== sumOf(refunds, ['processed']),
         `refundedAmount ${refunded} != booked refunds ${sumOf(refunds, ['processed'])}`,

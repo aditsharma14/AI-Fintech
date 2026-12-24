@@ -79,6 +79,35 @@ export const blocksRefunds = async (merchantId, paymentId, session) =>
   );
 
 /**
+ * A refund the gateway reported under this id has been booked, so every open review about that very id is answered.
+ * @param {{ merchantId: unknown, gatewayRef: string, outcome: string, note: string }} what @param {import('mongoose').ClientSession} session
+ */
+export const closeByGatewayRef = ({ merchantId, gatewayRef, outcome, note }, session) =>
+  ReconException.updateMany(
+    {
+      merchantId: new mongoose.Types.ObjectId(String(merchantId)),
+      gatewayRef,
+      reason: { $in: ['refund_unknown', 'refund_repeated', 'refund_after_release'] },
+      status: 'open',
+    },
+    { $set: { status: 'resolved', resolvedAt: new Date(), outcome, note } },
+    { session },
+  );
+
+/**
+ * A person already closed a review about this very gateway refund as "recorded elsewhere" or "not refunded": the same report again is not news.
+ * @param {unknown} merchantId @param {unknown} paymentId @param {string} gatewayRef @param {import('mongoose').ClientSession} session
+ */
+export const wasClosedAsOutside = (merchantId, paymentId, gatewayRef, session) =>
+  ReconException.exists({
+    merchantId: new mongoose.Types.ObjectId(String(merchantId)),
+    paymentId: new mongoose.Types.ObjectId(String(paymentId)),
+    gatewayRef,
+    status: 'resolved',
+    outcome: { $in: ['recorded_elsewhere', 'not_refunded'] },
+  }).session(session);
+
+/**
  * Closes the open exception of a reason for an item, because the situation resolved itself; one write, in the caller's transaction.
  * @param {{ merchantId: unknown, reason: HoldReason, reference: string, outcome: string, note: string }} what @param {import('mongoose').ClientSession} session
  */
