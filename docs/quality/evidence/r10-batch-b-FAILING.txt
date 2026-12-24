@@ -1,0 +1,32 @@
+﻿== backend: test/r10Misleading.test.js
+
+ ❯ test/r10Misleading.test.js (8 tests | 8 failed) 2854ms
+     × refund_unknown: the payment says so and the refusal says so 514ms
+     × refund_after_release: the payment says so and the refusal says so 186ms
+     × refund_repeated: the payment says so and the refusal says so 178ms
+     × a dispute anomaly still says dispute, and a payment with nothing open has no reason 195ms
+     × a refund confirmed after release gives rupees, with both amounts 301ms
+     × another currency is written with its own code, and what is left in rupees 180ms
+     × a held refund says both figures in rupees, not "amount 7000 != 20000" 178ms
+     × refund reviews, held captures and dispute anomalies all carry the payment id 234ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  8 failed (8)
+   Duration  13.31s (import 45%, tests 30%, setup 14%, transform 10%)
+
+
+== frontend: test/r10Screens.test.jsx
+
+ ❯ test/r10Screens.test.jsx (8 tests | 6 failed) 443ms
+     × the row has a readable label and a link to the payment, and each Resolve button names its row 162ms
+     × the dialog names the item and puts both figures beside the options (S1) 116ms
+     × refund_unknown 67ms
+     × refund_after_release 27ms
+     × refund_repeated 34ms
+     × shows what happened and a Reload button that reloads 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  6 failed | 2 passed (8)
+   Duration  3.06s (environment 50%, setup 16%, import 15%, tests 15%, worker 3%)
+
+
