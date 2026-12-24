@@ -1,0 +1,294 @@
+﻿
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/r9ExternalRefund.test.js (13 tests | 13 failed) 2871ms
+   ❯ a refund made outside the app (refund_unknown) (9)
+     × takes only explicit outcomes, not a bare note 322ms
+     × "book_external_refund" records the refund with the gateway id and amount; what is left is refundable, and no more 134ms
+     × the same gateway event delivered again after booking opens nothing 159ms
+     × one gateway refund id is booked once, even when it was reported under two references 155ms
+     × without capacity the answer is 409 and the review stays open, nothing booked 125ms
+     × a gateway currency that differs from the payment is refused, and so is a missing amount 133ms
+     × "not_refunded" books nothing and lifts the stop: the full amount can be refunded 160ms
+     × refund_repeated takes the same outcomes: the second refund id is booked at its own amount 195ms
+     × a second, different gateway refund on the same refund gets its own review 203ms
+   ❯ a released refund the gateway confirms with another amount (4)
+     × the note and the exception show both amounts and both currencies 152ms
+     × "book_refund" books what the gateway moved (500), and the rest of the reservation is free 202ms
+     × a currency that differs is refused: 409, review still open, nothing changed 180ms
+     × a gateway amount larger than what is left is refused with 409 214ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a refund made outside the app (refund_unknown) > takes only explicit outcomes, 
+not a bare note
+AssertionError: expected 200 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 200
+
+ ❯ test/r9ExternalRefund.test.js:65:24
+     63|     const ex = await openOn(c.p.id, 'refund_unknown');
+     64|     const res = await resolve(c.auth, ex?._id, { note: 'seen at the ga…
+     65|     expect(res.status).toBe(400);
+       |                        ^
+     66|     expect(res.body.error.code).toBe('OUTCOME_REQUIRED');
+     67|     expect((await ReconException.findById(ex?._id))?.status).toBe('ope…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a refund made outside the app (refund_unknown) > "book_external_refund" records 
+the refund with the gateway id and amount; what is left is refundable, and no more
+AssertionError: expected 400 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 400
+
+ ❯ test/r9ExternalRefund.test.js:81:24
+     79|       outcome: 'book_external_refund',
+     80|     });
+     81|     expect(res.status).toBe(200);
+       |                        ^
+     82|     const refunds = await Refund.find({ paymentId: c.p.id });
+     83|     expect(refunds).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a refund made outside the app (refund_unknown) > the same gateway event 
+delivered again after booking opens nothing
+AssertionError: expected 'anomaly:refund_unknown' to be 'already_applied' // Object.is equality
+
+Expected: "already_applied"
+Received: "anomaly:refund_unknown"
+
+ ❯ test/r9ExternalRefund.test.js:109:71
+    107|     const again = { ...ev, id: `evt_${randomUUID()}` };
+    108|     await postWebhook(app, 'swiftpay', again);
+    109|     expect((await WebhookEvent.findOne({ eventId: again.id }))?.note).…
+       |                                                                       ^
+    110|     expect(await ReconException.countDocuments({ paymentId: c.p.id, st…
+    111|     expect(await Refund.countDocuments({ paymentId: c.p.id })).toBe(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a refund made outside the app (refund_unknown) > one gateway refund id is 
+booked once, even when it was reported under two references
+AssertionError: expected 400 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 400
+
+ ❯ test/r9ExternalRefund.test.js:121:26
+    119|     expect(open).toHaveLength(2);
+    120|     const first = await resolve(c.auth, open[0]._id, { note: 'x', outc…
+    121|     expect(first.status).toBe(200);
+       |                          ^
+    122|     const second = await resolve(c.auth, open[1]._id, {
+    123|       note: 'x',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a refund made outside the app (refund_unknown) > without capacity the answer is 
+409 and the review stays open, nothing booked
+AssertionError: expected 400 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 400
+
+ ❯ test/r9ExternalRefund.test.js:138:24
+    136|     await Payment.updateOne({ _id: c.p.id }, { $set: { refundedAmount:…
+    137|     const res = await resolve(c.auth, ex?._id, { note: 'x', outcome: '…
+    138|     expect(res.status).toBe(409);
+       |                        ^
+    139|     expect(res.body.error.code).toBe('REFUND_NO_CAPACITY');
+    140|     expect((await ReconException.findById(ex?._id))?.status).toBe('ope…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a refund made outside the app (refund_unknown) > a gateway currency that 
+differs from the payment is refused, and so is a missing amount
+AssertionError: expected 400 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 400
+
+ ❯ test/r9ExternalRefund.test.js:150:24
+    148|     const ex = await openOn(c.p.id, 'refund_unknown');
+    149|     const res = await resolve(c.auth, ex?._id, { note: 'x', outcome: '…
+    150|     expect(res.status).toBe(409);
+       |                        ^
+    151|     expect(res.body.error.code).toBe('REFUND_CURRENCY_MISMATCH');
+    152|     expect((await ReconException.findById(ex?._id))?.status).toBe('ope…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a refund made outside the app (refund_unknown) > "not_refunded" books nothing 
+and lifts the stop: the full amount can be refunded
+AssertionError: expected 400 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 400
+
+ ❯ test/r9ExternalRefund.test.js:164:24
+    162|     expect((await askRefund(c.auth, c.p.id, 50000)).status).toBe(409);
+    163|     const res = await resolve(c.auth, ex?._id, { note: 'a test refund'…
+    164|     expect(res.status).toBe(200);
+       |                        ^
+    165|     expect(await Refund.countDocuments({ paymentId: c.p.id })).toBe(0);
+    166|     expect((await askRefund(c.auth, c.p.id, 50000)).status).toBeLessTh…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a refund made outside the app (refund_unknown) > refund_repeated takes the same 
+outcomes: the second refund id is booked at its own amount
+AssertionError: expected 200 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 200
+
+ ❯ test/r9ExternalRefund.test.js:185:78
+    183|     const ex = await openOn(c.p.id, 'refund_repeated');
+    184|     expect(ex?.actual).toBe(7000);
+    185|     expect((await resolve(c.auth, ex?._id, { note: 'only a note' })).s…
+       |                                                                              ^
+    186|     const res = await resolve(c.auth, ex?._id, { note: 'both are real'…
+    187|     expect(res.status).toBe(200);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a refund made outside the app (refund_unknown) > a second, different gateway 
+refund on the same refund gets its own review
+AssertionError: expected [ 'gwr_other_a' ] to deeply equal [ 'gwr_other_a', 'gwr_other_b' ]
+
+- Expected
++ Received
+
+  [
+    "gwr_other_a",
+-   "gwr_other_b",
+  ]
+
+ ❯ test/r9ExternalRefund.test.js:208:50
+    206|     await postWebhook(app, 'swiftpay', gw('gwr_other_b'));
+    207|     const open = await ReconException.find({ paymentId: c.p.id, status…
+    208|     expect(open.map((e) => e.gatewayRef).sort()).toEqual(['gwr_other_a…
+       |                                                  ^
+    209|   });
+    210| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a released refund the gateway confirms with another amount > the note and the 
+exception show both amounts and both currencies
+AssertionError: expected 'the gateway confirmed a refund we had…' to contain '20000'
+
+Expected: "20000"
+Received: "the gateway confirmed a refund we had released or seen rejected; it can be booked"
+
+ ❯ test/r9ExternalRefund.test.js:240:24
+    238|     const c = await releasedThenConfirmed({ amount: 500 });
+    239|     expect(c.ex).toMatchObject({ expected: 20000, actual: 500 });
+    240|     expect(c.ex?.note).toContain('20000');
+       |                        ^
+    241|     expect(c.ex?.note).toContain('500');
+    242|     expect(c.ex?.note).toContain('INR');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a released refund the gateway confirms with another amount > "book_refund" 
+books what the gateway moved (500), and the rest of the reservation is free
+AssertionError: expected { …(10) } to match object { status: 'processed', amount: 500 }
+(15 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "amount": 500,
++   "__v": 0,
++   "_id": "6b2d23e82cbe88fe985dcd5f",
++   "amount": 20000,
++   "createdAt": 2026-12-24T13:53:44.383Z,
++   "gatewayRefundId": "gwr_6b2d23e82cbe88fe985dcd5f",
+
+ Test Files  1 failed (1)
+      Tests  13 failed (13)
+   Start at  19:23:38
+   Duration  6.28s (tests 61%, import 24%, transform 9%, setup 5%)
+
++   "merchantId": "6b2d23e82cbe88fe985dcd49",
++   "orphan": false,
++   "paymentId": "6b2d23e82cbe88fe985dcd55",
+    "status": "processed",
++   "updatedAt": 2026-12-24T13:53:44.460Z,
+  }
+
+ ❯ test/r9ExternalRefund.test.js:254:47
+    252|     const res = await resolve(c.auth, c.ex?._id, { note: 'confirmed', …
+    253|     expect(res.status).toBe(200);
+    254|     expect(await Refund.findById(c.refundId)).toMatchObject({ status: …
+       |                                               ^
+    255|     expect(await Payment.findById(c.p.id)).toMatchObject({
+    256|       status: 'partially_refunded',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a released refund the gateway confirms with another amount > a currency that 
+differs is refused: 409, review still open, nothing changed
+AssertionError: expected 'the gateway confirmed a refund we had…' to contain 'USD'
+
+Expected: "USD"
+Received: "the gateway confirmed a refund we had released or seen rejected; it can be booked"
+
+ ❯ test/r9ExternalRefund.test.js:268:24
+    266|   it('a currency that differs is refused: 409, review still open, noth…
+    267|     const c = await releasedThenConfirmed({ amount: 500, currency: 'US…
+    268|     expect(c.ex?.note).toContain('USD');
+       |                        ^
+    269|     const res = await resolve(c.auth, c.ex?._id, { note: 'x', outcome:…
+    270|     expect(res.status).toBe(409);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/13]⎯
+
+ FAIL  test/r9ExternalRefund.test.js > a released refund the gateway confirms with another amount > a gateway amount 
+larger than what is left is refused with 409
+AssertionError: expected 200 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 200
+
+ ❯ test/r9ExternalRefund.test.js:280:24
+    278|     const c = await releasedThenConfirmed({ amount: 60000 });
+    279|     const res = await resolve(c.auth, c.ex?._id, { note: 'x', outcome:…
+    280|     expect(res.status).toBe(409);
+       |                        ^
+    281|     expect(res.body.error.code).toBe('REFUND_NO_CAPACITY');
+    282|     expect((await ReconException.findById(c.ex?._id))?.status).toBe('o…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/13]⎯
+
