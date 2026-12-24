@@ -1,0 +1,177 @@
+﻿
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/randomHistories.test.js (1 test | 1 failed) 36054ms
+   ❯ random refund histories (seed 20261224, 150 histories) (1)
+     × the books agree with the gateway, or a review is open for every difference 35479ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/randomHistories.test.js > random refund histories (seed 20261224, 150 histories) > the books agree with 
+the gateway, or a review is open for every difference
+AssertionError: HISTORY_SEED=20261269 HISTORIES=1
+refundPending 13696 != refunds waiting 0
+trace:
+  seed=20261269
+  event payment.captured
+  the gateway makes gwx_20261269_1 15000 INR outside the app
+  event refund.processed gwx_20261269_1 15000 INR ref=?
+  we ask a refund of 5000 (ok)
+  event payment.failed (noise)
+  a person resolves refund_unknown rf_b704a3d2-48fe-40fe-af8e-1153ed6d653a:gwx_20261269_1 with book_external_refund
+    -> 200 
+  we ask a refund of 20000 (ok)
+  we ask a refund of 20000 (timeout_before_processing)
+  the gateway really refunds 6304 INR for 6b2d2828041fdd68328cb0ea
+  the resolver runs
+  a person resolves refund_mismatch 6b2d2828041fdd68328cb0ea with book_gateway_amount
+    -> 200 
+  the resolver runs
+
+HISTORY_SEED=20261324 HISTORIES=1
+refundPending 88775 != refunds waiting 0
+trace:
+  seed=20261324
+  event payment.captured
+  the resolver runs
+  the resolver runs
+  we ask a refund of 120000 (timeout_before_processing)
+  the gateway really refunds 31225 INR for 6b2d2835041fdd68328cb8a0
+  event payment.failed (noise)
+  the resolver runs
+  a person resolves refund_mismatch 6b2d2835041fdd68328cb8a0 with book_gateway_amount
+    -> 200 
+  the resolver runs
+
+HISTORY_SEED=20261360 HISTORIES=1
+refundPending 19172 != refunds waiting 0
+trace:
+  seed=20261360
+  event payment.captured
+  we ask a refund of 30000 (timeout_before_processing)
+  the gateway really refunds 10828 INR for 6b2d283d041fdd68328cbdf6
+  the gateway makes gwx_20261360_1 40000 INR outside the app
+  event refund.processed gwx_20261360_1 40000 INR ref=?
+  event refund.processed gwr_6b2d283d041fdd68328cbdf6 10828 INR ref=6b2d283d041fdd68328cbdf6
+  we ask a refund of 30000 (timeout_before_processing)
+  we ask a refund of 120000 (ok)
+  a person resolves refund_mismatch 6b2d283d041fdd68328cbdf6 with book_gateway_amount
+    -> 200 
+  a person resolves refund_unknown rf_1808da8f-1d92-4dec-8ead-285bbb7771d8:gwx_20261360_1 with book_external_refund
+    -> 200 
+  the resolver runs
+  the resolver runs
+
+HISTORY_SEED=20261365 HISTORIES=1
+refundPending 9148 != refunds waiting 0
+trace:
+  seed=20261365
+  event payment.captured
+  we ask a refund of 12000 (timeout_before_processing)
+  the gateway really refunds 2852 INR for 6b2d283e041fdd68328cbee0
+  the gateway makes gwx_20261365_1 40000 INR outside the app
+  event refund.processed gwx_20261365_1 40000 INR ref=?
+  the resolver runs
+  a person resolves refund_mismatch 6b2d283e041fdd68328cbee0 with book_gateway_amount
+    -> 200 
+  a person resolves refund_unknown rf_dc32676d-92f1-4369-975d-15d175a5a5c2:gwx_20261365_1 with book_external_refund
+    -> 409 REFUND_NO_CAPACITY
+  the resolver runs
+  a person resolves refund_unknown rf_dc32676d-92f1-4369-975d-15d175a5a5c2:gwx_20261365_1 with book_external_refund
+    -> 409 REFUND_NO_CAPACITY
+  a person resolves refund_unknown rf_dc32676d-92f1-4369-975d-15d175a5a5c2:gwx_20261365_1 with book_external_refund
+    -> 409 REFUND_NO_CAPACITY: expected [ …(4) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "HISTORY_SEED=20261269 HISTORIES=1
++ refundPending 13696 != refunds waiting 0
++ trace:
++   seed=20261269
++   event payment.captured
++   the gateway makes gwx_20261269_1 15000 INR outside the app
++   event refund.processed gwx_20261269_1 15000 INR ref=?
++   we ask a refund of 5000 (ok)
++   event payment.failed (noise)
++   a person resolves refund_unknown rf_b704a3d2-48fe-40fe-af8e-1153ed6d653a:gwx_20261269_1 with book_external_refund
++     -> 200 
++   we ask a refund of 20000 (ok)
++   we ask a refund of 20000 (timeout_before_processing)
++   the gateway really refunds 6304 INR for 6b2d2828041fdd68328cb0ea
++   the resolver runs
++   a person resolves refund_mismatch 6b2d2828041fdd68328cb0ea with book_gateway_amount
++     -> 200 
++   the resolver runs",
++   "HISTORY_SEED=20261324 HISTORIES=1
++ refundPending 88775 != refunds waiting 0
++ trace:
++   seed=20261324
++   event payment.captured
++   the resolver runs
++   the resolver runs
++   we ask a refund of 120000 (timeout_before_processing)
++   the gateway really refunds 31225 INR for 6b2d2835041fdd68328cb8a0
++   event payment.failed (noise)
++   the resolver runs
++   a person resolves refund_mismatch 6b2d2835041fdd68328cb8a0 with book_gateway_amount
++     -> 200 
++   the resolver runs",
++   "HISTORY_SEED=20261360 HISTORIES=1
++ refundPending 19172 != refunds waiting 0
++ trace:
++   seed=20261360
++   event payment.captured
++   we ask a refund of 30000 (timeout_before_processing)
++   the gateway really refunds 10828 INR for 6b2d283d041fdd68328cbdf6
++   the gateway makes gwx_20261360_1 40000 INR outside the app
++   event refund.processed gwx_20261360_1 40000 INR ref=?
++   event refund.processed gwr_6b2d283d041fdd68328cbdf6 10828 INR ref=6b2d283d041fdd68328cbdf6
++   we ask a refund of 30000 (timeout_before_processing)
++   we ask a refund of 120000 (ok)
++   a person resolves refund_mismatch 6b2d283d041fdd68328cbdf6 with book_gateway_amount
++     -> 200 
++   a person resolves refund_unknown rf_1808da8f-1d92-4dec-8ead-285bbb7771d8:gwx_20261360_1 with book_external_refund
++     -> 200 
++   the resolver runs
++   the resolver runs",
++   "HISTORY_SEED=20261365 HISTORIES=1
++ refundPending 9148 != refunds waiting 0
++ trace:
++   seed=20261365
++   event payment.captured
++   we ask a refund of 12000 (timeout_before_processing)
++   the gateway really refunds 2852 INR for 6b2d283e041fdd68328cbee0
++   the gateway makes gwx_20261365_1 40000 INR outside the app
++   event refund.processed gwx_20261365_1 40000 INR ref=?
++   the resolver runs
++   a person resolves refund_mismatch 6b2d283e041fdd68328cbee0 with book_gateway_amount
++     -> 200 
++   a person resolves refund_unknown rf_dc32676d-92f1-4369-975d-15d175a5a5c2:gwx_20261365_1 with book_external_refund
++     -> 409 REFUND_NO_CAPACITY
++   the resolver runs
++   a person resolves refund_unknown rf_dc32676d-92f1-4369-975d-15d175a5a5c2:gwx_20261365_1 with book_external_refund
++     -> 409 REFUND_NO_CAPACITY
++   a person resolves refund_unknown rf_dc32676d-92f1-4369-975d-15d175a5a5c2:gwx_20261365_1 with book_external_refund
++     -> 409 REFUND_NO_CAPACITY",
++ ]
+
+ ❯ test/randomHistories.test.js:403:45
+    401|         failures.push(`HISTORY_SEED=${seed} HISTORIES=1\n${problems.jo…
+    402|     }
+    403|     expect(failures, failures.join('\n\n')).toEqual([]);
+       |                                             ^
+    404|   }, 150_000);
+    405| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  19:41:37
+   Duration  39.12s (tests 95%, import 3%, transform 1%, setup 1%)
+

@@ -1,0 +1,111 @@
+﻿
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/randomHistories.test.js (1 test | 1 failed) 16195ms
+   ❯ random refund histories (seed 20261224, 60 histories) (1)
+     × the books agree with the gateway, or a review is open for every difference 15623ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/randomHistories.test.js > random refund histories (seed 20261224, 60 histories) > the books agree with the 
+gateway, or a review is open for every difference
+AssertionError: HISTORY_SEED=20261264 HISTORIES=1
+refund 6b2d280d720191ecca8b14e3 is booked as gwl_6b2d280d720191ecca8b14e3_0 at 12000: the gateway made no such refund
+the gateway made gwl_6b2d280d720191ecca8b14e3_0 (10535 INR) and told us: not booked at those figures, and no review is 
+open
+trace:
+  seed=20261264
+  event payment.captured
+  event payment.failed (noise)
+  we ask a refund of 12000 (reject)
+  the gateway confirms gwl_6b2d280d720191ecca8b14e3_0 10535 INR for released 6b2d280d720191ecca8b14e3
+  event refund.processed gwl_6b2d280d720191ecca8b14e3_0 10535 INR ref=6b2d280d720191ecca8b14e3
+  a person resolves refund_after_release 6b2d280d720191ecca8b14e3 with book_refund
+    -> 200 
+  the resolver runs
+  we ask a refund of 120000 (ok)
+  the resolver runs
+  the resolver runs
+
+HISTORY_SEED=20261269 HISTORIES=1
+refund 6b2d280e720191ecca8b159c is booked as gwr_6b2d280e720191ecca8b159c at 20000: the gateway made no such refund
+the gateway made gwr_6b2d280e720191ecca8b159c (6304 INR) and told us: not booked at those figures, and no review is 
+open
+trace:
+  seed=20261269
+  event payment.captured
+  the gateway makes gwx_20261269_1 15000 INR outside the app
+  event refund.processed gwx_20261269_1 15000 INR ref=?
+  we ask a refund of 5000 (ok)
+  event payment.failed (noise)
+  a person resolves refund_unknown rf_c3b796d1-4cd9-42b7-a403-1c3d86b19484:gwx_20261269_1 with book_external_refund
+    -> 200 
+  we ask a refund of 20000 (ok)
+  we ask a refund of 20000 (timeout_before_processing)
+  the gateway really refunds 6304 INR for 6b2d280e720191ecca8b159c
+  the resolver runs
+  a person resolves refund_mismatch 6b2d280e720191ecca8b159c with book_gateway_amount
+    -> 200 
+  the resolver runs: expected [ …(2) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "HISTORY_SEED=20261264 HISTORIES=1
++ refund 6b2d280d720191ecca8b14e3 is booked as gwl_6b2d280d720191ecca8b14e3_0 at 12000: the gateway made no such refund
++ the gateway made gwl_6b2d280d720191ecca8b14e3_0 (10535 INR) and told us: not booked at those figures, and no review 
+is open
++ trace:
++   seed=20261264
++   event payment.captured
++   event payment.failed (noise)
++   we ask a refund of 12000 (reject)
++   the gateway confirms gwl_6b2d280d720191ecca8b14e3_0 10535 INR for released 6b2d280d720191ecca8b14e3
++   event refund.processed gwl_6b2d280d720191ecca8b14e3_0 10535 INR ref=6b2d280d720191ecca8b14e3
++   a person resolves refund_after_release 6b2d280d720191ecca8b14e3 with book_refund
++     -> 200 
++   the resolver runs
++   we ask a refund of 120000 (ok)
++   the resolver runs
++   the resolver runs",
++   "HISTORY_SEED=20261269 HISTORIES=1
++ refund 6b2d280e720191ecca8b159c is booked as gwr_6b2d280e720191ecca8b159c at 20000: the gateway made no such refund
++ the gateway made gwr_6b2d280e720191ecca8b159c (6304 INR) and told us: not booked at those figures, and no review is 
+open
++ trace:
++   seed=20261269
++   event payment.captured
++   the gateway makes gwx_20261269_1 15000 INR outside the app
++   event refund.processed gwx_20261269_1 15000 INR ref=?
++   we ask a refund of 5000 (ok)
++   event payment.failed (noise)
++   a person resolves refund_unknown rf_c3b796d1-4cd9-42b7-a403-1c3d86b19484:gwx_20261269_1 with book_external_refund
++     -> 200 
++   we ask a refund of 20000 (ok)
++   we ask a refund of 20000 (timeout_before_processing)
++   the gateway really refunds 6304 INR for 6b2d280e720191ecca8b159c
++   the resolver runs
++   a person resolves refund_mismatch 6b2d280e720191ecca8b159c with book_gateway_amount
++     -> 200 
++   the resolver runs",
++ ]
+
+ ❯ test/randomHistories.test.js:403:45
+    401|         failures.push(`HISTORY_SEED=${seed} HISTORIES=1\n${problems.jo…
+    402|     }
+    403|     expect(failures, failures.join('\n\n')).toEqual([]);
+       |                                             ^
+    404|   }, 150_000);
+    405| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  19:41:11
+   Duration  19.29s (tests 91%, import 6%, transform 2%, setup 1%)
+

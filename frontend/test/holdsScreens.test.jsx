@@ -51,6 +51,13 @@ describe('resolving a hold', () => {
   for (const [reason, choice, value] of [
     ['capture_mismatch', 'The customer was not charged', 'not_charged'],
     ['refund_mismatch', 'The gateway did not refund: release the reservation', 'release'],
+    ['refund_unknown', 'The gateway really made this refund: record it', 'book_external_refund'],
+    ['refund_repeated', 'The gateway did not refund again: nothing to book', 'not_refunded'],
+    [
+      'refund_after_release',
+      'The gateway really refunded it: book the amount it refunded',
+      'book_refund',
+    ],
   ]) {
     it(`${reason}: the outcome is required and is sent with the note`, async () => {
       const user = userEvent.setup();
@@ -77,6 +84,27 @@ describe('resolving a hold', () => {
       });
     });
   }
+
+  it('shows both amounts with both currencies, and the exception own words, before anyone books it', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(
+      reply([
+        {
+          ...exception('refund_after_release'),
+          expected: 20000,
+          actual: 500,
+          expectedCurrency: 'INR',
+          actualCurrency: 'USD',
+          note: 'we asked for 20000 INR, the gateway made 500 USD; the figures differ',
+        },
+      ]),
+    );
+    show(<ReconciliationPage />);
+    expect(await screen.findByText('₹200.00 INR')).toBeTruthy();
+    expect(screen.getByText('₹5.00 USD')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Resolve' }));
+    expect(within(screen.getByRole('dialog')).getByText(/the gateway made 500 USD/)).toBeTruthy();
+  });
 
   it('other reasons take a note only', async () => {
     const user = userEvent.setup();

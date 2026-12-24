@@ -27,12 +27,14 @@ export const resolveSchema = z
         'book_refund',
         'not_refunded',
         'recorded_elsewhere',
+        'book_external_refund',
+        'book_gateway_amount',
       ])
       .optional(),
   })
   .strict();
 
-/** @param {{ _id: unknown, gateway: string, date: string, reason: string, reference: string, expected?: number | null, actual?: number | null, status: string, note?: string | null, outcome?: string | null, createdAt?: Date }} e */
+/** @param {{ _id: unknown, gateway: string, date: string, reason: string, reference: string, expected?: number | null, actual?: number | null, expectedCurrency?: string | null, actualCurrency?: string | null, gatewayRef?: string | null, status: string, note?: string | null, outcome?: string | null, createdAt?: Date }} e */
 const view = (e) => ({
   id: String(e._id),
   gateway: e.gateway,
@@ -41,6 +43,9 @@ const view = (e) => ({
   reference: e.reference,
   expected: e.expected ?? null,
   actual: e.actual ?? null,
+  expectedCurrency: e.expectedCurrency ?? null,
+  actualCurrency: e.actualCurrency ?? null,
+  gatewayRef: e.gatewayRef ?? null,
   status: e.status,
   note: e.note ?? null,
   outcome: e.outcome ?? null,

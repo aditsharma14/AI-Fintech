@@ -27,6 +27,7 @@ export default mergeConfig(
         'test/concurrency.proof.test.js', // spawns processes
         'test/linearize.test.js',
         'test/payments.model.test.js', // random and slow; Stryker needs deterministic, fast tests
+        'test/randomHistories.test.js', // random histories take seconds each; the directed r9 tests carry the mutants
       ],
     },
   }),

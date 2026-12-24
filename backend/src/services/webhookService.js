@@ -280,47 +280,99 @@ function settledRefundProblem(refund, payment, data) {
 }
 
 /**
- * What a person reads on the exception. For a refund confirmed after release it says whether the payment can still take it.
- * @param {'refund_after_release' | 'refund_unknown' | 'refund_repeated'} reason @param {PaymentDoc} payment @param {{ amount: number } | null} refund
+ * The figures of a refund confirmed after release, for the person reading: both amounts, both currencies, and whether it can be booked.
+ * @param {PaymentDoc} payment @param {{ amount: number }} refund @param {HookData} data
  */
-function refundProblemText(reason, payment, refund) {
-  if (reason === 'refund_unknown')
-    return 'the gateway reports a refund that none of our refunds match';
-  if (reason === 'refund_repeated')
-    return 'the gateway reports this refund again with another id or other figures: it may have refunded twice';
+function releasedRefundText(payment, refund, data) {
+  const ours = payment.currency ?? 'INR';
+  const theirs = data.currency ?? 'no currency';
+  const base = `the gateway confirmed a refund we had released or seen rejected: we asked for ${refund.amount} ${ours}, the gateway made ${data.amount ?? 'an unknown amount'} ${theirs}`;
+  if (data.currency !== ours || typeof data.amount !== 'number')
+    return `${base}; the figures differ from the payment's, so it cannot be booked as a refund`;
   const left =
     payment.amount -
     (payment.refundedAmount ?? 0) -
     (payment.refundPending ?? 0) -
     (payment.disputedAmount ?? 0);
-  const base = 'the gateway confirmed a refund we had released or seen rejected';
-  return refund && left < refund.amount
+  return left < data.amount
     ? `${base}; the payment was refunded again and only ${left} paise is refundable, so it cannot be booked as a refund`
     : `${base}; it can be booked`;
 }
 
 /**
+ * What a person reads on the exception.
+ * @param {'refund_after_release' | 'refund_unknown' | 'refund_repeated'} reason @param {PaymentDoc} payment @param {{ amount: number } | null} refund @param {HookData} data
+ */
+function refundProblemText(reason, payment, refund, data) {
+  if (reason === 'refund_unknown')
+    return 'the gateway reports a refund that none of our refunds match';
+  if (reason === 'refund_repeated') return settlement.REPEATED_NOTE;
+  return releasedRefundText(payment, /** @type {{ amount: number }} */ (refund), data);
+}
+
+/**
+ * Which review this refund event belongs to, and under what key. Each gateway refund id has its own review (one booked once), so two ids
+ * for one of our refunds do not hide each other; a second id while the first is still waiting is a repeat.
+ * @param {'refund_after_release' | 'refund_unknown' | 'refund_repeated'} wanted
+ * @param {{ payment: PaymentDoc, refund: { _id: unknown } | null, data: HookData }} what @param {Session} session
+ * @returns {Promise<{ reason: 'refund_after_release' | 'refund_unknown' | 'refund_repeated', reference: string }>}
+ */
+async function refundReview(wanted, { payment, refund, data }, session) {
+  const base = String(refund?._id ?? data.reference ?? data.refundId);
+  const gw = data.refundId === undefined ? undefined : String(data.refundId);
+  if (wanted === 'refund_after_release') {
+    const waiting = await exceptions.openFor(payment.merchantId, wanted, base, session);
+    if (waiting && waiting.gatewayRef !== gw)
+      return { reason: 'refund_repeated', reference: `${base}:${gw}` };
+    return { reason: wanted, reference: base };
+  }
+  return { reason: wanted, reference: gw ? `${base}:${gw}` : base };
+}
+
+/**
  * The gateway moved money for a refund we cannot book on our own: open one exception, with the payment named, so refunds on it stop.
- * @param {'refund_after_release' | 'refund_unknown' | 'refund_repeated'} reason
+ * @param {'refund_after_release' | 'refund_unknown' | 'refund_repeated'} wanted
  * @param {{ payment: PaymentDoc, refund: { _id: unknown, amount: number } | null, data: HookData }} what @param {Session} session @returns {Promise<Outcome>}
  */
-async function flagRefund(reason, { payment, refund, data }, session) {
-  const what = refundProblemText(reason, payment, refund);
+async function flagRefund(wanted, { payment, refund, data }, session) {
+  const { reason, reference } = await refundReview(wanted, { payment, refund, data }, session);
   await exceptions.openOnce(
     {
       merchantId: payment.merchantId,
       gateway: payment.gateway,
       reason,
-      reference: String(refund?._id ?? data.reference ?? data.refundId),
+      reference,
       paymentId: payment._id,
       gatewayRef: data.refundId === undefined ? undefined : String(data.refundId),
       expected: refund?.amount,
+      expectedCurrency: refund ? (payment.currency ?? 'INR') : undefined,
       actual: typeof data.amount === 'number' ? data.amount : undefined,
-      note: what,
+      actualCurrency: data.currency,
+      note: refundProblemText(reason, payment, refund, data),
     },
     session,
   );
   return { status: 'ignored', note: `anomaly:${reason}`, merchantId: payment.merchantId };
+}
+
+/**
+ * Is this the very refund (same gateway id, amount and currency) we already booked, by the normal path or by a person? Then it is a repeat.
+ * @param {PaymentDoc} payment @param {HookData} data @param {Session} session
+ */
+async function isBooked(payment, data, session) {
+  if (data.refundId === undefined) return false;
+  const booked = await refundRepo.findByGatewayId(
+    String(payment.merchantId),
+    String(data.refundId),
+    session,
+  );
+  return (
+    booked !== null &&
+    String(booked.paymentId) === String(payment._id) &&
+    booked.status === 'processed' &&
+    booked.amount === data.amount &&
+    data.currency === (payment.currency ?? 'INR')
+  );
 }
 
 /** @param {HookData} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
@@ -329,6 +381,8 @@ async function onRefundProcessed(data, payment, session) {
   // Refund before capture: keep it and retry once the capture lands (never lost).
   if (payment.status === 'pending' || payment.status === 'created')
     return { status: 'deferred', note: 'refund_before_capture', merchantId };
+  if (await isBooked(payment, data, session))
+    return { status: 'ignored', note: ALREADY, merchantId };
   const refund = await refundRepo.findById(String(data.reference), session);
   if (!refund || String(refund.paymentId) !== String(payment._id))
     return flagRefund('refund_unknown', { payment, refund: null, data }, session);

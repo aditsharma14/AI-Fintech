@@ -39,6 +39,8 @@ describe('docs/held-states.md', () => {
       'capture_mismatch',
       'refund_after_release',
       'refund_mismatch',
+      'refund_repeated',
+      'refund_unknown',
     ]);
   });
 });

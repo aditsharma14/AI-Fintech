@@ -17,8 +17,10 @@ import * as commands from './gatewayCommands.js';
 /** The outcomes a human can choose, per reason. A reason not listed takes no outcome, only a note. */
 export const OUTCOMES = /** @type {const} */ ({
   capture_mismatch: ['customer_refunded_at_gateway', 'not_charged'],
-  refund_mismatch: ['settle', 'release'],
+  refund_mismatch: ['settle', 'release', 'book_gateway_amount'],
   refund_after_release: ['book_refund', 'not_refunded', 'recorded_elsewhere'],
+  refund_unknown: ['book_external_refund', 'not_refunded'],
+  refund_repeated: ['book_external_refund', 'not_refunded'],
 });
 
 /** @param {string} reason @param {string | undefined} outcome */
@@ -48,7 +50,8 @@ async function endHeldCapture(ex, outcome, session) {
 function assertStillTrue(refund, outcome) {
   const contradicts =
     (outcome === 'release' && refund.status === 'processed') ||
-    (outcome === 'settle' && refund.status === 'failed');
+    (outcome !== 'release' && refund.status === 'failed') ||
+    (outcome === 'book_gateway_amount' && refund.status === 'processed');
   if (contradicts)
     throw conflict(
       `The refund is already ${refund.status}; "${outcome}" no longer describes it`,
@@ -74,13 +77,46 @@ async function endRefundAfterRelease(ex, outcome, session) {
     String(refund.paymentId),
     session,
   );
-  if (payment)
-    await settlement.rebookReleasedRefund(
-      payment,
-      refund,
-      ex.gatewayRef ?? `manual:${ex._id}`,
-      session,
+  if (payment) await settlement.rebookReleasedRefund(payment, refund, gatewayFigures(ex), session);
+}
+
+/**
+ * What the gateway itself reported for this exception: the id, the amount and the currency it moved.
+ * @param {InstanceType<typeof ReconException>} ex
+ */
+const gatewayFigures = (ex) => ({
+  gatewayRefundId: ex.gatewayRef ?? `manual:${ex._id}`,
+  amount: ex.actual,
+  currency: ex.actualCurrency,
+});
+
+/**
+ * A refund the gateway made that none of our refunds is: "book_external_refund" records it at the gateway's id and amount, within what the payment
+ * can still take (else 409 and the review stays open); "not_refunded" books nothing.
+ * @param {InstanceType<typeof ReconException>} ex @param {string} outcome @param {Session} session
+ */
+async function endExternalRefund(ex, outcome, session) {
+  if (outcome !== 'book_external_refund') return;
+  if (!ex.gatewayRef)
+    throw conflict(
+      'The gateway gave no id for this refund, so it cannot be booked',
+      'REFUND_ID_UNKNOWN',
     );
+  const payment = ex.paymentId
+    ? await paymentRepo.findById(String(ex.merchantId), String(ex.paymentId), session)
+    : null;
+  if (payment) await settlement.bookExternalRefund(payment, gatewayFigures(ex), session);
+}
+
+/**
+ * The gateway refunded another amount than we asked: give back the reservation we made and book what the gateway really moved (its currency must
+ * be the payment's), so the books show the gateway's figures and the rest stays refundable.
+ * @param {InstanceType<typeof ReconException>} ex @param {{ _id: unknown, amount: number, orphan?: boolean | null, merchantId: unknown }} refund
+ * @param {Parameters<typeof settlement.rebookReleasedRefund>[0]} payment @param {Session} session
+ */
+async function bookGatewayAmount(ex, refund, payment, session) {
+  await releaseReservation(String(ex.merchantId), String(refund._id), session);
+  await settlement.rebookReleasedRefund(payment, refund, gatewayFigures(ex), session);
 }
 
 /** @param {InstanceType<typeof ReconException>} ex @param {string} outcome @param {Session} session @returns {Promise<string | null>} the refund id when it was released (for the command log) */
@@ -95,14 +131,16 @@ async function endHeldRefund(ex, outcome, session) {
   if (!payment) return null;
   const refundId = String(refund._id);
   assertStillTrue(refund, outcome);
-  if (outcome === 'settle') {
+  if (outcome === 'book_gateway_amount') {
+    await bookGatewayAmount(ex, refund, payment, session);
+  } else if (outcome === 'settle') {
     // The human confirmed at the gateway that it refunded what we asked: book it through the one refund path, with our own figures as the gateway's.
     await settlement.applyRefundProcessed(
       payment,
       {
         refundId,
         amount: refund.amount,
-        gatewayRefundId: refund.gatewayRefundId ?? `manual:${ex._id}`,
+        gatewayRefundId: ex.gatewayRef ?? refund.gatewayRefundId ?? `manual:${ex._id}`,
       },
       session,
       { amount: refund.amount, currency: payment.currency ?? 'INR' },
@@ -113,6 +151,18 @@ async function endHeldRefund(ex, outcome, session) {
   await refundRepo.clearHold(refundId, session);
   return outcome === 'release' ? refundId : null;
 }
+
+/**
+ * What each reason does to the held thing when a person closes it. Only a released refund returns an id (for the command log).
+ * @type {Record<string, (ex: InstanceType<typeof ReconException>, outcome: string, session: Session) => Promise<string | null | void>>}
+ */
+const ENDERS = {
+  capture_mismatch: endHeldCapture,
+  refund_mismatch: endHeldRefund,
+  refund_after_release: endRefundAfterRelease,
+  refund_unknown: endExternalRefund,
+  refund_repeated: endExternalRefund,
+};
 
 /**
  * @param {Actor} actor @param {string} id @param {{ note: string, outcome?: string }} input
@@ -130,11 +180,7 @@ export async function resolveException(actor, id, { note, outcome }) {
     }).session(session);
     if (!ex) return null;
     checkOutcome(ex.reason, outcome);
-    if (ex.reason === 'capture_mismatch') await endHeldCapture(ex, String(outcome), session);
-    if (ex.reason === 'refund_mismatch')
-      released = await endHeldRefund(ex, String(outcome), session);
-    if (ex.reason === 'refund_after_release')
-      await endRefundAfterRelease(ex, String(outcome), session);
+    released = (await ENDERS[ex.reason]?.(ex, String(outcome), session)) ?? null;
     // Resolving a hold writes the payment too, so it conflicts with a refund reservation instead of racing it.
     const heldPayment = ex.paymentId ?? (ex.reason === 'dispute_anomaly' ? ex.reference : null);
     if (heldPayment)

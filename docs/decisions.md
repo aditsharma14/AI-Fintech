@@ -692,3 +692,15 @@ Decision:
 - Option A for a capture after a manual return (D89 amendment) is approved; a fee the gateway keeps is not in the ledger (`known-limitations.md`).
 
 Evidence: `evidence/r8-*`.
+
+## D91: A refund the gateway made is booked at its own figures, once per id, or stays in review
+
+Status: accepted (audit round 5). Reproduced: a note alone closed `refund_unknown` and `refund_repeated` and booked nothing, and `book_refund` booked our amount, not the gateway's.
+
+Decision:
+
+- `refund_unknown` and `refund_repeated` take `book_external_refund` (recorded at the gateway's id and amount through the one refund path, within what the payment can still take, else 409 and the review stays open) or `not_refunded`.
+- `book_refund` and the new `book_gateway_amount` (for `refund_mismatch`) book the amount the gateway made and free the rest. Another currency is a 409 (`REFUND_CURRENCY_MISMATCH`). One gateway id books once (409 `REFUND_ALREADY_BOOKED`), and each id has its own review.
+- `randomHistories.test.js` plays seeded histories against an independent record of the gateway; a difference needs an open review.
+
+Evidence: `evidence/r9-*`.

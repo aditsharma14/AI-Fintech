@@ -148,11 +148,53 @@ export async function releaseCaptureHold(p, outcome, session) {
 export const close = (p, to, reason, session) =>
   transition(String(p.merchantId), String(p._id), to, { reason, session });
 
+/** What the exception says when the gateway reports a refund again under another id or with other figures. */
+export const REPEATED_NOTE =
+  'the gateway reports this refund again with another id or other figures: it may have refunded twice';
+
+/**
+ * A second gateway refund id under one of our refunds gets a review of its own (a refund booked once per gateway id), whatever the first one did.
+ * @param {PaymentDoc} p @param {string} refundId @param {{ gatewayRef: string, expected: number, actual?: number, actualCurrency?: string }} what @param {Session} session
+ */
+async function openRepeated(
+  p,
+  refundId,
+  { gatewayRef, expected, actual, actualCurrency },
+  session,
+) {
+  await exceptions.openOnce(
+    {
+      merchantId: p.merchantId,
+      gateway: p.gateway ?? 'unknown',
+      reason: 'refund_repeated',
+      reference: `${refundId}:${gatewayRef}`,
+      paymentId: p._id,
+      gatewayRef,
+      expected,
+      expectedCurrency: p.currency ?? 'INR',
+      actual,
+      actualCurrency,
+      note: REPEATED_NOTE,
+    },
+    session,
+  );
+}
+
 /**
  * Opens a reconciliation exception for a refund whose gateway amount or currency differs from ours; the refund stays unsettled.
- * @param {PaymentDoc} p @param {{ refundId: string, expected: number, difference: string, seen: Observed }} what @param {Session} session
+ * @param {PaymentDoc} p @param {{ refundId: string, expected: number, difference: string, seen: Observed, gatewayRefundId: string }} what @param {Session} session
  */
-async function holdRefund(p, { refundId, expected, difference, seen }, session) {
+async function holdRefund(p, { refundId, expected, difference, seen, gatewayRefundId }, session) {
+  const actual = typeof seen.amount === 'number' ? seen.amount : undefined;
+  const actualCurrency = typeof seen.currency === 'string' ? seen.currency : undefined;
+  const waiting = await exceptions.openFor(p.merchantId, 'refund_mismatch', refundId, session);
+  if (waiting?.gatewayRef && waiting.gatewayRef !== gatewayRefundId)
+    return openRepeated(
+      p,
+      refundId,
+      { gatewayRef: gatewayRefundId, expected, actual, actualCurrency },
+      session,
+    );
   await exceptions.openOnce(
     {
       merchantId: p.merchantId,
@@ -160,7 +202,10 @@ async function holdRefund(p, { refundId, expected, difference, seen }, session) 
       reason: 'refund_mismatch',
       reference: refundId,
       expected,
-      actual: typeof seen.amount === 'number' ? seen.amount : undefined,
+      expectedCurrency: p.currency ?? 'INR',
+      actual,
+      actualCurrency,
+      gatewayRef: gatewayRefundId,
       note: difference,
     },
     session,
@@ -173,18 +218,40 @@ async function holdRefund(p, { refundId, expected, difference, seen }, session) 
 }
 
 /**
- * The gateway really made a refund we had released or seen rejected, and a person confirmed it: put the reservation back (the payment must
- * still be able to take it, so nothing goes past what was captured), then settle it through the one refund path. All in the caller's transaction.
- * @param {PaymentDoc} p @param {{ _id: unknown, amount: number, orphan?: boolean | null }} refund @param {string} gatewayRefundId @param {Session} session
+ * What a person may book from the gateway's own report of a refund: a whole number of paise in the payment's currency, under an id not yet booked.
+ * @param {PaymentDoc} p @param {{ amount?: unknown, currency?: unknown, gatewayRefundId: string }} gw @param {string | null} ownRefundId @param {Session} session
+ * @returns {Promise<number>} the amount to book
  */
-export async function rebookReleasedRefund(p, refund, gatewayRefundId, session) {
+async function assertBookable(p, gw, ownRefundId, session) {
+  if (gw.currency !== (p.currency ?? 'INR'))
+    throw conflict(
+      `The gateway refunded in ${String(gw.currency ?? 'an unknown currency')}, the payment is in ${p.currency ?? 'INR'}: it cannot be booked here`,
+      'REFUND_CURRENCY_MISMATCH',
+    );
+  if (typeof gw.amount !== 'number' || !Number.isSafeInteger(gw.amount) || gw.amount < 1)
+    throw conflict('The gateway named no usable amount for this refund', 'REFUND_AMOUNT_UNKNOWN');
+  const known = await refundRepo.findByGatewayId(String(p.merchantId), gw.gatewayRefundId, session);
+  if (known && String(known._id) !== ownRefundId)
+    throw conflict(
+      `The gateway refund ${gw.gatewayRefundId} is already booked`,
+      'REFUND_ALREADY_BOOKED',
+    );
+  return gw.amount;
+}
+
+/**
+ * Takes the amount out of what the payment can still refund (409 when it cannot), then posts the reservation Dr merchant_balance / Cr refunds_payable.
+ * Returns the payment as it is now, which the settlement must start from. An orphan refund was never counted on the payment, so it reserves nothing.
+ * @param {PaymentDoc} p @param {{ _id: unknown, orphan?: boolean | null }} refund @param {{ amount: number, keyPrefix: string }} what keyPrefix: a refund put back must not reuse the journal key of its first reservation @param {Session} session
+ */
+async function reserveFor(p, refund, { amount, keyPrefix }, session) {
   const merchantId = String(p.merchantId);
-  const refundId = String(refund._id);
+  let now = p;
   if (!refund.orphan) {
     const reserved = await paymentRepo.reserveRefundCapacity(
       merchantId,
       String(p._id),
-      refund.amount,
+      amount,
       session,
     );
     if (!reserved)
@@ -192,24 +259,96 @@ export async function rebookReleasedRefund(p, refund, gatewayRefundId, session) 
         'The payment can no longer take this refund (it was refunded again, or is disputed): nothing was booked',
         'REFUND_NO_CAPACITY',
       );
+    now = reserved;
   }
-  await refundRepo.reopen(refundId, session);
   await ledgerService.post(
     merchantId,
     [
       {
         account: refund.orphan ? 'gateway_receivable' : 'merchant_balance',
         side: 'debit',
-        amount: refund.amount,
+        amount,
       },
-      { account: 'refunds_payable', side: 'credit', amount: refund.amount },
+      { account: 'refunds_payable', side: 'credit', amount },
     ],
-    { reference: String(p._id), idempotencyKey: `refund-rereserve:${refundId}`, session },
+    { reference: String(p._id), idempotencyKey: `${keyPrefix}:${String(refund._id)}`, session },
   );
-  return applyRefundProcessed(p, { refundId, amount: refund.amount, gatewayRefundId }, session, {
-    amount: refund.amount,
-    currency: p.currency ?? 'INR',
-  });
+  return now;
+}
+
+/**
+ * The gateway really made a refund we had released or seen rejected, and a person confirmed it: book what the gateway really moved (its amount, in
+ * the payment's currency), put that reservation back (the payment must still be able to take it), then settle it through the one refund path.
+ * Whatever our own request asked beyond that stays free. All in the caller's transaction.
+ * @param {PaymentDoc} p @param {{ _id: unknown, amount: number, orphan?: boolean | null }} refund
+ * @param {{ gatewayRefundId: string, amount?: unknown, currency?: unknown }} gw @param {Session} session
+ */
+export async function rebookReleasedRefund(p, refund, gw, session) {
+  const refundId = String(refund._id);
+  const amount = await assertBookable(p, gw, refundId, session);
+  const now = await reserveFor(p, refund, { amount, keyPrefix: 'refund-rereserve' }, session);
+  await refundRepo.reopen(refundId, amount, session);
+  return applyRefundProcessed(
+    now,
+    { refundId, amount, gatewayRefundId: gw.gatewayRefundId },
+    session,
+    { amount, currency: now.currency ?? 'INR' },
+  );
+}
+
+/**
+ * A refund the gateway made that we never asked for (or a second one for a refund we booked), confirmed by a person: record it with the gateway's id
+ * and amount through the one refund path, within what the payment can still take. It is never sent to the gateway: it already happened.
+ * @param {PaymentDoc} p @param {{ gatewayRefundId: string, amount?: unknown, currency?: unknown }} gw @param {Session} session
+ */
+export async function bookExternalRefund(p, gw, session) {
+  const amount = await assertBookable(p, gw, null, session);
+  const refund = await refundRepo.create(
+    {
+      merchantId: p.merchantId,
+      paymentId: p._id,
+      amount,
+      reason: 'made at the gateway outside this system; recorded by a person',
+    },
+    session,
+  );
+  const now = await reserveFor(p, refund, { amount, keyPrefix: 'refund-reserve' }, session);
+  return applyRefundProcessed(
+    now,
+    { refundId: String(refund._id), amount, gatewayRefundId: gw.gatewayRefundId },
+    session,
+    { amount, currency: now.currency ?? 'INR' },
+  );
+}
+
+/**
+ * The refund settled, so its hold ends. If the hold was about another gateway refund id, that refund is still unbooked money: it gets its own review.
+ * @param {PaymentDoc} p @param {{ refundId: string, gatewayRefundId: string }} what @param {Session} session
+ */
+async function endHold(p, { refundId, gatewayRefundId }, session) {
+  const hold = await exceptions.openFor(p.merchantId, 'refund_mismatch', refundId, session);
+  if (hold?.gatewayRef && hold.gatewayRef !== gatewayRefundId)
+    await openRepeated(
+      p,
+      refundId,
+      {
+        gatewayRef: hold.gatewayRef,
+        expected: hold.expected ?? 0,
+        actual: hold.actual ?? undefined,
+        actualCurrency: hold.actualCurrency ?? undefined,
+      },
+      session,
+    );
+  await exceptions.closeOpen(
+    {
+      merchantId: p.merchantId,
+      reason: 'refund_mismatch',
+      reference: refundId,
+      outcome: 'matching_event',
+      note: 'auto: the gateway later reported this refund correctly',
+    },
+    session,
+  );
 }
 
 /**
@@ -229,23 +368,14 @@ export async function applyRefundProcessed(
   if (current && !['pending', 'unknown'].includes(current.status)) return 'already_settled';
   const difference = captureMismatch({ ...p, amount }, seen);
   if (difference) {
-    await holdRefund(p, { refundId, expected: amount, difference, seen }, session);
+    await holdRefund(p, { refundId, expected: amount, difference, seen, gatewayRefundId }, session);
     return 'held';
   }
   const settled = await refundRepo.settle(refundId, 'processed', session, { gatewayRefundId });
   if (!settled) return 'already_settled';
   // A refund that was held and now settles is no longer held: its flag and its exception end in the same transaction.
   await refundRepo.clearHold(refundId, session);
-  await exceptions.closeOpen(
-    {
-      merchantId: p.merchantId,
-      reason: 'refund_mismatch',
-      reference: refundId,
-      outcome: 'matching_event',
-      note: 'auto: the gateway later reported this refund correctly',
-    },
-    session,
-  );
+  await endHold(p, { refundId, gatewayRefundId }, session);
   if (settled.orphan) {
     // The payment never counted this money, so only the books move: refunds_payable -> gateway_receivable.
     await ledgerService.post(

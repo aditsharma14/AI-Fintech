@@ -36,6 +36,9 @@ const schema = new mongoose.Schema(
     gatewayRef: { type: String },
     expected: { type: Number },
     actual: { type: Number },
+    // The currencies behind expected and actual, when they are money the gateway moved: a person must see both before booking it.
+    expectedCurrency: { type: String },
+    actualCurrency: { type: String },
     status: { type: String, enum: ['open', 'resolved'], default: 'open' },
     note: { type: String },
     // What the human who resolved a hold decided (capture_mismatch, refund_mismatch); empty for the other reasons.

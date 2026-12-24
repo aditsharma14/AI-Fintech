@@ -29,7 +29,9 @@ const refundEvent = (p, data) =>
 const exceptionFor = (
   /** @type {string} */ reference,
   /** @type {'refund_unknown' | 'refund_repeated' | 'refund_after_release'} */ reason,
-) => ReconException.findOne({ reference, reason }).lean();
+) =>
+  // A review is keyed by our refund (or the reference the gateway named) and, for a refund we did not ask for, the gateway's id after a colon.
+  ReconException.findOne({ reference: new RegExp(`^${reference}(:|$)`), reason }).lean();
 const noteOf = async (/** @type {string} */ id) => WebhookEvent.findOne({ eventId: id }).lean();
 
 describe('a refund event that matches none of our refunds', () => {
@@ -159,7 +161,7 @@ describe('a refund the gateway confirms after we released it', () => {
   it('says it can be booked when the payment can still take it, exactly up to what is left', async () => {
     const ex = await released({ refunded: 10000, pending: 5000, disputed: 7000 }, 28000);
     expect(ex?.note).toBe(
-      'the gateway confirmed a refund we had released or seen rejected; it can be booked',
+      'the gateway confirmed a refund we had released or seen rejected: we asked for 28000 INR, the gateway made 28000 INR; it can be booked',
     );
     expect(ex).toMatchObject({ expected: 28000, actual: 28000, gatewayRef: 'gwr_late' });
   });
@@ -167,7 +169,7 @@ describe('a refund the gateway confirms after we released it', () => {
   it('says how much is left when it cannot', async () => {
     const ex = await released({ refunded: 10000, pending: 5000, disputed: 7000 }, 28001);
     expect(ex?.note).toBe(
-      'the gateway confirmed a refund we had released or seen rejected; the payment was refunded again and only 28000 paise is refundable, so it cannot be booked as a refund',
+      'the gateway confirmed a refund we had released or seen rejected: we asked for 28001 INR, the gateway made 28001 INR; the payment was refunded again and only 28000 paise is refundable, so it cannot be booked as a refund',
     );
   });
 });

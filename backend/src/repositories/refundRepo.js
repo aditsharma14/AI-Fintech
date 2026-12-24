@@ -71,10 +71,14 @@ export const touch = (id) =>
 export const findOrphanFor = (merchantId, paymentId, session) =>
   Refund.findOne({ merchantId, paymentId, orphan: true }).session(session ?? null);
 
-/** A refund we released or saw rejected, which the gateway turned out to have made: back to pending so it can be settled through the one refund path. @param {string} id @param {Session} session */
-export const reopen = (id, session) =>
+/** The refund the gateway knows under this id, if we have booked one. @param {string} merchantId @param {string} gatewayRefundId @param {Session} session */
+export const findByGatewayId = (merchantId, gatewayRefundId, session) =>
+  Refund.findOne({ merchantId, gatewayRefundId }).session(session ?? null);
+
+/** A refund we released or saw rejected, which the gateway turned out to have made: back to pending, at the amount the gateway really moved, so it can be settled through the one refund path. @param {string} id @param {number} amount @param {Session} session */
+export const reopen = (id, amount, session) =>
   Refund.findOneAndUpdate(
     { _id: id, status: 'failed' },
-    { $set: { status: 'pending' }, $unset: { heldAt: '' } },
+    { $set: { status: 'pending', amount }, $unset: { heldAt: '' } },
     { new: true, session },
   );

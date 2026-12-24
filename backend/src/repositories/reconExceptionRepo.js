@@ -12,7 +12,7 @@ const BLOCKING = ['refund_after_release', 'refund_unknown', 'refund_repeated'];
 /**
  * Opens an exception for an item, unless one is already open for it. The unique key includes the day, so an exception a human
  * resolved earlier today is reopened rather than silently kept resolved, and one open from another day is not duplicated.
- * @param {{ merchantId: unknown, gateway: string, reason: HoldReason, reference: string, expected?: number | null, actual?: number, note: string, paymentId?: unknown, gatewayRef?: string }} spec
+ * @param {{ merchantId: unknown, gateway: string, reason: HoldReason, reference: string, expected?: number | null, actual?: number, expectedCurrency?: string, actualCurrency?: string, note: string, paymentId?: unknown, gatewayRef?: string }} spec
  * @param {import('mongoose').ClientSession} session
  */
 export async function openOnce(spec, session) {
@@ -30,12 +30,15 @@ export async function openOnce(spec, session) {
         status: 'open',
         note: spec.note,
         ...(spec.gatewayRef ? { gatewayRef: spec.gatewayRef } : {}),
+        // A reopened review shows what the latest event said, not the figures of the one a person already closed.
+        ...(spec.actual === undefined ? {} : { actual: spec.actual }),
+        ...(spec.actualCurrency ? { actualCurrency: spec.actualCurrency } : {}),
       },
       $unset: { resolvedAt: '' },
       $setOnInsert: {
         merchantId,
         expected: spec.expected ?? undefined,
-        actual: spec.actual,
+        expectedCurrency: spec.expectedCurrency,
         ...(spec.paymentId
           ? { paymentId: new mongoose.Types.ObjectId(String(spec.paymentId)) }
           : {}),
@@ -47,6 +50,17 @@ export async function openOnce(spec, session) {
   if (spec.paymentId)
     await Payment.updateOne({ _id: spec.paymentId }, { $inc: { reviewVersion: 1 } }, { session });
 }
+
+/**
+ * The open exception of a reason for an item, if any. @param {unknown} merchantId @param {HoldReason} reason @param {string} reference @param {import('mongoose').ClientSession} session
+ */
+export const openFor = (merchantId, reason, reference, session) =>
+  ReconException.findOne({
+    merchantId: new mongoose.Types.ObjectId(String(merchantId)),
+    reason,
+    reference,
+    status: 'open',
+  }).session(session);
 
 /**
  * Is anything open that must stop refunds on this payment? Read inside the reservation's transaction.
