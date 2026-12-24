@@ -46,7 +46,9 @@ describe('a correct capture after a human recorded the customer was refunded at 
   it('is not refunded again: nothing is booked, no refund is reserved, and a person is asked to look', async () => {
     const { p, resolve } = await held();
     expect((await resolve('customer_refunded_at_gateway')).status).toBe(200);
-    expect((await postWebhook(app, 'upislow', capturedEvent(p))).status).toBe(200);
+    const res = await postWebhook(app, 'upislow', capturedEvent(p));
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('processed');
     expect((await lastNote())?.note).toBe('anomaly:capture_after_manual_refund');
     expect(await Refund.countDocuments({ paymentId: p.id })).toBe(0);
     expect(await JournalEntry.countDocuments({ reference: p.id })).toBe(0);
@@ -56,6 +58,9 @@ describe('a correct capture after a human recorded the customer was refunded at 
       reason: 'capture_after_manual_refund',
     });
     expect(ex?.status).toBe('open');
+    expect(ex?.note).toBe(
+      'the gateway reports a correct capture, but a person already recorded that the customer was refunded at the gateway',
+    );
   });
 
   it('sending the same capture twice opens one exception', async () => {
