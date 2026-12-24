@@ -130,12 +130,22 @@ test('password: change it while signed in, then forget it and reset from the mai
   const answers = [];
   /** @type {string[]} */
   const seen = [];
+  guest.on('request', (r) => seen.push(`> ${r.method()} ${r.url()}`));
   guest.on('response', (r) => seen.push(`${r.status()} ${r.request().method()} ${r.url()}`));
   guest.on('requestfailed', (r) => seen.push(`FAILED ${r.url()} ${r.failure()?.errorText}`));
   guest.on('console', (m) => seen.push(`console.${m.type()} ${m.text()}`));
   for (const who of ['nobody-here@example.com', email]) {
     await guest.getByLabel('Email').fill(who);
+    seen.push(
+      `email field holds "${await guest.getByLabel('Email').inputValue()}" at ${guest.url()}`,
+    );
     await guest.getByRole('button', { name: 'Send reset link' }).click();
+    seen.push(
+      `clicked; button disabled: ${await guest
+        .getByRole('button', { name: 'Send reset link' })
+        .isDisabled()
+        .catch(() => 'gone')}`,
+    );
     // Either the confirmation or an error shows; say which, with its text, instead of timing out blind.
     await expect(
       guest.getByRole('status').or(guest.getByRole('alert')).first(),
