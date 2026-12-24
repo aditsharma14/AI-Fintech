@@ -236,9 +236,11 @@ test('orders, audit log, key scopes and rotation, and the required note on an ex
   await page.getByRole('button', { name: 'Resolve' }).click();
   const submit = page.getByRole('button', { name: 'Resolve with note' });
   await expect(submit).toBeDisabled();
-  await page.getByLabel('Note').fill('   ');
+  await page.getByRole('textbox', { name: 'Note', exact: true }).fill('   ');
   await expect(submit).toBeDisabled();
-  await page.getByLabel('Note').fill('checked against the bank file');
+  await page
+    .getByRole('textbox', { name: 'Note', exact: true })
+    .fill('checked against the bank file');
   await submit.click();
   await expect(page.getByText(reference)).toHaveCount(0);
 });

@@ -68,7 +68,9 @@ test('reconciliation: an open exception is resolved from the dashboard', async (
   await expect(page.getByText(reference)).toBeVisible();
   await expectAccessible(page, 'reconciliation (open exception)');
   await page.getByRole('button', { name: 'Resolve' }).click();
-  await page.getByLabel('Note').fill('checked against the bank file');
+  await page
+    .getByRole('textbox', { name: 'Note', exact: true })
+    .fill('checked against the bank file');
   await page.getByRole('button', { name: 'Resolve with note' }).click();
   await expect(page.getByText(reference)).toHaveCount(0);
   await expect(page.getByText('No open exceptions.')).toBeVisible();
@@ -85,7 +87,7 @@ test('reconciliation: a held capture needs an outcome, and resolving it ends the
 
   await page.getByRole('link', { name: 'Reconciliation', exact: true }).first().click();
   await page.getByRole('button', { name: 'Resolve' }).click();
-  await page.getByLabel('Note').fill('confirmed with the gateway');
+  await page.getByRole('textbox', { name: 'Note', exact: true }).fill('confirmed with the gateway');
   // Without an outcome the action cannot be sent: the exception stays open.
   await expect(page.getByRole('button', { name: 'Resolve with note' })).toBeDisabled();
   await page.getByLabel('Outcome').selectOption('not_charged');
