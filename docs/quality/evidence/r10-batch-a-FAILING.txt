@@ -1,0 +1,309 @@
+﻿
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+ ❯ test/r10MoneyOnce.test.js (13 tests | 12 failed) 3747ms
+   ❯ one gateway refund id, booked once (item 1) (5)
+     × a person books it first, then the resolver finds it on our own request: our request ends, nothing is booked twice 714ms
+     × the resolver settles our request first: the review closes by itself and cannot book it again 298ms
+     × the webhook path is guarded too: our request answered with an id that is already booked ends without a second booking 320ms
+     × the database refuses a second refund with the same gateway id, whoever writes it 150ms
+   ❯ the unique index is built only after duplicates are reported, never deleted (2)
+     × lists the duplicates, keeps every row, and builds nothing while they exist 9ms
+     × gives an old refund (no gateway on it) the gateway of its payment before it checks 4ms
+   ❯ a review that cannot be booked has a truthful way to close (item 2) (5)
+     × refund_unknown in another currency closes as recorded_elsewhere: nothing booked, the stop lifts, the full amount stays refundable 194ms
+     × refund_unknown above what is left closes as recorded_elsewhere, and the same event again does not reopen it 187ms
+     × refund_repeated closes as recorded_elsewhere too 247ms
+     × refund_mismatch in another currency closes as recorded_elsewhere: our reservation is given back, nothing booked 261ms
+     × a held capture the gateway took at another amount also has a truthful outcome 1ms
+   ❯ a repeated gateway id is keyed by payment (P1) (1)
+     × the same gateway refund id on two payments of one merchant blocks both 304ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/r10MoneyOnce.test.js > one gateway refund id, booked once (item 1) > a person books it first, then the 
+resolver finds it on our own request: our request ends, nothing is booked twice
+AssertionError: expected [ { …(10) }, { …(11) } ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ expectBookedOnce test/r10MoneyOnce.test.js:74:18
+     72| async function expectBookedOnce(c) {
+     73|   const booked = await Refund.find({ paymentId: c.p.id, gatewayRefundI…
+     74|   expect(booked).toHaveLength(1);
+       |                  ^
+     75|   expect(booked[0]?.status).toBe('processed');
+     76|   expect(await Payment.findById(c.p.id)).toMatchObject({
+ ❯ test/r10MoneyOnce.test.js:93:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > one gateway refund id, booked once (item 1) > the resolver settles our request 
+first: the review closes by itself and cannot book it again
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ expectBookedOnce test/r10MoneyOnce.test.js:84:86
+     82|   expect(books.balanced).toBe(true);
+     83|   expect(books.accounts.find((a) => a.account === 'refunds_payable')?.…
+     84|   expect(await ReconException.countDocuments({ paymentId: c.p.id, stat…
+       |                                                                                      ^
+     85| }
+     86|
+ ❯ test/r10MoneyOnce.test.js:105:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > one gateway refund id, booked once (item 1) > the webhook path is guarded too: our 
+request answered with an id that is already booked ends without a second booking
+AssertionError: expected { …(22) } to match object { refundedAmount: 20000, …(2) }
+(27 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "refundPending": 0,
++   "__v": 0,
++   "_id": "6b2d6cc7cfb1d5829a65a98c",
++   "amount": 50000,
++   "checkoutUrl": "http://mockgw/checkout/4",
++   "createdAt": 2026-12-24T19:04:39.441Z,
++   "currency": "INR",
++   "disputedAmount": 0,
++   "expiresAt": 2026-12-24T19:19:39.447Z,
++   "gateway": "swiftpay",
++   "gatewayPaymentId": "gw_swiftpay_6b2d6cc7cfb1d5829a65a98c_4",
++   "history": [
++     {
++       "at": 2026-12-24T19:04:39.449Z,
++       "from": "created",
++       "reason": "gateway_accepted",
++       "to": "pending",
++     },
++     {
++       "at": 2026-12-24T19:04:39.481Z,
++       "from": "pending",
++       "reason": "gateway_captured",
++       "to": "captured",
++     },
++     {
++       "at": 2026-12-24T19:04:39.635Z,
++       "from": "captured",
++       "reason": "refund_processed:6b2d6cc7cfb1d5829a65a99b",
++       "to": "partially_refunded",
++     },
++   ],
++   "merchantId": "6b2d6cc7cfb1d5829a65a980",
++   "orderId": "6b2d6cc7cfb1d5829a65a98b",
++   "refundPending": 20000,
+    "refundedAmount": 20000,
++   "reviewVersion": 2,
++   "riskPending": true,
++   "settledNet": 0,
+    "status": "partially_refunded",
++   "traceId": "958bc335a6f045b1983650585900fe87",
++   "updatedAt": 2026-12-24T19:04:39.645Z,
++   "version": 3,
+  }
+
+ ❯ expectBookedOnce test/r10MoneyOnce.test.js:76:42
+     74|   expect(booked).toHaveLength(1);
+     75|   expect(booked[0]?.status).toBe('processed');
+     76|   expect(await Payment.findById(c.p.id)).toMatchObject({
+       |                                          ^
+     77|     refundedAmount: 20000,
+     78|     refundPending: 0,
+ ❯ test/r10MoneyOnce.test.js:137:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > one gateway refund id, booked once (item 1) > the database refuses a second refund 
+with the same gateway id, whoever writes it
+AssertionError: promise resolved "{ …(10) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "__v": 0,
++   "_id": "6b2d6cc7cfb1d5829a65a9b9",
++   "amount": 100,
++   "createdAt": 2026-12-24T19:04:39.837Z,
++   "gatewayRefundId": "gwr_unique_once",
++   "merchantId": "6b2d6cc7cfb1d5829a65a9a3",
++   "orphan": false,
++   "paymentId": "6b2d6cc7cfb1d5829a65a9af",
++   "status": "processed",
++   "updatedAt": 2026-12-24T19:04:39.837Z,
+  }
+
+ ❯ test/r10MoneyOnce.test.js:152:25
+    150|       });
+    151|     await make();
+    152|     await expect(make()).rejects.toMatchObject({ code: 11000 });
+       |                         ^
+    153|   });
+    154| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > the unique index is built only after duplicates are reported, never deleted > lists 
+the duplicates, keeps every row, and builds nothing while they exist
+Error: Cannot find module '/src/db/refundIdIndex.js' imported from 
+C:/MyCode/AI-Fintech/backend/test/r10MoneyOnce.test.js
+ ❯ test/r10MoneyOnce.test.js:158:38
+    156| describe('the unique index is built only after duplicates are reported…
+    157|   it('lists the duplicates, keeps every row, and builds nothing while …
+    158|     const { upgradeRefundIdIndex } = await import('../src/db/refundIdI…
+       |                                      ^
+    159|     const c = await capturedPayment();
+    160|     await Refund.collection.dropIndex('merchantId_1_gateway_1_gatewayR…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > the unique index is built only after duplicates are reported, never deleted > gives 
+an old refund (no gateway on it) the gateway of its payment before it checks
+Error: Cannot find module '/src/db/refundIdIndex.js' imported from 
+C:/MyCode/AI-Fintech/backend/test/r10MoneyOnce.test.js
+ ❯ test/r10MoneyOnce.test.js:181:38
+    179|
+
+ Test Files  1 failed (1)
+      Tests  12 failed | 1 passed (13)
+   Start at  00:34:32
+   Duration  8.35s (tests 58%, import 27%, transform 9%, setup 7%)
+    180|   it('gives an old refund (no gateway on it) the gateway of its paymen…
+    181|     const { upgradeRefundIdIndex } = await import('../src/db/refundIdI…
+       |                                      ^
+    182|     const c = await capturedPayment();
+    183|     const old = await Refund.collection.insertOne({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > a review that cannot be booked has a truthful way to close (item 2) > 
+refund_unknown in another currency closes as recorded_elsewhere: nothing booked, the stop lifts, the full amount stays 
+refundable
+AssertionError: expected 400 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 400
+
+ ❯ test/r10MoneyOnce.test.js:205:24
+    203|     const ex = await ReconException.findOne({ paymentId: c.p.id, reaso…
+    204|     const res = await resolve(c.auth, ex?.id, { note: 'done in USD', o…
+    205|     expect(res.status).toBe(200);
+       |                        ^
+    206|     expect(await Refund.countDocuments({ paymentId: c.p.id })).toBe(0);
+    207|     expect((await getBalances(c.m.merchantId)).balanced).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > a review that cannot be booked has a truthful way to close (item 2) > 
+refund_unknown above what is left closes as recorded_elsewhere, and the same event again does not reopen it
+AssertionError: expected 400 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 400
+
+ ❯ test/r10MoneyOnce.test.js:220:7
+    218|       (await resolve(c.auth, ex?.id, { note: 'booked elsewhere', outco…
+    219|         .status,
+    220|     ).toBe(200);
+       |       ^
+    221|     await postWebhook(app, 'swiftpay', { ...ev, id: `evt_${randomUUID(…
+    222|     expect(await ReconException.countDocuments({ paymentId: c.p.id, st…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > a review that cannot be booked has a truthful way to close (item 2) > 
+refund_repeated closes as recorded_elsewhere too
+AssertionError: expected 400 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 400
+
+ ❯ test/r10MoneyOnce.test.js:238:7
+
+    236|       (await resolve(c.auth, ex?.id, { note: 'recorded elsewhere', out…
+    237|         .status,
+    238|     ).toBe(200);
+       |       ^
+    239|     expect(await Refund.countDocuments({ paymentId: c.p.id })).toBe(1);
+    240|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > a review that cannot be booked has a truthful way to close (item 2) > 
+refund_mismatch in another currency closes as recorded_elsewhere: our reservation is given back, nothing booked
+AssertionError: expected 400 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 400
+
+ ❯ test/r10MoneyOnce.test.js:259:24
+    257|     expect(bad.status).toBe(409);
+    258|     const res = await resolve(c.auth, ex?.id, { note: 'USD', outcome: …
+    259|     expect(res.status).toBe(200);
+       |                        ^
+    260|     expect((await Refund.findById(own?._id))?.status).toBe('failed');
+    261|     expect(await Payment.findById(c.p.id)).toMatchObject({ refundPendi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > a review that cannot be booked has a truthful way to close (item 2) > a held 
+capture the gateway took at another amount also has a truthful outcome
+AssertionError: expected [ Array(2) ] to include 'recorded_elsewhere'
+ ❯ test/r10MoneyOnce.test.js:267:39
+    265|   it('a held capture the gateway took at another amount also has a tru…
+    266|     const { OUTCOMES } = await import('../src/services/exceptionResolu…
+    267|     expect(OUTCOMES.capture_mismatch).toContain('recorded_elsewhere');
+       |                                       ^
+    268|     expect(OUTCOMES.refund_mismatch).toContain('recorded_elsewhere');
+    269|     expect(OUTCOMES.refund_unknown).toContain('recorded_elsewhere');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/12]⎯
+
+ FAIL  test/r10MoneyOnce.test.js > a repeated gateway id is keyed by payment (P1) > the same gateway refund id on two 
+payments of one merchant blocks both
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ test/r10MoneyOnce.test.js:288:88
+    286|       await postWebhook(app, 'swiftpay', refundEvent(p, { refundId: 'g…
+    287|     for (const p of [a, b]) {
+    288|       expect(await ReconException.countDocuments({ paymentId: p.id, st…
+       |                                                                                        ^
+    289|       expect((await askRefund(auth, p.id, 1000)).status).toBe(409);
+    290|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/12]⎯
+
