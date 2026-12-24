@@ -13,7 +13,9 @@ test('demo build loads seeded data, refunds a payment and runs an investigation'
   await expect(page.getByTestId('aegis-demo-build')).toContainText('Public demo');
   // The demo restores a signed-in session on load, so the app opens straight on Payments.
   await expect(page.getByRole('heading', { name: 'Payments' })).toBeVisible();
-  expect(await page.getByRole('link', { name: /^[0-9a-f]{8}$/ }).count()).toBeGreaterThanOrEqual(5);
+  // The heading shows before the seeded list has loaded, so the count is polled (it failed once on an immediate read: demo run 51604860464).
+  const rows = page.getByRole('link', { name: /^[0-9a-f]{8}$/ });
+  await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(5);
 
   await page.getByLabel('Status').selectOption('captured');
   await page
