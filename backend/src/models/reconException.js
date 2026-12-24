@@ -22,6 +22,7 @@ const schema = new mongoose.Schema(
         'refund_mismatch',
         'dispute_anomaly',
         'webhook_dead',
+        'capture_after_manual_refund',
       ],
       required: true,
     },

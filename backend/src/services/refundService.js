@@ -31,6 +31,13 @@ export async function reserveRefundFor(merchantId, paymentId, { amount, reason, 
     let refund;
     await withCountedTransaction(session, 'refund_reserve', async () => {
       if (actor) await assertActorActive(actor, session);
+      // A dispute event we could not book is waiting for a human; refunding on top of it could pay out money the dispute holds.
+      // Checked here, in the reservation's own transaction, and the event writes the same payment document, so the two cannot both pass.
+      if (await exceptions.hasOpen(merchantId, 'dispute_anomaly', paymentId, session))
+        throw conflict(
+          'A dispute on this payment needs review before it can be refunded (see Reconciliation)',
+          'PAYMENT_UNDER_REVIEW',
+        );
       refund = await reserveRefundIn(session, merchantId, paymentId, { amount, reason });
     });
     if (!refund) throw new Error('refund reservation produced no refund');
@@ -151,12 +158,6 @@ export const refundView = (r) => ({
 export async function requestRefund(deps, merchantId, paymentId, input) {
   const payment = await paymentRepo.findById(merchantId, paymentId);
   if (!payment) throw notFound('Payment not found');
-  // A dispute event we could not book is waiting for a human; refunding on top of it could pay out money the dispute holds.
-  if (await exceptions.hasOpen(merchantId, 'dispute_anomaly', paymentId))
-    throw conflict(
-      'A dispute on this payment needs review before it can be refunded (see Reconciliation)',
-      'PAYMENT_UNDER_REVIEW',
-    );
   // No amount means "refund whatever is still refundable".
   const amount = input.amount ?? refundableOf(payment);
   if (amount <= 0) throw badRequest('Nothing left to refund', 'REFUND_EXCEEDS_CAPTURED');

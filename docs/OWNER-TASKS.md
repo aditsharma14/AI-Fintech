@@ -44,3 +44,12 @@ Off by default. The adapter has never been run against Razorpay; this is how you
 ## Mail: choose a provider, or mark the deploy a demo
 
 There is no mail provider. In production the API refuses to start unless `DEMO_CONSOLE_MAIL=true`, because the only mailer prints invitation and password-reset links (secrets) to the log. For a demo deploy set it on the Render service. For real users, a provider has to be wired into `backend/src/lib/mailer.js` (an account and a sender domain are needed, which is why this is yours).
+
+## Decide: how the books show a capture the customer was already refunded for (waiting for approval)
+
+Today, when a person closes a held capture as "the customer was refunded at the gateway" and the gateway later reports a correct capture, the system books nothing, sends no refund and opens a `capture_after_manual_refund` exception. The customer's net position at the gateway is zero, and our ledger shows nothing for this payment. Two ways to show it, and nothing is built until one is approved:
+
+- **A. Leave the ledger empty and keep the exception as the record.** Simple, and nothing can double count. The cost: the audit trail of the money is the exception and its note, not journal entries.
+- **B. Book both legs, net zero.** On the person's confirmation (a note and an outcome "record the capture and the manual refund"): Dr `gateway_receivable` / Cr `refunds_payable` for the capture, then Dr `refunds_payable` / Cr `gateway_receivable` for the refund the customer already received, tied to a `processed` orphan refund row marked "manual", all in one audited transaction. The cost: a new outcome, a new refund state, and a person can book money, which D89 forbids today ("never book money from this action").
+
+Recommendation: A until a real merchant needs the ledger to show it; B only with a second person approving.

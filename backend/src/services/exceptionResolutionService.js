@@ -1,7 +1,8 @@
 // A human closes a reconciliation exception. Holds (a capture or a refund the gateway reported wrongly) need an explicit outcome, which acts on
 // the held thing in the SAME audited transaction, so no hold ever needs a database edit to end (audit round 2, items 5 and 6; D89).
 import mongoose from 'mongoose';
-import { badRequest } from '../lib/errors.js';
+import { badRequest, conflict } from '../lib/errors.js';
+import { Payment } from '../models/payment.js';
 import { ReconException } from '../models/reconException.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
@@ -39,6 +40,21 @@ async function endHeldCapture(ex, outcome, session) {
   if (payment?.captureHold) await settlement.releaseCaptureHold(payment, outcome, session);
 }
 
+/**
+ * What a person records must still be true: a refund the gateway already settled cannot be "released", and a released one cannot be "settled".
+ * @param {{ status: string }} refund @param {string} outcome
+ */
+function assertStillTrue(refund, outcome) {
+  const contradicts =
+    (outcome === 'release' && refund.status === 'processed') ||
+    (outcome === 'settle' && refund.status === 'failed');
+  if (contradicts)
+    throw conflict(
+      `The refund is already ${refund.status}; "${outcome}" no longer describes it`,
+      'REFUND_ALREADY_SETTLED',
+    );
+}
+
 /** @param {InstanceType<typeof ReconException>} ex @param {string} outcome @param {Session} session @returns {Promise<string | null>} the refund id when it was released (for the command log) */
 async function endHeldRefund(ex, outcome, session) {
   const refund = await refundRepo.findById(ex.reference, session);
@@ -50,6 +66,7 @@ async function endHeldRefund(ex, outcome, session) {
   );
   if (!payment) return null;
   const refundId = String(refund._id);
+  assertStillTrue(refund, outcome);
   if (outcome === 'settle') {
     // The human confirmed at the gateway that it refunded what we asked: book it through the one refund path, with our own figures as the gateway's.
     await settlement.applyRefundProcessed(
@@ -88,6 +105,8 @@ export async function resolveException(actor, id, { note, outcome }) {
     if (ex.reason === 'capture_mismatch') await endHeldCapture(ex, String(outcome), session);
     if (ex.reason === 'refund_mismatch')
       released = await endHeldRefund(ex, String(outcome), session);
+    if (ex.reason === 'dispute_anomaly')
+      await Payment.updateOne({ _id: ex.reference }, { $inc: { reviewVersion: 1 } }, { session });
     ex.set({ status: 'resolved', note, outcome, resolvedAt: new Date() });
     await ex.save({ session });
     await record({

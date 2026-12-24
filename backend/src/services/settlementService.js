@@ -11,7 +11,7 @@ import * as ledgerService from './ledgerService.js';
 import { transition } from './paymentStateMachine.js';
 
 /** @typedef {import('mongoose').ClientSession} Session */
-/** @typedef {{ _id: unknown, merchantId: unknown, orderId: unknown, gateway?: string, status?: string, currency?: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, captureHold?: unknown }} PaymentDoc */
+/** @typedef {{ _id: unknown, merchantId: unknown, orderId: unknown, gateway?: string, status?: string, currency?: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, captureHold?: unknown, captureOutcome?: string | null }} PaymentDoc */
 /** @typedef {{ amount?: unknown, currency?: unknown }} Observed what the gateway says it charged */
 
 /**
@@ -135,7 +135,11 @@ async function clearCaptureHold(p, session) {
 export async function releaseCaptureHold(p, outcome, session) {
   if (p.status === 'pending')
     await close(p, 'expired', `capture_hold_released:${outcome}`, session);
-  await Payment.updateOne({ _id: p._id }, { $unset: { captureHold: '' } }, { session });
+  await Payment.updateOne(
+    { _id: p._id },
+    { $unset: { captureHold: '' }, $set: { captureOutcome: outcome } },
+    { session },
+  );
 }
 
 /** @param {PaymentDoc} p @param {'failed' | 'expired'} to @param {string} reason @param {Session} session */
@@ -188,6 +192,18 @@ export async function applyRefundProcessed(
   }
   const settled = await refundRepo.settle(refundId, 'processed', session, { gatewayRefundId });
   if (!settled) return 'already_settled';
+  // A refund that was held and now settles is no longer held: its flag and its exception end in the same transaction.
+  await refundRepo.clearHold(refundId, session);
+  await exceptions.closeOpen(
+    {
+      merchantId: p.merchantId,
+      reason: 'refund_mismatch',
+      reference: refundId,
+      outcome: 'matching_event',
+      note: 'auto: the gateway later reported this refund correctly',
+    },
+    session,
+  );
   if (settled.orphan) {
     // The payment never counted this money, so only the books move: refunds_payable -> gateway_receivable.
     await ledgerService.post(

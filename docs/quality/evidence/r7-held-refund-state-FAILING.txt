@@ -1,0 +1,55 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/r7HeldRefundState.test.js (2 tests | 2 failed) 1232ms
+   ❯ a held refund that the gateway later reports correctly (2)
+     × is processed, no longer held, and its exception is closed in the same step 391ms
+     × cannot then be "released": 409, nothing audited, nothing changed 251ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/r7HeldRefundState.test.js > a held refund that the gateway later reports correctly > is processed, no longer held, and its exception is closed in the same step
+AssertionError: expected 2026-12-24T10:56:18.374Z to be falsy
+
+- Expected:
+false
+
++ Received:
+2026-12-24T10:56:18.374Z
+
+ ❯ test/r7HeldRefundState.test.js:58:28
+     56|     const refund = await Refund.findById(refundId).lean();
+     57|     expect(refund?.status).toBe('processed');
+     58|     expect(refund?.heldAt).toBeFalsy();
+       |                            ^
+     59|     const ex = await ReconException.findOne({ reference: refundId, rea…
+     60|     expect(ex?.status).toBe('resolved');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/r7HeldRefundState.test.js > a held refund that the gateway later reports correctly > cannot then be "released": 409, nothing audited, nothing changed
+AssertionError: expected 200 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 200
+
+ ❯ test/r7HeldRefundState.test.js:78:24
+     76|       .set(auth)
+     77|       .send({ note: 'releasing it', outcome: 'release' });
+     78|     expect(res.status).toBe(409);
+       |                        ^
+     79|     expect(res.body.error.code).toBe('REFUND_ALREADY_SETTLED');
+     80|     expect((await Refund.findById(refundId))?.status).toBe('processed'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  16:26:14
+   Duration  4.61s (tests 39%, import 37%, transform 12%, setup 11%)
+

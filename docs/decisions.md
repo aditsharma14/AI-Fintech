@@ -664,10 +664,18 @@ Status: accepted (audit round 2, items 5 to 7 and 10). Defects reproduced: resol
 Decision:
 
 - `exceptionResolutionService.resolveException` is the one way to close an exception, in one audited transaction (`audited`, action `reconciliation.resolve`). A `capture_mismatch` needs `customer_refunded_at_gateway` or `not_charged`: it closes the pending payment as `expired`, clears `captureHold` and so frees the order. It books nothing. A `refund_mismatch` needs `settle` (book it through `applyRefundProcessed`, as if the gateway had confirmed our figures) or `release` (cancel the reservation). Other reasons take a note and no outcome.
-- A later correct capture: for a payment still held, the check now passes, so it is booked, the hold cleared and the exception closed as `matching_capture`. For a payment a human released (`expired`), the existing late-capture rule (D69) books it and refunds it automatically; a later wrong one opens a new exception.
+- A later correct capture: for a payment still held, the check now passes, so it is booked, the hold cleared and the exception closed as `matching_capture`. For a payment a human released (`expired`) as `not_charged`, the existing late-capture rule (D69) books it and refunds it automatically; as `customer_refunded_at_gateway` it does not (see the amendment below); a later wrong capture opens a new exception.
 - A held refund gets `heldAt` and is excluded from `listUnsettled`. There is one exception per item (`reconExceptionRepo.openOnce`, by reason and reference, whatever the day); a refund a human already settled or released ignores later odd events.
 - Every `anomaly:dispute_*` result opens a `dispute_anomaly` exception for the payment, and `requestRefund` answers 409 `PAYMENT_UNDER_REVIEW` while one is open.
 - A webhook event for a known merchant that exhausts its attempts opens a `webhook_dead` exception.
 - `docs/held-states.md` lists every state that waits for a person, who ends it, from which screen, and the test; `heldStates.test.js` keeps it true.
+
+Amendment (audit round 3, 2026-12-24), three gaps found by reproduction:
+
+- A capture of a payment released as `customer_refunded_at_gateway` opens a `capture_after_manual_refund` exception and books and sends nothing (the outcome is kept on the payment as `captureOutcome`); `not_charged` keeps the D69 automatic return. How the books should show it waits for the owner (`docs/OWNER-TASKS.md`).
+- A held item that later settles is cleared and its exception closed in the same transaction; an outcome the real state contradicts answers 409 `REFUND_ALREADY_SETTLED` and audits nothing.
+- The `dispute_anomaly` check runs inside the reservation transaction, and the exception writes the payment document (`reviewVersion`) so the two conflict.
+
+Evidence for the amendment: `evidence/r7-*`.
 
 Evidence: `evidence/r6-held-capture-FAILING.txt`, `r6-held-refund-FAILING.txt`, `r6-dispute-anomaly-FAILING.txt`, `r6-held-states-FAILING.txt` and the matching `-PASSING` files.

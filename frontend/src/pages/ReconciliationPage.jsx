@@ -32,6 +32,8 @@ const REASONS = {
     'A dispute event could not be booked; refunds on this payment are stopped until you resolve this',
   webhook_dead:
     'A gateway event could not be applied after repeated tries; check the payment against the gateway',
+  capture_after_manual_refund:
+    'A correct capture arrived after you recorded the customer was refunded at the gateway; nothing was booked or refunded, check the gateway',
   chargeback_unbooked: 'Chargeback taken by the gateway, not booked in our ledger',
 };
 

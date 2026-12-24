@@ -1,0 +1,35 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/r7DisputeLock.test.js (2 tests | 1 failed) 4868ms
+   ❯ a dispute event that cannot be booked, racing a refund request (2)
+     × forced order: the exception commits after the refund request has passed its check, and the refund is still refused 974ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/r7DisputeLock.test.js > a dispute event that cannot be booked, racing a refund request > forced order: the exception commits after the refund request has passed its check, and the refund is still refused
+AssertionError: expected 202 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 202
+
+ ❯ test/r7DisputeLock.test.js:53:26
+     51|       await session.commitTransaction();
+     52|       const res = await pending;
+     53|       expect(res.status).toBe(409);
+       |                          ^
+     54|       expect(res.body.error.code).toBe('PAYMENT_UNDER_REVIEW');
+     55|     } finally {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  16:26:26
+   Duration  7.90s (tests 73%, import 17%, transform 6%, setup 4%)
+

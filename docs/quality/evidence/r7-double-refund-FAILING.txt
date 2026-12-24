@@ -1,0 +1,52 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/r7DoubleRefund.test.js (3 tests | 2 failed) 1241ms
+   ❯ a correct capture after a human recorded the customer was refunded at the gateway (3)
+     × is not refunded again: nothing is booked, no refund is reserved, and a person is asked to look 362ms
+     × sending the same capture twice opens one exception 178ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/r7DoubleRefund.test.js > a correct capture after a human recorded the customer was refunded at the gateway > is not refunded again: nothing is booked, no refund is reserved, and a person is asked to look
+AssertionError: expected 'anomaly:late_capture_auto_refund' to be 'anomaly:capture_after_manual_refund' // Object.is equality
+
+Expected: "anomaly:capture_after_manual_refund"
+Received: "anomaly:late_capture_auto_refund"
+
+ ❯ test/r7DoubleRefund.test.js:50:38
+     48|     expect((await resolve('customer_refunded_at_gateway')).status).toB…
+     49|     expect((await postWebhook(app, 'upislow', capturedEvent(p))).statu…
+     50|     expect((await lastNote())?.note).toBe('anomaly:capture_after_manua…
+       |                                      ^
+     51|     expect(await Refund.countDocuments({ paymentId: p.id })).toBe(0);
+     52|     expect(await JournalEntry.countDocuments({ reference: p.id })).toB…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/r7DoubleRefund.test.js > a correct capture after a human recorded the customer was refunded at the gateway > sending the same capture twice opens one exception
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ test/r7DoubleRefund.test.js:71:7
+     69|         reason: 'capture_after_manual_refund',
+     70|       }),
+     71|     ).toBe(1);
+       |       ^
+     72|   });
+     73|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  16:26:02
+   Duration  4.62s (import 40%, tests 38%, transform 12%, setup 10%)
+

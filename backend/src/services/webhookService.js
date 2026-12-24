@@ -190,6 +190,52 @@ async function holdIfMismatched(data, payment, session) {
   return { status: 'ignored', note: `anomaly:${kind}`, merchantId: payment.merchantId };
 }
 
+/**
+ * A human recorded that the customer was already refunded at the gateway. An automatic refund now could pay twice, so nothing is booked or sent: a person decides.
+ * @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>}
+ */
+async function holdLateCaptureForPerson(payment, session) {
+  await exceptions.openOnce(
+    {
+      merchantId: payment.merchantId,
+      gateway: payment.gateway,
+      reason: 'capture_after_manual_refund',
+      reference: String(payment._id),
+      expected: payment.amount,
+      actual: payment.amount,
+      note: 'the gateway reports a correct capture, but a person already recorded that the customer was refunded at the gateway',
+    },
+    session,
+  );
+  return {
+    status: 'processed',
+    note: 'anomaly:capture_after_manual_refund',
+    merchantId: payment.merchantId,
+  };
+}
+
+/** @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
+async function onLateCapture(payment, session) {
+  const merchantId = payment.merchantId;
+  if (payment.captureOutcome === 'customer_refunded_at_gateway')
+    return holdLateCaptureForPerson(payment, session);
+  // Late capture (ADR D69): the customer was charged for an attempt we gave up on. Whether or not another payment
+  // paid the order, the defined end is book-and-refund, atomically; the payment keeps its terminal status.
+  const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);
+  // Stryker disable next-line OptionalChaining: defensive; a payment always has an order, and a missing one would throw here either way
+  const duplicate = order?.status === 'paid';
+  await reserveOrphanRefundIn(
+    session,
+    payment,
+    duplicate ? 'auto: duplicate capture on paid order' : 'auto: capture after expiry',
+  );
+  return {
+    status: 'processed',
+    note: duplicate ? 'anomaly:duplicate_capture_auto_refund' : 'anomaly:late_capture_auto_refund',
+    merchantId,
+  };
+}
+
 /** @param {HookData} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
 async function onCaptured(data, payment, session) {
   const merchantId = payment.merchantId;
@@ -200,25 +246,7 @@ async function onCaptured(data, payment, session) {
     await settlement.capture(payment, session, data);
     return { status: 'processed', merchantId };
   }
-  if (payment.status === 'expired') {
-    // Late capture (ADR D69): the customer was charged for an attempt we gave up on. Whether or not another payment
-    // paid the order, the defined end is book-and-refund, atomically; the payment keeps its terminal status.
-    const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);
-    // Stryker disable next-line OptionalChaining: defensive; a payment always has an order, and a missing one would throw here either way
-    const duplicate = order?.status === 'paid';
-    await reserveOrphanRefundIn(
-      session,
-      payment,
-      duplicate ? 'auto: duplicate capture on paid order' : 'auto: capture after expiry',
-    );
-    return {
-      status: 'processed',
-      note: duplicate
-        ? 'anomaly:duplicate_capture_auto_refund'
-        : 'anomaly:late_capture_auto_refund',
-      merchantId,
-    };
-  }
+  if (payment.status === 'expired') return onLateCapture(payment, session);
   if (payment.status === 'failed') {
     // The gateway told us "failed" and then "captured": a gateway inconsistency a human must look at.
     const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);

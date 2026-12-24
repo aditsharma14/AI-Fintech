@@ -30,6 +30,10 @@ const schema = new mongoose.Schema(
     refundPending: { ...intPaise, default: 0, min: 0 },
     // Set when the gateway reported a capture that does not match this payment (ADR D84): nobody expires or books it until a human resolves the exception.
     captureHold: { type: { reason: String, at: Date }, _id: false },
+    // What a human recorded when they ended a capture hold (customer_refunded_at_gateway | not_charged); read by the late-capture rule.
+    captureOutcome: String,
+    // Bumped whenever a dispute anomaly is raised or resolved, so a refund reservation (which also writes this document) conflicts with it.
+    reviewVersion: { type: Number, default: 0 },
     currency: { type: String, required: true, default: 'INR' },
     status: { type: String, enum: PAYMENT_STATUSES, required: true, default: 'created' },
     // Optimistic-concurrency counter: every transition bumps it, so stale writers lose (rule 6).

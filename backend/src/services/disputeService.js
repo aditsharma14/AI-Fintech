@@ -129,6 +129,8 @@ async function close(to, data, payment, session) {
  */
 async function flagAnomaly(result, payment, session) {
   if (!result.note?.startsWith('anomaly:dispute_')) return result;
+  // Written on the payment itself, so a refund reservation (which also writes it) and this exception conflict instead of both passing.
+  await Payment.updateOne({ _id: payment._id }, { $inc: { reviewVersion: 1 } }, { session });
   await exceptions.openOnce(
     {
       merchantId: payment.merchantId,
