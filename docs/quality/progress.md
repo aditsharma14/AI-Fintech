@@ -134,3 +134,12 @@ New: `docs/architecture.md` (diagrams, parts, guarantees), `docs/money-flows.md`
 - **Mutation after round 2:** the first run that actually executed mutants (run 51528444010) scored `settlementService` 80.35 % against the floor of 90; every other module was over it. `test/settlementHolds.test.js` pins what the holds record, log and roll back (the new tests passed on first run: they kill surviving mutants, they are not regression tests that failed first). The floor was not changed.
 - Audit round 1 is closed out in `round-1-fixes.md`.
 - Whole real-stack e2e run locally before pushing: 24 passed (chromium and firefox, per-IP auth limits lifted as CI does). WebKit is not installed here.
+
+## Audit round 5
+
+- **Item 1 (refund made outside the app):** `refund_unknown` and `refund_repeated` take `book_external_refund` (recorded at the gateway's id and amount through the one refund path, within what the payment can still take, else 409 and the review stays open) or `not_refunded`. One gateway refund id books once (`REFUND_ALREADY_BOOKED`). Evidence `r9-external-refund-*` (13 of 13 failed first).
+- **Item 2 (wrong amount booked):** `book_refund` books what the gateway moved and frees the rest; another currency is a 409. The exception and the screen carry both amounts and both currencies. The same rule is applied to a held refund through a new outcome `book_gateway_amount`, which the random test showed was missing.
+- **Item 3 (random test):** `randomHistories.test.js` plays seeded histories against an independent record of the gateway (30 by default, about 15 s; `HISTORY_SEED` and `HISTORIES` replay or widen it, and the seed is printed on failure). It is excluded from the Stryker run for speed. 600 histories from seed 1000 and 700 earlier passed after the fixes (`r9-random-histories-600-PASSING.txt`); three deliberate breakages are caught (`r9-random-SABOTAGE-*`).
+- **Defects found on the way, fixed with tests:** a refund booked after another one was still waiting overwrote the payment's reserved total with a stale read; a second gateway id under one of our refunds was hidden behind the hold of the first; a correct event that settled a held refund silently closed the hold for the other id.
+- **Item 4 (walk, no fixes):** `walk/round-5-walk.md`, 17 reproduced findings ranked by harm, one that needs a repeated id, five suspected.
+- **CI:** the demo smoke test read the payment list before it loaded (run 51604860464); it polls now.

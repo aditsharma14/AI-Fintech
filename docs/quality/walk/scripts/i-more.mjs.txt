@@ -1,0 +1,26 @@
+import { browser, as, shot, readState, BASE, mongosh } from './lib.mjs';
+const S = readState(); const b = await browser();
+const p = await as(b, 'owner', { width: 360, height: 740 });
+const t = async () => (await p.locator('main').innerText().catch(() => '')).replace(/\n+/g, ' | ');
+// a dispute on real payment a (777)
+mongosh(`const now=new Date(); db.disputes.insertOne({ merchantId: ObjectId('${S.merchantId}'), paymentId: ObjectId('${S.real.a}'), gateway:'swiftpay', gatewayDisputeId:'dp_walk_1', amount: 30000, status:'opened', overcommitted:false, createdAt: now, updatedAt: now }); db.payments.updateOne({_id: ObjectId('${S.real.a}')},{$set:{disputedAmount:30000}})`);
+await p.goto(BASE + '/disputes'); await p.waitForTimeout(1200); console.log('disputes:', (await t()).slice(0, 300)); await shot(p, 'i-disputes');
+await p.getByRole('link').filter({ hasText: /^[0-9a-f]{8}$/ }).first().click().catch(() => {}); await p.waitForTimeout(1200);
+console.log('dispute detail url', p.url(), '|', (await t()).slice(0, 700)); await shot(p, 'i-dispute-detail', true);
+// slow action: refund form with 4s API delay: is there feedback?
+await p.goto(`${BASE}/payments/${S.real.a}`); await p.getByRole('heading', { name: /Payment/ }).waitFor();
+let slow = false; await p.route('**/api/v1/payments/*/refunds', async (rt) => { if (slow) await new Promise((x) => setTimeout(x, 4000)); try { await rt.continue(); } catch {} });
+slow = true; await p.getByLabel(/Amount \(₹\)/).fill('1'); await p.getByRole('button', { name: /^Refund/ }).first().click(); await p.waitForTimeout(1200);
+console.log('slow refund after 1.2s: button:', await p.getByRole('button', { name: /Refund|Refunding|Sending/ }).allInnerTexts(), '| disabled:', await p.getByRole('button', { name: /^Refund/ }).first().isDisabled().catch(() => 'n/a'), '| status:', await p.locator('[role=status]').allInnerTexts());
+await p.waitForTimeout(4500); slow = false;
+// the refund wanted while a dispute holds 300: refundable amount shown?
+await p.reload(); await p.getByRole('heading', { name: /Payment/ }).waitFor(); await p.waitForTimeout(800);
+console.log('payment with dispute:', (await t()).slice(0, 420));
+await shot(p, 'i-payment-with-dispute', true);
+// copilot + investigations quick
+await p.goto(BASE + '/copilot'); await p.waitForTimeout(800); console.log('copilot:', (await t()).slice(0, 260)); await shot(p, 'i-copilot');
+await p.goto(BASE + '/investigations'); await p.waitForTimeout(800); console.log('investigations:', (await t()).slice(0, 260));
+await p.goto(BASE + '/account'); await p.waitForTimeout(800); console.log('account:', (await t()).slice(0, 300));
+await p.goto(BASE + '/audit-log'); await p.waitForTimeout(800); console.log('audit rows mention reconciliation.resolve:', /reconciliation\.resolve/.test(await t()));
+await shot(p, 'i-audit');
+await b.close();

@@ -1,0 +1,33 @@
+import { browser, as, shot, readState, BASE, axe } from './lib.mjs';
+const S = readState();
+const b = await browser();
+const p = await as(b, 'owner');
+await p.goto(BASE + '/reconciliation');
+await p.getByRole('heading', { name: 'Reconciliation' }).waitFor();
+// keyboard only: focus the first Resolve with Tab presses and open with Enter
+const focusDesc = () => p.evaluate(() => { const e = document.activeElement; return e ? `${e.tagName} "${(e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 40)}" role=${e.getAttribute('role')}` : 'none'; });
+let tabs = 0; const order = [];
+while (tabs < 40) { await p.keyboard.press('Tab'); tabs++; const d = await focusDesc(); order.push(d); if (d.includes('"Resolve"')) break; }
+console.log('tab presses to first Resolve:', tabs); console.log(order.join('\n'));
+await p.keyboard.press('Enter');
+await p.waitForTimeout(400);
+const dlg = p.getByRole('dialog');
+console.log('dialog open:', await dlg.isVisible(), 'focus in dialog:', await p.evaluate(() => !!document.activeElement.closest('[role=dialog]')), '| active:', await focusDesc());
+await shot(p, 'c2-dialog-first');
+await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+console.log('after Escape dialog visible:', await dlg.isVisible(), '| active:', await focusDesc());
+// each reason
+const rows = await p.locator('table tbody tr').count().catch(() => 0);
+console.log('rows (table):', rows);
+const buttons = p.getByRole('button', { name: 'Resolve' });
+const n = await buttons.count();
+for (let i = 0; i < n; i++) {
+  await buttons.nth(i).click();
+  await dlg.waitFor();
+  const text = (await dlg.innerText()).replace(/\n+/g, ' | ');
+  const opts = await dlg.locator('select option').allInnerTexts().catch(() => []);
+  console.log(`#${i}:`, text.slice(0, 600), '\n   options:', JSON.stringify(opts));
+  if (i === 5 || i === 7 || i === 8) await shot(p, `c2-dialog-${i}`);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+}
+await b.close();

@@ -1,0 +1,64 @@
+// Phase A: owner signs up in the browser, invites a developer and a viewer, who accept; data is created.
+import { browser, newPage, shot, finding, ok, saveState, readState, mailedLink, PASSWORD, BASE, api, mongosh } from './lib.mjs';
+const b = await browser();
+const stamp = Date.now();
+const S = { owner: `walk-owner-${stamp}@example.com`, dev: `walk-dev-${stamp}@example.com`, viewer: `walk-viewer-${stamp}@example.com` };
+
+// --- owner sign-up, desktop
+const page = await newPage(b);
+await page.goto(BASE + '/register');
+await shot(page, 'a01-register-desktop');
+await page.getByRole('button', { name: 'Create account' }).click();
+await page.waitForTimeout(500);
+await shot(page, 'a02-register-empty-submit');
+console.log('empty submit text:', (await page.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 300));
+await page.getByLabel('Business name').fill('Walk Stores');
+await page.getByLabel('Email').fill(S.owner);
+await page.getByLabel('Password').fill('short');
+await page.getByRole('button', { name: 'Create account' }).click();
+await page.waitForTimeout(500);
+console.log('short password text:', (await page.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 400));
+await shot(page, 'a03-register-short-password');
+// double click on the real submit
+await page.getByLabel('Password').fill(PASSWORD);
+let regCalls = 0;
+page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/auth/register')) regCalls++; });
+await page.getByRole('button', { name: 'Create account' }).dblclick();
+await page.getByRole('heading', { name: 'Payments' }).waitFor();
+console.log('register POSTs on double click:', regCalls);
+await shot(page, 'a04-payments-empty-desktop');
+S.ownerState = await page.context().storageState();
+
+// --- invitations through the Team page
+await page.getByRole('link', { name: 'Team', exact: true }).click();
+const links = {};
+for (const [email, role] of [[S.dev, 'developer'], [S.viewer, 'viewer']]) {
+  await page.getByLabel('Invite by email').fill(email);
+  await page.getByLabel('Role', { exact: true }).selectOption(role);
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await page.getByRole('dialog').waitFor();
+  const text = await page.getByRole('dialog').innerText();
+  links[email] = /http\S+accept-invite\?token=\S+/.exec(text)[0];
+  await shot(page, 'a05-team-invite-link-' + role);
+  await page.getByRole('button', { name: 'I have copied it' }).click();
+  await page.getByText(email).first().waitFor();
+}
+await shot(page, 'a06-team-invited');
+for (const [key, email] of [['devState', S.dev], ['viewerState', S.viewer]]) {
+  const p2 = await newPage(b);
+  await p2.goto(links[email]);
+  await shot(p2, 'a07-accept-invite-' + key);
+  await p2.getByLabel('Choose a password').fill(PASSWORD);
+  await p2.getByRole('button', { name: /accept|join|create/i }).click();
+  await p2.getByRole('heading', { name: 'Payments' }).waitFor();
+  S[key] = await p2.context().storageState();
+  ok(key + ' accepted');
+  await p2.context().close();
+}
+// tokens for API-driven data setup (login through the API)
+const login = async (email) => (await (await fetch('http://localhost:3000/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD }) })).json()).data;
+const o = await login(S.owner);
+S.ownerToken = o?.accessToken ?? o?.token;
+console.log('login keys:', Object.keys(o ?? {}));
+saveState(S);
+await b.close();

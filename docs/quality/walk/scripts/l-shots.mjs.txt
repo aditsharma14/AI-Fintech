@@ -1,0 +1,6 @@
+import { browser, newPage, shot, BASE } from './lib.mjs';
+const b = await browser(); const p = await newPage(b, { width: 360, height: 740 });
+await p.goto(BASE + '/reset-password?token=bad'); await p.getByLabel(/password/i).first().fill('another-pass-12'); await p.getByRole('button', { name: /set new password/i }).click(); await p.waitForTimeout(900);
+await shot(p, 'l-reset-bad-token');
+await p.goto(BASE + '/login'); await shot(p, 'l-login-360');
+await b.close();

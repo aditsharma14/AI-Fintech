@@ -1,0 +1,44 @@
+import { browser, newPage, as, shot, readState, BASE, PASSWORD, mailedLink, axe } from './lib.mjs';
+const S = readState(); const b = await browser();
+const body = async (p) => (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 260);
+// wrong password, unknown user (same message?), double click
+let p = await newPage(b);
+await p.goto(BASE + '/login');
+await p.getByLabel('Email').fill(S.owner); await p.getByLabel('Password').fill('wrong-password-9');
+await p.getByRole('button', { name: 'Sign in' }).click(); await p.waitForTimeout(900);
+console.log('wrong password:', await body(p)); await shot(p, 'f-login-wrong');
+const alertCount = await p.locator('[role=alert]').count(); console.log('  role=alert elements:', alertCount, '| focus:', await p.evaluate(() => document.activeElement.tagName));
+await p.getByLabel('Email').fill('nobody@example.com'); await p.getByRole('button', { name: 'Sign in' }).click(); await p.waitForTimeout(900);
+console.log('unknown user:', await body(p));
+// keyboard-only login
+await p.getByLabel('Email').fill(S.owner); await p.keyboard.press('Tab'); await p.keyboard.type(PASSWORD); await p.keyboard.press('Enter');
+await p.getByRole('heading', { name: 'Payments' }).waitFor(); console.log('keyboard-only sign in ok; url', p.url());
+// logout then back button
+await p.getByRole('button', { name: 'Log out' }).click(); await p.waitForTimeout(800);
+console.log('after logout url:', p.url()); await p.goBack(); await p.waitForTimeout(1200);
+console.log('back after logout url:', p.url(), '|', (await body(p)).slice(0, 120));
+// deep link while signed out, then sign in: return to the deep link?
+await p.goto(BASE + `/payments/${S.real.a}`); await p.waitForTimeout(1000); console.log('deep link signed out ->', p.url());
+await p.getByLabel('Email').fill(S.owner); await p.getByLabel('Password').fill(PASSWORD); await p.getByRole('button', { name: 'Sign in' }).click(); await p.waitForTimeout(1500);
+console.log('after sign in lands on:', p.url());
+// session expiry mid-use: make the refresh and API return 401
+await p.goto(BASE + '/orders'); await p.getByRole('heading', { name: 'Orders' }).waitFor();
+await p.getByLabel('Order amount (₹)').fill('123');
+await p.route('**/api/v1/**', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ success: false, data: null, error: { code: 'UNAUTHORIZED', message: 'Session expired' }, meta: {} }) }));
+await p.getByRole('button', { name: 'Create order' }).click(); await p.waitForTimeout(1500);
+console.log('expired session mid-form ->', p.url(), '|', await body(p)); await shot(p, 'f-expired-session');
+await p.unroute('**/api/v1/**');
+// forgot password
+await p.goto(BASE + '/forgot-password'); await p.getByLabel('Email').fill(S.owner); await p.getByRole('button', { name: /send|reset/i }).click(); await p.waitForTimeout(1000);
+console.log('forgot password:', await body(p)); await shot(p, 'f-forgot');
+await p.getByLabel('Email').fill('nobody@example.com').catch(() => {});
+// reset with bad token
+await p.goto(BASE + '/reset-password?token=bad'); await p.waitForTimeout(600);
+await p.getByLabel(/password/i).first().fill('another-pass-12'); await p.getByRole('button', { name: /reset|save|set/i }).click(); await p.waitForTimeout(1000);
+console.log('bad reset token:', await body(p));
+// duplicate registration
+await p.goto(BASE + '/register'); await p.getByLabel('Business name').fill('Dup'); await p.getByLabel('Email').fill(S.owner); await p.getByLabel('Password').fill(PASSWORD); await p.getByRole('button', { name: 'Create account' }).click(); await p.waitForTimeout(1000);
+console.log('duplicate email:', await body(p));
+// accept-invite with used / bad token
+await p.goto(BASE + '/accept-invite?token=nope'); await p.waitForTimeout(900); console.log('bad invite:', await body(p));
+await b.close();

@@ -1,0 +1,81 @@
+// Walk helpers (temporary): browser launch, findings log, screenshots, accounts kept in state.json.
+import { chromium } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
+
+export const BASE = 'http://localhost:8080';
+export const API = 'http://localhost:3000/api/v1';
+export const PASSWORD = 'correct-horse-1';
+export const SHOTS = 'C:/MyCode/AI-Fintech/docs/quality/walk/shots';
+const STATE = 'C:/MyCode/AI-Fintech/e2e/walk.tmp/state.json';
+const FINDINGS = 'C:/MyCode/AI-Fintech/e2e/walk.tmp/findings.jsonl';
+export const readState = () => (fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : {});
+export const saveState = (s) => fs.writeFileSync(STATE, JSON.stringify(s, null, 2));
+
+/** @param {object} f one observation: id, area, steps, expected, actual, shot, kind ('reproduced'|'suspected'), role, viewport */
+export function finding(f) {
+  fs.appendFileSync(FINDINGS, JSON.stringify(f) + '\n');
+  console.log(`FINDING ${f.id}: ${f.actual}`);
+}
+export function ok(msg) { console.log('ok   ' + msg); }
+
+export async function browser() { return chromium.launch(); }
+export async function newPage(b, { width = 1280, height = 800, role = '', state } = {}) {
+  const ctx = await b.newContext({ viewport: { width, height }, storageState: state });
+  const page = await ctx.newPage();
+  page.problems = [];
+  page.on('pageerror', (e) => page.problems.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') page.problems.push('console: ' + m.text().slice(0, 200)); });
+  page.on('response', (r) => { if (r.status() >= 500) page.problems.push(`HTTP ${r.status()} ${r.request().method()} ${r.url()}`); });
+  return page;
+}
+export async function shot(page, name, fullPage = false) {
+  const file = `${SHOTS}/${name}.png`;
+  await page.screenshot({ path: file, fullPage });
+  return `docs/quality/walk/shots/${name}.png`;
+}
+export async function axe(page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  return violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id} (${v.impact}, ${v.nodes.length})`);
+}
+export async function overflow(page) {
+  return page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+}
+/** Elements the user can click that are smaller than 24x24 CSS px (WCAG 2.5.8). */
+export async function smallTargets(page) {
+  return page.evaluate(() => [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[role=button]')]
+    .map((e) => { const r = e.getBoundingClientRect(); return { t: (e.getAttribute('aria-label') || e.textContent || e.name || e.tagName).trim().slice(0, 30), w: Math.round(r.width), h: Math.round(r.height), vis: r.width > 0 && r.height > 0 }; })
+    .filter((x) => x.vis && (x.w < 24 || x.h < 24)));
+}
+export function mongosh(script) {
+  return execFileSync('docker', ['compose', 'exec', '-T', 'mongo', 'mongosh', '--quiet', '-u', 'root', '-p', 'dev-root-password', '--authenticationDatabase', 'admin', 'aegis', '--eval', script], { cwd: 'C:/MyCode/AI-Fintech', encoding: 'utf8' });
+}
+export function mailedLink(to, path) {
+  const logs = execFileSync('docker', ['compose', 'logs', '--no-log-prefix', '--since', '10m', 'api'], { cwd: 'C:/MyCode/AI-Fintech', encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const re = new RegExp(`https?://[^\\s"\\\\]*/${path}\\?token=[A-Za-z0-9_-]+`, 'g');
+  const found = logs.split('\n').filter((l) => l.includes(to)).flatMap((l) => l.match(re) ?? []);
+  if (!found.length) throw new Error(`no ${path} link for ${to}`);
+  return found.at(-1);
+}
+/** A signed webhook to the real API, like the gateway sends it. */
+export async function webhook(type, data, secret = 'whsec_dev_swiftpay', id = 'evt_' + crypto.randomUUID()) {
+  const body = JSON.stringify({ id, type, createdAt: new Date().toISOString(), data });
+  const t = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
+  return fetch(`${API}/webhooks/swiftpay`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aegis-signature': `t=${t},v1=${sig}` }, body });
+}
+export async function api(token, method, path, body, extra = {}) {
+  const res = await fetch(API + path, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'idempotency-key': crypto.randomUUID(), ...extra }, body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+/** Signs in through the real login form. */
+export async function signIn(page, email) {
+  await page.goto(BASE + '/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('heading', { name: 'Payments' }).waitFor();
+}
+export const as = async (b, who, vp = {}) => { const S = readState(); const p = await newPage(b, vp); await signIn(p, S[who]); return p; };

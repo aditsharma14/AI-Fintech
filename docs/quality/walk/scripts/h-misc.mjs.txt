@@ -1,0 +1,51 @@
+import { browser, as, shot, readState, BASE, mongosh } from './lib.mjs';
+const S = readState(); const b = await browser();
+const p = await as(b, 'owner', { width: 360, height: 740 });
+const posts = []; p.on('request', (r) => { if (r.method() === 'POST' && !r.url().includes('/auth/')) posts.push(r.url().split('/api/v1')[1]); });
+const dlg = p.getByRole('dialog');
+const desc = () => p.evaluate(() => { const e = document.activeElement; return `${e.tagName}:${(e.getAttribute('aria-label') || e.textContent || e.id || '').trim().slice(0, 25)}`; });
+
+// 5. mobile menu by keyboard
+const menu = p.getByRole('button', { name: 'Menu' });
+console.log('menu aria-expanded before:', await menu.getAttribute('aria-expanded'), '| nav links visible before:', await p.locator('nav a:visible').count());
+await menu.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+console.log('after Enter: expanded', await menu.getAttribute('aria-expanded'), '| nav links visible:', await p.locator('nav a:visible').count(), '| focus', await desc());
+await p.keyboard.press('Escape'); await p.waitForTimeout(300); console.log('after Escape: expanded', await menu.getAttribute('aria-expanded'), '| focus', await desc());
+await shot(p, 'h-menu-open'); 
+
+// 3. API key secret shown once: Escape closes it?
+await p.goto(BASE + '/api-keys'); await p.getByRole('heading', { name: 'API keys' }).waitFor();
+await p.getByLabel('Key name').fill('walk key'); posts.length = 0;
+await p.getByRole('button', { name: 'Create key' }).dblclick(); await dlg.waitFor();
+console.log('create key double click POSTs:', posts.filter((x) => x.includes('api-keys')).length);
+const secret = (await dlg.locator('code').innerText()).trim();
+await shot(p, 'h-apikey-dialog');
+await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+console.log('Escape closes key dialog:', !(await dlg.isVisible()), '| secret was', secret.slice(0, 6) + '…', '| keys listed:', (await p.locator('main').innerText()).replace(/\n+/g, ' | ').match(/walk key.{0,60}/g));
+// click outside the dialog
+await p.getByLabel('Key name').fill('walk key 2'); await p.getByRole('button', { name: 'Create key' }).click(); await dlg.waitFor();
+await p.mouse.click(5, 5); await p.waitForTimeout(300); console.log('click outside closes key dialog:', !(await dlg.isVisible()));
+
+// 4. invite link dialog
+await p.goto(BASE + '/team'); await p.getByRole('heading', { name: 'Team' }).waitFor();
+await p.getByLabel('Invite by email').fill(`walk-extra-${Date.now()}@example.com`); posts.length = 0;
+await p.getByRole('button', { name: 'Send invitation' }).dblclick(); await dlg.waitFor(); await p.waitForTimeout(500);
+console.log('invite double click POSTs:', posts.filter((x) => x.includes('invit')).length, '| pending list:', (await p.locator('main').innerText()).match(/Pending invitations[\s\S]{0,200}/)?.[0].replace(/\n+/g, ' | '));
+await p.keyboard.press('Escape'); await p.waitForTimeout(300); console.log('Escape closes invite-link dialog:', !(await dlg.isVisible()));
+
+// 1. focus trap in resolve dialog
+await p.goto(BASE + '/reconciliation'); await p.getByRole('heading', { name: 'Reconciliation' }).waitFor();
+await p.getByRole('button', { name: 'Resolve' }).first().click(); await dlg.waitFor();
+const seen = []; for (let i = 0; i < 9; i++) { await p.keyboard.press('Tab'); seen.push(await desc()); }
+console.log('Tab x9 inside dialog:', seen.join(' > '));
+console.log('focus escaped dialog:', await p.evaluate(() => !document.activeElement.closest('[role=dialog]')));
+await p.keyboard.press('Escape');
+
+// 6. test checkout validation
+await p.goto(BASE + '/checkout'); await p.getByRole('heading', { name: 'Test checkout' }).waitFor();
+for (const v of ['', 'abc', '0', '1.234', '99999999999999']) { await p.getByLabel(/Amount/).fill(v); await p.getByRole('button', { name: 'Create order and open checkout' }).click(); await p.waitForTimeout(500); console.log(`checkout amount "${v}":`, (await p.locator('main [role=alert], main .text-danger, main p').allInnerTexts()).join(' / ').slice(0, 120)); }
+// double click on create order
+await p.goto(BASE + '/orders'); await p.getByLabel('Order amount (₹)').fill('41'); posts.length = 0;
+await p.getByRole('button', { name: 'Create order' }).dblclick(); await p.waitForTimeout(1500);
+console.log('create order double click POSTs:', posts.filter((x) => x.endsWith('/orders')).length, '| rows with ₹41.00:', await p.getByText('₹41.00').count());
+await b.close();

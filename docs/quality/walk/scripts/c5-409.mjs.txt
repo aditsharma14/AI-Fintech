@@ -1,0 +1,15 @@
+import { browser, as, shot, readState, BASE, webhook, mongosh } from './lib.mjs';
+const S = readState(); const b = await browser(); const p = await as(b, 'owner'); const dlg = p.getByRole('dialog');
+const id = 'gwr_walk_cap_' + Date.now();
+const gw = /GW=(\S+)/.exec(mongosh(`print('GW=' + db.payments.findOne({_id: ObjectId('${S.real.b}')}).gatewayPaymentId)`))[1];
+console.log('payment b state:', mongosh(`const x=db.payments.findOne({_id: ObjectId('${S.real.b}')}); print(x.status, x.refundedAmount, x.refundPending)`).trim());
+console.log('webhook', (await webhook('refund.processed', { gatewayPaymentId: gw, refundId: id, reference: 'rf_cap', amount: 12000, currency: 'INR' })).status);
+await p.goto(BASE + '/reconciliation'); await p.getByRole('heading', { name: 'Reconciliation' }).waitFor();
+const row = p.locator('table tbody tr').filter({ hasText: id });
+await row.getByRole('button', { name: 'Resolve' }).click();
+await dlg.getByLabel('Outcome').selectOption({ index: 1 }); await dlg.getByLabel('Note').fill('real refund'); await dlg.getByRole('button', { name: 'Resolve with note' }).click();
+await p.waitForTimeout(1200);
+console.log('409 dialog tail:', (await dlg.innerText()).replace(/\n+/g, ' | ').slice(-200), '| open:', await dlg.isVisible());
+console.log('error element role:', await dlg.locator('[role=alert]').count(), '| focus:', await p.evaluate(() => document.activeElement.tagName + ':' + (document.activeElement.textContent || '').slice(0, 30)));
+await shot(p, 'c5-resolve-409');
+await b.close();

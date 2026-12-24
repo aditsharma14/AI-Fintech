@@ -1,0 +1,50 @@
+import { browser, as, shot, readState, saveState, BASE, api, webhook, mongosh } from './lib.mjs';
+const S = readState();
+const b = await browser();
+const p = await as(b, 'owner');
+const dlg = p.getByRole('dialog');
+/** A payment paid on the mock hosted checkout, like a customer would. */
+async function realPayment(amount) {
+  await p.goto(BASE + '/checkout');
+  await p.getByLabel(/Amount/).fill(String(amount));
+  const popup = p.context().waitForEvent('page');
+  await p.getByRole('button', { name: 'Create order and open checkout' }).click();
+  const c = await popup; await c.waitForLoadState();
+  await c.getByRole('button', { name: 'Pay', exact: true }).click();
+  await c.getByText('captured', { exact: true }).waitFor();
+  await c.close();
+  await p.goto(BASE + '/payments'); await p.waitForTimeout(1500);
+  for (let i = 0; i < 20; i++) { await p.reload(); await p.getByRole('heading', { name: 'Payments' }).waitFor(); const link = p.getByRole('link', { name: /^[0-9a-f]{8}$/ }).first(); if (await p.getByText(new RegExp(`₹${amount}\\.00`)).first().isVisible().catch(() => false)) { const href = await link.getAttribute('href'); return href.split('/').pop(); } await p.waitForTimeout(1500); }
+  throw new Error('no payment');
+}
+S.real = {};
+S.real.a = await realPayment(777);
+S.real.b = await realPayment(555);
+saveState(S);
+const idA = S.real.a;
+const refundPosts = [];
+p.on('request', (r) => { if (r.method() === 'POST' && /\/refunds$/.test(r.url())) refundPosts.push(r.headers()['idempotency-key']); });
+await p.goto(`${BASE}/payments/${idA}`);
+await p.getByRole('heading', { name: /Payment/ }).waitFor();
+const amount = p.getByLabel(/Amount \(₹\)/); const reason = p.getByLabel('Reason');
+const btn = p.getByRole('button', { name: 'Refund', exact: true });
+const alerts = async () => { await p.waitForTimeout(900); return (await p.locator('[role=alert], [role=status]').allInnerTexts()).join(' / '); };
+await amount.fill('100'); await reason.fill('customer asked'); refundPosts.length = 0;
+await btn.dblclick(); console.log('double click 100 =>', await alerts(), '| POSTs:', refundPosts.length, 'keys:', new Set(refundPosts).size);
+await shot(p, 'c4-refund-accepted');
+await p.waitForTimeout(2500); await p.reload(); await p.getByRole('heading', { name: /Payment/ }).waitFor(); await p.waitForTimeout(1500);
+console.log('page:', (await p.locator('main').innerText()).replace(/\n+/g, ' | ').match(/Refunds \|.*/)?.[0].slice(0, 200));
+// fully refund payment b via UI, then report an unknown refund for it and try to record it: 409
+await p.goto(`${BASE}/payments/${S.real.b}`); await p.getByRole('heading', { name: /Payment/ }).waitFor();
+await p.getByRole('button', { name: 'Refund', exact: true }).click(); console.log('full refund =>', await alerts());
+await p.waitForTimeout(8000);
+const gw = /GW=(\S+)/.exec(mongosh(`print('GW=' + db.payments.findOne({_id: ObjectId('${S.real.b}')}).gatewayPaymentId)`))[1];
+console.log('unknown webhook', (await webhook('refund.processed', { gatewayPaymentId: gw, refundId: 'gwr_walk_409', reference: 'rf_x', amount: 12000, currency: 'INR' })).status);
+await p.goto(BASE + '/reconciliation'); await p.getByRole('heading', { name: 'Reconciliation' }).waitFor();
+const row = p.locator('table tbody tr').filter({ hasText: 'gwr_walk_409' });
+await row.getByRole('button', { name: 'Resolve' }).click();
+await dlg.getByLabel('Outcome').selectOption({ index: 1 }); await dlg.getByLabel('Note').fill('real refund'); await dlg.getByRole('button', { name: 'Resolve with note' }).click();
+await p.waitForTimeout(1200);
+console.log('409 dialog:', (await dlg.innerText()).replace(/\n+/g, ' | ').slice(-300), '| open:', await dlg.isVisible());
+await shot(p, 'c4-resolve-409');
+await b.close();

@@ -1,0 +1,10 @@
+import { browser, as, shot, readState, BASE, webhook } from './lib.mjs';
+const S = readState(); const P = S.pay.refundable;
+console.log('event', (await webhook('refund.processed', { gatewayPaymentId: P.g, refundId: 'gwr_walk_block_' + Date.now(), reference: 'rf_blocked', amount: 1000, currency: 'INR' })).status);
+const b = await browser(); const p = await as(b, 'owner', { width: 360, height: 740 });
+await p.goto(`${BASE}/payments/${P.id}`); await p.getByRole('heading', { name: /Payment/ }).waitFor(); await p.waitForTimeout(900);
+console.log('banner/page top:', (await p.locator('main').innerText()).replace(/\n+/g, ' | ').slice(0, 420));
+await p.getByLabel(/Amount \(₹\)/).fill('5'); await p.getByRole('button', { name: /^Refund/ }).first().click(); await p.waitForTimeout(1200);
+console.log('refund attempt while blocked:', (await p.locator('[role=alert]').allInnerTexts()).join(' / '));
+await shot(p, 'j-blocked-refund', true);
+await b.close();

@@ -1,0 +1,27 @@
+import { browser, as, shot, readState, BASE, axe, overflow, smallTargets } from './lib.mjs';
+const S = readState(); const b = await browser();
+const routes = ['/payments', `/payments/${S.real.a}`, '/orders', '/disputes', '/ledger', '/reconciliation', '/deliveries', '/api-keys', '/investigations', '/copilot', '/team', '/audit-log', '/account', '/checkout'];
+const out = [];
+for (const who of ['owner', 'dev', 'viewer']) {
+  for (const [vn, w, h] of [['desk', 1280, 800], ['m360', 360, 740]]) {
+    if (who === 'dev' && vn === 'm360') continue;
+    const p = await as(b, who, { width: w, height: h });
+    for (const r of routes) {
+      p.problems.length = 0;
+      await p.goto(BASE + r); await p.waitForTimeout(1200);
+      const heading = (await p.locator('h1').first().innerText().catch(() => '')) || '(no h1)';
+      const url = new URL(p.url()).pathname;
+      const o = await overflow(p); const ax = await axe(p); const sm = (await smallTargets(p)).filter((x) => x.t !== 'Skip to content');
+      const text = (await p.locator('main').innerText().catch(() => '')).replace(/\n+/g, ' | ').slice(0, 160);
+      const row = { who, vn, r, url, heading, overflow: o.sw > o.iw ? `${o.sw}>${o.iw}` : '', axe: ax.join(';'), small: sm.length ? sm.slice(0, 4).map((x) => `${x.t}:${x.w}x${x.h}`).join(' ') : '', problems: p.problems.slice(0, 2).join(' || '), text };
+      out.push(row);
+      const tag = `d-${who}-${vn}-${r.replace(/[^a-z]+/gi, '_').slice(0, 24)}`;
+      if (who === 'owner' || r === '/reconciliation' || r === '/team' || r === '/api-keys' || r === '/checkout') await shot(p, tag, vn === 'm360');
+    }
+    await p.context().close();
+  }
+}
+import fs from 'node:fs';
+fs.writeFileSync('C:/MyCode/AI-Fintech/e2e/walk.tmp/sweep.json', JSON.stringify(out, null, 1));
+for (const r of out) console.log(`${r.who}/${r.vn} ${r.r.slice(0, 22).padEnd(22)} -> ${r.url.slice(0, 18).padEnd(18)} h1=${r.heading.slice(0, 22).padEnd(22)} ovf=${r.overflow} axe=${r.axe} small=${r.small} prob=${r.problems}`);
+await b.close();

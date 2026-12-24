@@ -1,0 +1,46 @@
+// Phase B: data for the walk: captured payments, and one open review of every kind the product raises.
+import { readState, saveState, api, webhook, mongosh } from './lib.mjs';
+const S = readState();
+const T = S.ownerToken;
+const gwId = (id) => /GW=(\S+)/.exec(mongosh(`print('GW=' + db.payments.findOne({_id: ObjectId('${id}')}).gatewayPaymentId)`))[1];
+async function captured(amount) {
+  const o = await api(T, 'POST', '/orders', { amount });
+  const p = await api(T, 'POST', `/orders/${o.body.data.id}/payments`, { gateway: 'swiftpay' });
+  const id = p.body.data.id;
+  const g = gwId(id);
+  const w = await webhook('payment.captured', { gatewayPaymentId: g, reference: id, amount, currency: 'INR' });
+  if (w.status !== 200) throw new Error('capture webhook ' + w.status);
+  return { id, g, amount, order: o.body.data.id };
+}
+const merchantId = /M=(\S+)/.exec(mongosh(`print('M=' + db.users.findOne({email: '${S.owner}'}).merchantId)`))[1];
+S.merchantId = merchantId;
+S.pay = {};
+for (const k of ['clean', 'refundable', 'unknown', 'afterRelease', 'repeated', 'mismatch', 'capHold', 'misc']) S.pay[k] = await captured(k === 'afterRelease' ? 50000 : 49900);
+const ev = (type, data) => webhook(type, data).then((r) => r.status);
+const P = S.pay;
+// refund_unknown
+console.log('unknown', await ev('refund.processed', { gatewayPaymentId: P.unknown.g, refundId: 'gwr_walk_unknown', reference: 'rf_not_ours', amount: 12000, currency: 'INR' }));
+// refund_after_release: a failed refund of 20000, then the gateway confirms 500
+let r = mongosh(`const now=new Date(); const x=db.refunds.insertOne({merchantId: ObjectId('${merchantId}'), paymentId: ObjectId('${P.afterRelease.id}'), amount: 20000, status:'failed', orphan:false, createdAt: now, updatedAt: now}); print('R=' + x.insertedId)`);
+P.afterRelease.refund = /R=(\S+)/.exec(r)[1];
+console.log('afterRelease', await ev('refund.processed', { gatewayPaymentId: P.afterRelease.g, refundId: 'gwr_walk_after', reference: P.afterRelease.refund, amount: 500, currency: 'INR' }));
+// refund_repeated: a processed refund, reported again under another id
+r = mongosh(`const now=new Date(); const x=db.refunds.insertOne({merchantId: ObjectId('${merchantId}'), paymentId: ObjectId('${P.repeated.id}'), amount: 20000, status:'processed', gatewayRefundId:'gwr_walk_one', orphan:false, createdAt: now, updatedAt: now}); db.payments.updateOne({_id: ObjectId('${P.repeated.id}')},{$set:{status:'partially_refunded', refundedAmount:20000}}); print('R=' + x.insertedId)`);
+P.repeated.refund = /R=(\S+)/.exec(r)[1];
+console.log('repeated', await ev('refund.processed', { gatewayPaymentId: P.repeated.g, refundId: 'gwr_walk_two', reference: P.repeated.refund, amount: 20000, currency: 'INR' }));
+// refund_mismatch: a pending refund the gateway reports at another amount
+r = mongosh(`const now=new Date(); const x=db.refunds.insertOne({merchantId: ObjectId('${merchantId}'), paymentId: ObjectId('${P.mismatch.id}'), amount: 20000, status:'pending', orphan:false, createdAt: now, updatedAt: now}); db.payments.updateOne({_id: ObjectId('${P.mismatch.id}')},{$set:{refundPending:20000}}); print('R=' + x.insertedId)`);
+P.mismatch.refund = /R=(\S+)/.exec(r)[1];
+console.log('mismatch', await ev('refund.processed', { gatewayPaymentId: P.mismatch.g, refundId: 'gwr_walk_mm', reference: P.mismatch.refund, amount: 7000, currency: 'INR' }));
+// direct rows for the kinds that come from other paths
+mongosh(`const now=new Date(); const d=now.toISOString().slice(0,10); const m=ObjectId('${merchantId}');
+db.reconexceptions.insertMany([
+ {merchantId:m, gateway:'swiftpay', date:d, reason:'amount_mismatch', reference:'WALK-AMT-1', expected:49900, actual:49000, status:'open', createdAt:now, updatedAt:now},
+ {merchantId:m, gateway:'swiftpay', date:d, reason:'dispute_anomaly', reference:'${P.misc.id}', expected:49900, actual:60000, status:'open', note:'dispute amount is more than the payment', createdAt:now, updatedAt:now},
+ {merchantId:m, gateway:'swiftpay', date:d, reason:'webhook_dead', reference:'evt_walk_dead', status:'open', note:'could not be applied after 5 tries', createdAt:now, updatedAt:now},
+ {merchantId:m, gateway:'swiftpay', date:d, reason:'capture_after_manual_refund', reference:'${P.misc.id}', expected:49900, actual:49900, status:'open', createdAt:now, updatedAt:now}
+]);
+db.payments.updateOne({_id: ObjectId('${P.capHold.id}')}, {$set:{status:'pending', captureHold:{reason:'capture_mismatch', at: now}}});
+db.reconexceptions.insertOne({merchantId:m, gateway:'swiftpay', date:d, reason:'capture_mismatch', reference:'${P.capHold.id}', expected:49900, actual:40000, status:'open', createdAt:now, updatedAt:now});`);
+saveState(S);
+console.log(mongosh(`printjson(db.reconexceptions.find({merchantId: ObjectId('${merchantId}')},{reason:1,reference:1,expected:1,actual:1,expectedCurrency:1,actualCurrency:1,gatewayRef:1,status:1}).toArray().map(e=>[e.reason,e.expected,e.actual,e.expectedCurrency,e.actualCurrency,e.gatewayRef]))`));

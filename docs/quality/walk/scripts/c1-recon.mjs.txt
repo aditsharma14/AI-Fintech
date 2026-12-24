@@ -1,0 +1,14 @@
+import { browser, newPage, shot, readState, BASE, axe, overflow, smallTargets } from './lib.mjs';
+const S = readState();
+const b = await browser();
+for (const [name, w, h] of [['desktop', 1280, 800], ['m360', 360, 740]]) {
+  const p = await newPage(b, { width: w, height: h, state: S.ownerState });
+  await p.goto(BASE + '/reconciliation');
+  await p.getByRole('heading', { name: 'Reconciliation' }).waitFor();
+  await p.waitForTimeout(800);
+  console.log(name, 'overflow', JSON.stringify(await overflow(p)), 'axe', JSON.stringify(await axe(p)), 'small', JSON.stringify((await smallTargets(p)).slice(0, 5)));
+  console.log((await p.locator('main').innerText()).replace(/\n+/g, ' | ').slice(0, 2500));
+  await shot(p, `c1-recon-${name}`, true);
+  await p.context().close();
+}
+await b.close();

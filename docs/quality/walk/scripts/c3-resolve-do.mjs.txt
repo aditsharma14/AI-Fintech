@@ -1,0 +1,55 @@
+import { browser, as, shot, readState, saveState, BASE, api, webhook, mongosh } from './lib.mjs';
+const S = readState(); const P = S.pay;
+const b = await browser();
+const p = await as(b, 'owner');
+let posts = [];
+p.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/resolve')) posts.push(r.url().slice(-40)); });
+const dlg = p.getByRole('dialog');
+async function openFor(refText) {
+  await p.goto(BASE + '/reconciliation');
+  await p.getByRole('heading', { name: 'Reconciliation' }).waitFor();
+  const row = p.locator('table tbody tr').filter({ hasText: refText });
+  await row.getByRole('button', { name: 'Resolve' }).click();
+  await dlg.waitFor();
+}
+async function pay(id) { await p.goto(`${BASE}/payments/${id}`); await p.getByRole('heading', { name: /Payment/ }).waitFor(); await p.waitForTimeout(600); return (await p.locator('main').innerText()).replace(/\n+/g, ' | '); }
+
+// 1. refund_unknown -> record it, keyboard only, double Enter
+await openFor('gwr_walk_unknown');
+await p.keyboard.press('Tab'); // focus starts on the select; move through
+await dlg.getByLabel('Outcome').selectOption('book_external_refund');
+await dlg.getByLabel('Note').fill('Refunded from the gateway dashboard by finance');
+posts = [];
+await dlg.getByRole('button', { name: 'Resolve with note' }).dblclick();
+await p.waitForTimeout(1500);
+console.log('1. POSTs on double click:', posts.length, '| dialog still open:', await dlg.isVisible());
+await shot(p, 'c3-after-unknown');
+console.log('   payment page:', (await pay(P.unknown.id)).slice(0, 900));
+await shot(p, 'c3-payment-after-external');
+
+// 2. refund_after_release -> book what the gateway made (5.00)
+await openFor('gwr_walk_after'.slice(0, 0) + P.afterRelease.refund);
+await dlg.getByLabel('Outcome').selectOption({ index: 1 });
+await dlg.getByLabel('Note').fill('Confirmed on dashboard');
+await dlg.getByRole('button', { name: 'Resolve with note' }).click();
+await p.waitForTimeout(1200);
+console.log('2. after release resolved; payment:', (await pay(P.afterRelease.id)).slice(0, 700));
+await shot(p, 'c3-payment-after-release-booked');
+
+// 3. refund_mismatch -> book the gateway amount
+await openFor(P.mismatch.refund);
+await dlg.getByLabel('Outcome').selectOption({ index: 3 });
+await dlg.getByLabel('Note').fill('Gateway refunded 70');
+await dlg.getByRole('button', { name: 'Resolve with note' }).click();
+await p.waitForTimeout(1200);
+console.log('3. mismatch resolved; payment:', (await pay(P.mismatch.id)).slice(0, 700));
+
+// 4. refund_repeated -> record
+await openFor('gwr_walk_two');
+await dlg.getByLabel('Outcome').selectOption({ index: 1 });
+await dlg.getByLabel('Note').fill('Second refund is real');
+await dlg.getByRole('button', { name: 'Resolve with note' }).click();
+await p.waitForTimeout(1200);
+console.log('4. repeated resolved; payment:', (await pay(P.repeated.id)).slice(0, 700));
+saveState(S);
+await b.close();

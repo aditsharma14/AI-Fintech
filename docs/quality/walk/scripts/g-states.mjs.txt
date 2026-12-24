@@ -1,0 +1,31 @@
+import { browser, as, shot, readState, BASE } from './lib.mjs';
+const S = readState(); const b = await browser();
+const p = await as(b, 'owner', { width: 360, height: 740 });
+const routes = ['/payments', '/orders', '/disputes', '/ledger', '/reconciliation', '/deliveries', '/api-keys', '/investigations', '/team', '/audit-log', '/account'];
+let mode = 'ok';
+await p.route('**/api/v1/**', async (rt) => {
+  if (mode === 'fail' && rt.request().method() === 'GET') return rt.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ success: false, data: null, error: { code: 'INTERNAL', message: 'Something went wrong' }, meta: {} }) });
+  if (mode === 'slow') await new Promise((x) => setTimeout(x, 4000));
+  try { await rt.continue(); } catch {}
+});
+const text = async () => (await p.locator('main').innerText().catch(() => '')).replace(/\n+/g, ' | ').slice(0, 140);
+for (const r of routes) {
+  mode = 'fail';
+  await p.goto(BASE + r); await p.waitForTimeout(2500);
+  const failing = await text(); const retry = await p.getByRole('button', { name: /try again|retry/i }).count();
+  mode = 'ok';
+  if (retry) { await p.getByRole('button', { name: /try again|retry/i }).first().click(); await p.waitForTimeout(1500); }
+  const recovered = await text();
+  mode = 'slow';
+  await p.goto(BASE + r, { waitUntil: 'commit' }); await p.waitForTimeout(1800);
+  const slow = await text(); const status = await p.locator('[role=status]').allInnerTexts();
+  await p.waitForTimeout(4500); mode = 'ok';
+  console.log(`${r.padEnd(16)} FAIL: ${failing.slice(0, 90)} [retry=${retry}] | after retry: ${recovered.slice(0, 50)} | SLOW(1.8s): ${slow.slice(0, 60)} status=${JSON.stringify(status).slice(0, 80)}`);
+  if (['/payments', '/reconciliation'].includes(r)) { mode = 'fail'; await p.goto(BASE + r); await p.waitForTimeout(2000); await shot(p, 'g-failing-' + r.slice(1)); mode = 'ok'; }
+}
+// offline
+await p.goto(BASE + '/payments'); await p.waitForTimeout(1000);
+await p.context().setOffline(true); await p.getByRole('link', { name: 'Orders', exact: true }).click().catch(async () => { await p.getByRole('button', { name: 'Menu' }).click(); await p.getByRole('link', { name: 'Orders', exact: true }).click(); }); await p.waitForTimeout(2500);
+console.log('OFFLINE orders:', await text(), '| live badge:', (await p.locator('[role=status]').allInnerTexts()).join(','));
+await shot(p, 'g-offline-orders'); await p.context().setOffline(false);
+await b.close();
