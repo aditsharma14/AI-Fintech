@@ -131,7 +131,7 @@ export async function getPayment(merchantId, id) {
       held: Boolean(r.heldAt),
       createdAt: r.createdAt,
     })),
-    underReview: await exceptions.hasOpen(merchantId, 'dispute_anomaly', String(payment._id)),
+    underReview: await exceptions.blocksRefunds(merchantId, String(payment._id)),
     ledgerEntries: entries.map((e) => ({
       id: String(e._id),
       reversalOf: e.reversalOf ? String(e.reversalOf) : null,

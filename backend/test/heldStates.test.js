@@ -47,7 +47,11 @@ describe('docs/held-states.md', () => {
   });
 
   it('every reason that holds something has an outcome, and those that hold nothing take a note only', () => {
-    expect(Object.keys(OUTCOMES).sort()).toEqual(['capture_mismatch', 'refund_mismatch']);
+    expect(Object.keys(OUTCOMES).sort()).toEqual([
+      'capture_mismatch',
+      'refund_after_release',
+      'refund_mismatch',
+    ]);
   });
 });
 

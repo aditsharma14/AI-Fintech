@@ -178,7 +178,13 @@ describe('two worker processes on the same payments', () => {
         ).toBe(true);
         const reserved = mine.filter((h) => h.kind === 'reserve' && h.result === 'ok');
         refundsOk += reserved.length;
-        expect(await Refund.countDocuments({ paymentId: p.id })).toBe(reserved.length);
+        // A capture that arrives after the payment failed reserves one automatic refund (D69): it is not one of the reservations counted here, and there is never more than one.
+        expect(await Refund.countDocuments({ paymentId: p.id, orphan: { $ne: true } })).toBe(
+          reserved.length,
+        );
+        expect(await Refund.countDocuments({ paymentId: p.id, orphan: true })).toBeLessThanOrEqual(
+          1,
+        );
         expect(row?.refundPending).toBe(reserved.reduce((n, h) => n + h.amount, 0));
         expect(row?.refundPending ?? 0).toBeLessThanOrEqual(AMOUNT);
       }

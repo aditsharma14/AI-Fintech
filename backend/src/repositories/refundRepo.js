@@ -70,3 +70,11 @@ export const touch = (id) =>
 /** The auto-refund already reserved for a payment whose capture was never applied, if any. @param {string} merchantId @param {string} paymentId @param {Session} session */
 export const findOrphanFor = (merchantId, paymentId, session) =>
   Refund.findOne({ merchantId, paymentId, orphan: true }).session(session ?? null);
+
+/** A refund we released or saw rejected, which the gateway turned out to have made: back to pending so it can be settled through the one refund path. @param {string} id @param {Session} session */
+export const reopen = (id, session) =>
+  Refund.findOneAndUpdate(
+    { _id: id, status: 'failed' },
+    { $set: { status: 'pending' }, $unset: { heldAt: '' } },
+    { new: true, session },
+  );

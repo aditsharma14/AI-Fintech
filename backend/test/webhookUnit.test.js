@@ -115,7 +115,7 @@ describe('refund.processed', () => {
     await postWebhook(app, 'swiftpay', unknown);
     expect(await outcome(unknown.id)).toMatchObject({
       status: 'ignored',
-      note: 'anomaly:unknown_refund',
+      note: 'anomaly:refund_unknown',
     });
 
     const b = await captured();
@@ -124,7 +124,7 @@ describe('refund.processed', () => {
     await postWebhook(app, 'swiftpay', crossed);
     expect(await outcome(crossed.id)).toMatchObject({
       status: 'ignored',
-      note: 'anomaly:unknown_refund',
+      note: 'anomaly:refund_unknown',
     });
     expect((await Refund.findById(theirs._id))?.status).toBe('pending');
   });

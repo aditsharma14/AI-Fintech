@@ -23,10 +23,17 @@ const schema = new mongoose.Schema(
         'dispute_anomaly',
         'webhook_dead',
         'capture_after_manual_refund',
+        'refund_after_release',
+        'refund_unknown',
+        'refund_repeated',
       ],
       required: true,
     },
     reference: { type: String, required: true },
+    // The payment a hold is about, when the reference is something else (a refund id): refunds on that payment stop while one is open.
+    paymentId: { type: mongoose.Schema.Types.ObjectId },
+    // The gateway's own id for the money it moved, when the event named one.
+    gatewayRef: { type: String },
     expected: { type: Number },
     actual: { type: Number },
     status: { type: String, enum: ['open', 'resolved'], default: 'open' },

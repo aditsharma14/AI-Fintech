@@ -351,6 +351,7 @@ export const webhooks = {
 const HOLD_OUTCOMES = /** @type {Record<string, string[]>} */ ({
   capture_mismatch: ['customer_refunded_at_gateway', 'not_charged'],
   refund_mismatch: ['settle', 'release'],
+  refund_after_release: ['book_refund', 'not_refunded', 'recorded_elsewhere'],
 });
 
 export const recon = {

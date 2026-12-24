@@ -1,0 +1,256 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/eventMatrix.test.js (68 tests | 12 failed) 9731ms
+   ❯ every state against every gateway event (66)
+     × payment:failed | payment.captured -> books_refund 117ms
+     × payment:captured | refund.processed -> exception 127ms
+     × payment:partially_refunded | refund.processed -> exception 125ms
+     × payment:refunded | refund.processed -> exception 120ms
+     × payment:failed | refund.processed -> exception 110ms
+     × payment:expired | refund.processed -> exception 99ms
+     × refund:processed | refund.processed (other id) -> exception 176ms
+     × refund:processed | refund.processed (wrong amount) -> exception 183ms
+     × refund:failed | refund.processed (same id) -> exception 176ms
+     × refund:failed | refund.processed (other id) -> exception 159ms
+     × refund:failed | refund.processed (wrong amount) -> exception 163ms
+   ❯ the table has a row for everything that exists (2)
+     × is written out in docs/gateway-event-matrix.md, row for row 1ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > payment:failed | payment.captured -> books_refund
+AssertionError: payment:failed | payment.captured: ignored anomaly:capture_after_failed: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:136:66
+    134|           break;
+    135|         case 'books_refund':
+    136|           expect(booked && after.refunds > before.refunds, info).toBe(…
+       |                                                                  ^
+    137|           break;
+    138|         case 'exception':
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/12]⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > payment:captured | refund.processed -> exception
+AssertionError: payment:captured | refund.processed: ignored anomaly:unknown_refund: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:139:32
+    137|           break;
+    138|         case 'exception':
+    139|           expect(opened, info).toBe(true);
+       |                                ^
+    140|           expect(booked, info).toBe(false);
+    141|           break;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/12]⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > payment:partially_refunded | refund.processed -> exception
+AssertionError: payment:partially_refunded | refund.processed: ignored anomaly:unknown_refund: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:139:32
+    137|           break;
+    138|         case 'exception':
+    139|           expect(opened, info).toBe(true);
+       |                                ^
+    140|           expect(booked, info).toBe(false);
+    141|           break;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/12]⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > payment:refunded | refund.processed -> exception
+AssertionError: payment:refunded | refund.processed: ignored anomaly:unknown_refund: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:139:32
+    137|           break;
+    138|         case 'exception':
+    139|           expect(opened, info).toBe(true);
+       |                                ^
+    140|           expect(booked, info).toBe(false);
+    141|           break;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/12]⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > payment:failed | refund.processed -> exception
+AssertionError: payment:failed | refund.processed: ignored anomaly:unknown_refund: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:139:32
+    137|           break;
+    138|         case 'exception':
+    139|           expect(opened, info).toBe(true);
+       |                                ^
+    140|           expect(booked, info).toBe(false);
+    141|           break;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/12]⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > payment:expired | refund.processed -> exception
+AssertionError: payment:expired | refund.processed: ignored anomaly:unknown_refund: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:139:32
+    137|           break;
+    138|         case 'exception':
+    139|           expect(opened, info).toBe(true);
+       |                                ^
+    140|           expect(booked, info).toBe(false);
+    141|           break;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/12]⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > refund:processed | refund.processed (other id) -> exception
+AssertionError: refund:processed | refund.processed (other id): ignored already_applied: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:139:32
+    137|           break;
+    138|         case 'exception':
+    139|           expect(opened, info).toBe(true);
+       |                                ^
+    140|           expect(booked, info).toBe(false);
+    141|           break;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/12]⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > refund:processed | refund.processed (wrong amount) -> exception
+AssertionError: refund:processed | refund.processed (wrong amount): ignored already_applied: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:139:32
+    137|           break;
+    138|         case 'exception':
+    139|           expect(opened, info).toBe(true);
+       |                                ^
+    140|           expect(booked, info).toBe(false);
+    141|           break;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/12]⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > refund:failed | refund.processed (same id) -> exception
+AssertionError: refund:failed | refund.processed (same id): ignored already_applied: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:139:32
+    137|           break;
+    138|         case 'exception':
+    139|           expect(opened, info).toBe(true);
+       |                                ^
+    140|           expect(booked, info).toBe(false);
+    141|           break;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/12]⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > refund:failed | refund.processed (other id) -> exception
+AssertionError: refund:failed | refund.processed (other id): ignored already_applied: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:139:32
+    137|           break;
+    138|         case 'exception':
+    139|           expect(opened, info).toBe(true);
+       |                                ^
+    140|           expect(booked, info).toBe(false);
+    141|           break;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/12]⎯
+
+ FAIL  test/eventMatrix.test.js > every state against every gateway event > refund:failed | refund.processed (wrong amount) -> exception
+AssertionError: refund:failed | refund.processed (wrong amount): ignored already_applied: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:139:32
+    137|           break;
+    138|         case 'exception':
+    139|           expect(opened, info).toBe(true);
+       |                                ^
+    140|           expect(booked, info).toBe(false);
+    141|           break;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/12]⎯
+
+ FAIL  test/eventMatrix.test.js > the table has a row for everything that exists > is written out in docs/gateway-event-matrix.md, row for row
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ test/eventMatrix.test.js:185:30
+    183|   it('is written out in docs/gateway-event-matrix.md, row for row', ()…
+    184|     const file = new URL('../../docs/gateway-event-matrix.md', import.…
+    185|     expect(existsSync(file)).toBe(true);
+       |                              ^
+    186|     const doc = readFileSync(file, 'utf8');
+    187|     for (const c of CELLS) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/12]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  12 failed | 56 passed (68)
+   Start at  17:39:31
+   Duration  13.21s (tests 82%, import 12%, transform 4%, setup 2%)
+

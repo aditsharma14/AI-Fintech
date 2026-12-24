@@ -176,7 +176,7 @@ describe('capture', () => {
     expect((await Payment.findById(payment.id))?.status).toBe('pending');
   });
 
-  it('payment.failed fails the payment without ledger entries; a late capture is flagged, not applied', async () => {
+  it('payment.failed fails the payment without ledger entries; a late capture is booked and refunded, never ignored (D69)', async () => {
     const { payment, merchantId } = await setup();
     await postWebhook(
       app,
@@ -187,10 +187,11 @@ describe('capture', () => {
     expect(await JournalEntry.countDocuments({ merchantId })).toBe(0);
     const lateEvent = capturedEvent(payment);
     const late = await postWebhook(app, 'swiftpay', lateEvent);
-    expect(late.body.data.status).toBe('ignored');
+    expect(late.body.data.status).toBe('processed');
     expect((await WebhookEvent.findOne({ eventId: lateEvent.id }))?.note).toBe(
-      'anomaly:capture_after_failed',
+      'anomaly:late_capture_auto_refund',
     );
+    expect(await JournalEntry.countDocuments({ merchantId })).toBeGreaterThan(0);
     expect((await Payment.findById(payment.id))?.status).toBe('failed');
   });
 });

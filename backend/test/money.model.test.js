@@ -142,7 +142,7 @@ const base = [
       if (m.status === 'pending') {
         m.status = 'captured';
         reached.captured += 1;
-      } else if (m.status === 'expired' && !m.orphan) {
+      } else if ((m.status === 'expired' || m.status === 'failed') && !m.orphan) {
         m.orphan = 'pending'; // D69
         reached.orphanPending += 1;
       }

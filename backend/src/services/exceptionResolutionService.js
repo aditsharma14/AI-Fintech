@@ -18,6 +18,7 @@ import * as commands from './gatewayCommands.js';
 export const OUTCOMES = /** @type {const} */ ({
   capture_mismatch: ['customer_refunded_at_gateway', 'not_charged'],
   refund_mismatch: ['settle', 'release'],
+  refund_after_release: ['book_refund', 'not_refunded', 'recorded_elsewhere'],
 });
 
 /** @param {string} reason @param {string | undefined} outcome */
@@ -52,6 +53,33 @@ function assertStillTrue(refund, outcome) {
     throw conflict(
       `The refund is already ${refund.status}; "${outcome}" no longer describes it`,
       'REFUND_ALREADY_SETTLED',
+    );
+}
+
+/**
+ * The gateway made a refund we had released: "book_refund" books it (only while the payment can still take it), the other two book nothing.
+ * @param {InstanceType<typeof ReconException>} ex @param {string} outcome @param {Session} session
+ */
+async function endRefundAfterRelease(ex, outcome, session) {
+  const refund = await refundRepo.findById(ex.reference, session);
+  if (!refund || String(refund.merchantId) !== String(ex.merchantId)) return;
+  if (refund.status !== 'failed')
+    throw conflict(
+      `The refund is already ${refund.status}; "${outcome}" no longer describes it`,
+      'REFUND_ALREADY_SETTLED',
+    );
+  if (outcome !== 'book_refund') return;
+  const payment = await paymentRepo.findById(
+    String(ex.merchantId),
+    String(refund.paymentId),
+    session,
+  );
+  if (payment)
+    await settlement.rebookReleasedRefund(
+      payment,
+      refund,
+      ex.gatewayRef ?? `manual:${ex._id}`,
+      session,
     );
 }
 
@@ -105,8 +133,12 @@ export async function resolveException(actor, id, { note, outcome }) {
     if (ex.reason === 'capture_mismatch') await endHeldCapture(ex, String(outcome), session);
     if (ex.reason === 'refund_mismatch')
       released = await endHeldRefund(ex, String(outcome), session);
-    if (ex.reason === 'dispute_anomaly')
-      await Payment.updateOne({ _id: ex.reference }, { $inc: { reviewVersion: 1 } }, { session });
+    if (ex.reason === 'refund_after_release')
+      await endRefundAfterRelease(ex, String(outcome), session);
+    // Resolving a hold writes the payment too, so it conflicts with a refund reservation instead of racing it.
+    const heldPayment = ex.paymentId ?? (ex.reason === 'dispute_anomaly' ? ex.reference : null);
+    if (heldPayment)
+      await Payment.updateOne({ _id: heldPayment }, { $inc: { reviewVersion: 1 } }, { session });
     ex.set({ status: 'resolved', note, outcome, resolvedAt: new Date() });
     await ex.save({ session });
     await record({

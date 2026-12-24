@@ -679,3 +679,16 @@ Amendment (audit round 3, 2026-12-24), three gaps found by reproduction:
 Evidence for the amendment: `evidence/r7-*`.
 
 Evidence: `evidence/r6-held-capture-FAILING.txt`, `r6-held-refund-FAILING.txt`, `r6-dispute-anomaly-FAILING.txt`, `r6-held-states-FAILING.txt` and the matching `-PASSING` files.
+
+## D90: Every gateway event against every state has a row, and money the gateway moved is booked or raised
+
+Status: accepted (audit round 4). Reproduced: a capture after `payment.failed` was ignored, and a confirmation after a release was ignored as already applied.
+
+Decision:
+
+- `docs/gateway-event-matrix.md` has a row for every state against every event type; `eventMatrix.test.js` delivers each cell and fails when a state or event has no row. Money moved and neither booked nor raised is a bug.
+- A capture after `failed` ends as one after expiry (D69).
+- A confirmation for something we released, cannot find, or already booked with other figures opens `refund_after_release`, `refund_unknown` or `refund_repeated`. Each names the payment and stops further returns on it (`blocksRefunds`) until a person decides. `refund_after_release` takes `book_refund` (only while the payment can still take it, else 409 `REFUND_NO_CAPACITY`), `not_refunded` or `recorded_elsewhere`.
+- Option A for a capture after a manual return (D89 amendment) is approved; a fee the gateway keeps is not in the ledger (`known-limitations.md`).
+
+Evidence: `evidence/r8-*`.

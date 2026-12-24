@@ -1,0 +1,72 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/r8CaptureAfterFailed.test.js (4 tests | 3 failed) 1504ms
+   ❯ payment.failed, then a correct payment.captured (4)
+     × with the order unpaid: booked, and the automatic full refund is reserved, in one step 328ms
+     × a repeat of the same capture refunds once 155ms
+     × late capture BEFORE a second payment succeeds: the first customer is refunded, the second payment still works 211ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/r8CaptureAfterFailed.test.js > payment.failed, then a correct payment.captured > with the order unpaid: booked, and the automatic full refund is reserved, in one step
+AssertionError: expected 'anomaly:capture_after_failed' to be 'anomaly:late_capture_auto_refund' // Object.is equality
+
+Expected: "anomaly:late_capture_auto_refund"
+Received: "anomaly:capture_after_failed"
+
+ ❯ test/r8CaptureAfterFailed.test.js:43:33
+     41|     const ev = capturedEvent(c.p);
+     42|     expect((await postWebhook(app, 'swiftpay', ev)).status).toBe(200);
+     43|     expect(await noteOf(ev.id)).toBe('anomaly:late_capture_auto_refund…
+       |                                 ^
+     44|     const refunds = await Refund.find({ paymentId: c.p.id }).lean();
+     45|     expect(refunds).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  test/r8CaptureAfterFailed.test.js > payment.failed, then a correct payment.captured > a repeat of the same capture refunds once
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ test/r8CaptureAfterFailed.test.js:55:64
+     53|     await postWebhook(app, 'swiftpay', capturedEvent(c.p));
+     54|     await postWebhook(app, 'swiftpay', capturedEvent(c.p));
+     55|     expect(await Refund.countDocuments({ paymentId: c.p.id })).toBe(1);
+       |                                                                ^
+     56|   });
+     57|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  test/r8CaptureAfterFailed.test.js > payment.failed, then a correct payment.captured > late capture BEFORE a second payment succeeds: the first customer is refunded, the second payment still works
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ test/r8CaptureAfterFailed.test.js:65:78
+     63|     await postWebhook(app, 'swiftpay', capturedEvent(second.body.data)…
+     64|     expect((await Payment.findById(second.body.data.id))?.status).toBe…
+     65|     expect(await Refund.countDocuments({ paymentId: c.p.id, orphan: tr…
+       |                                                                              ^
+     66|     expect(await Refund.countDocuments({ paymentId: second.body.data.i…
+     67|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+   Start at  17:37:18
+   Duration  5.17s (tests 41%, import 37%, transform 12%, setup 10%)
+

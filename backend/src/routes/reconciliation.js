@@ -19,7 +19,15 @@ export const resolveSchema = z
   .object({
     note: z.string().trim().min(1).max(500),
     outcome: z
-      .enum(['customer_refunded_at_gateway', 'not_charged', 'settle', 'release'])
+      .enum([
+        'customer_refunded_at_gateway',
+        'not_charged',
+        'settle',
+        'release',
+        'book_refund',
+        'not_refunded',
+        'recorded_elsewhere',
+      ])
       .optional(),
   })
   .strict();

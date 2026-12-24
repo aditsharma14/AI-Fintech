@@ -133,3 +133,15 @@ What this system does not do, why, what that risks, and what to do about it toda
 - **Reason:** an event whose payment is unknown has no merchant, so no merchant can see an exception for it. After 10 attempts it ends as a `dead` row in `webhook_events`. A dead event for a known merchant does open an exception (`docs/held-states.md`).
 - **Risk:** an event for a payment that never reached our database is only visible to an operator reading the collection or the dead-event metric.
 - **Workaround:** none in the product; this needs an operator screen, which is not built.
+
+## A fee the gateway keeps on a payment refunded outside the system is not booked
+
+**Reason:** When a person closes a held capture as "the customer was refunded at the gateway" and a correct capture later arrives, the books show nothing for that payment (decision A, owner-approved: `docs/OWNER-TASKS.md`). The money's trail is the `capture_after_manual_refund` exception and its note.
+**Risk:** If the gateway keeps a fee on that payment, our ledger does not carry it, and the settlement file will raise `missing_in_ledger` for it. That exception is real, not a bug in the file.
+**Workaround:** Resolve that `missing_in_ledger` exception with a note naming the payment and the exception that explains it.
+
+## A "failed" event on a payment we already captured only changes the log
+
+**Reason:** `payment.failed` moves no money at the gateway, so for a captured, partly refunded or refunded payment it is answered `already_applied` and nothing else happens (`docs/gateway-event-matrix.md`).
+**Risk:** If the gateway really did fail a charge we booked as captured, our books are ahead of the gateway until the settlement file shows the difference.
+**Workaround:** The settlement reconciliation (`missing_in_settlement`) is what catches it.

@@ -1,0 +1,109 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ test/r8RefundAfterRelease.test.js (8 tests | 8 failed) 2677ms
+   ❯ a refund the gateway confirms after we released (3)
+     × is not ignored: an exception opens, the refund stays failed, and refunds on the payment stop 554ms
+     × one exception however often the event repeats 242ms
+     × "book_refund" books the refund the gateway made, audited, and refunds can resume on what is left 207ms
+   ❯ a refund the gateway confirms after we saw it rejected (3)
+     × is not ignored: an exception opens, the refund stays failed, and refunds on the payment stop 175ms
+     × one exception however often the event repeats 190ms
+     × "book_refund" books the refund the gateway made, audited, and refunds can resume on what is left 174ms
+   ❯ a refund confirmed after the money was refunded again (2)
+     × says so, refuses to book it (never beyond what was captured), and lets a person record what happened 188ms
+     × the exception text says when the payment cannot take the refund any more 218ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/r8RefundAfterRelease.test.js > a refund the gateway confirms after we released > is not ignored: an exception opens, the refund stays failed, and refunds on the payment stop
+ FAIL  test/r8RefundAfterRelease.test.js > a refund the gateway confirms after we saw it rejected > is not ignored: an exception opens, the refund stays failed, and refunds on the payment stop
+AssertionError: expected 'already_applied' not to be 'already_applied' // Object.is equality
+ ❯ test/r8RefundAfterRelease.test.js:70:81
+     68|     it('is not ignored: an exception opens, the refund stays failed, a…
+     69|       const c = await releasedRefund(how);
+     70|       expect((await WebhookEvent.findOne({ eventId: c.confirm.id }))?.…
+       |                                                                                 ^
+     71|         'already_applied',
+     72|       );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  test/r8RefundAfterRelease.test.js > a refund the gateway confirms after we released > one exception however often the event repeats
+ FAIL  test/r8RefundAfterRelease.test.js > a refund the gateway confirms after we saw it rejected > one exception however often the event repeats
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ test/r8RefundAfterRelease.test.js:90:9
+     88|           reason: 'refund_after_release',
+     89|         }),
+     90|       ).toBe(1);
+       |         ^
+     91|     });
+     92|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  test/r8RefundAfterRelease.test.js > a refund the gateway confirms after we released > "book_refund" books the refund the gateway made, audited, and refunds can resume on what is left
+ FAIL  test/r8RefundAfterRelease.test.js > a refund the gateway confirms after we saw it rejected > "book_refund" books the refund the gateway made, audited, and refunds can resume on what is left
+AssertionError: expected 400 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 400
+
+ ❯ test/r8RefundAfterRelease.test.js:100:26
+     98|         .set(c.auth)
+     99|         .send({ note: 'confirmed on the gateway dashboard', outcome: '…
+    100|       expect(res.status).toBe(200);
+       |                          ^
+    101|       expect((await Refund.findById(c.refundId))?.status).toBe('proces…
+    102|       expect(await Payment.findById(c.p.id)).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  test/r8RefundAfterRelease.test.js > a refund confirmed after the money was refunded again > says so, refuses to book it (never beyond what was captured), and lets a person record what happened
+AssertionError: expected 400 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 400
+
+ ❯ test/r8RefundAfterRelease.test.js:132:25
+    130|       .set(c.auth)
+    131|       .send({ note: 'x', outcome: 'book_refund' });
+    132|     expect(book.status).toBe(409);
+       |                         ^
+    133|     expect(book.body.error.code).toBe('REFUND_NO_CAPACITY');
+    134|     expect(await Payment.findById(c.p.id)).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  test/r8RefundAfterRelease.test.js > a refund confirmed after the money was refunded again > the exception text says when the payment cannot take the refund any more
+TypeError: .toMatch() expects to receive a string, but got undefined
+ ❯ test/r8RefundAfterRelease.test.js:173:22
+    171|     );
+    172|     const ex = await ReconException.findOne({ reference: firstId, reas…
+    173|     expect(ex?.note).toMatch(/refunded again|cannot be booked/i);
+       |                      ^
+    174|   });
+    175| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed (8)
+   Start at  17:37:31
+   Duration  6.27s (tests 58%, import 26%, transform 9%, setup 7%)
+

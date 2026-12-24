@@ -32,6 +32,12 @@ const REASONS = {
     'A dispute event could not be booked; refunds on this payment are stopped until you resolve this',
   webhook_dead:
     'A gateway event could not be applied after repeated tries; check the payment against the gateway',
+  refund_after_release:
+    'The gateway confirmed a refund we had released or seen rejected; refunds on this payment are stopped until you decide',
+  refund_unknown:
+    'The gateway reports a refund that none of ours match; refunds on this payment are stopped until you check it',
+  refund_repeated:
+    'The gateway reports a refund again with another id or other figures; refunds on this payment are stopped until you check it',
   capture_after_manual_refund:
     'A correct capture arrived after you recorded the customer was refunded at the gateway; nothing was booked or refunded, check the gateway',
   chargeback_unbooked: 'Chargeback taken by the gateway, not booked in our ledger',
@@ -49,12 +55,19 @@ const OUTCOMES = /** @type {Record<string, Array<[string, string]>>} */ ({
     ['settle', 'The gateway refunded what we asked: book the refund'],
     ['release', 'The gateway did not refund: release the reservation'],
   ],
+  refund_after_release: [
+    ['book_refund', 'The gateway really refunded it: book the refund'],
+    ['not_refunded', 'The gateway did not refund: nothing to book'],
+    ['recorded_elsewhere', 'Handled outside this system: book nothing'],
+  ],
 });
 const OUTCOME_HELP = /** @type {Record<string, string>} */ ({
   capture_mismatch:
     'This books no money. It closes the payment, so the order can be paid again, and ends the hold.',
   refund_mismatch:
     'Settle books the refund as requested. Release cancels it and makes the money refundable again.',
+  refund_after_release:
+    'Book refund puts the refund back and books it, if the payment can still take it. The other two book nothing.',
 });
 
 /** @param {{ target: any, onClose: () => void, onDone: () => void }} props */

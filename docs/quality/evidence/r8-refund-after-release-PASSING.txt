@@ -1,0 +1,10 @@
+
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  17:44:22
+   Duration  9.32s (tests 55%, import 29%, transform 9%, setup 6%)
+

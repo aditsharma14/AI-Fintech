@@ -7,6 +7,8 @@ import * as exceptions from '../repositories/reconExceptionRepo.js';
 import { Payment } from '../models/payment.js';
 import * as orderRepo from '../repositories/orderRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
+import * as paymentRepo from '../repositories/paymentRepo.js';
+import { conflict } from '../lib/errors.js';
 import * as ledgerService from './ledgerService.js';
 import { transition } from './paymentStateMachine.js';
 
@@ -168,6 +170,46 @@ async function holdRefund(p, { refundId, expected, difference, seen }, session) 
     { refundId, difference },
     'refund does not match what the gateway processed: held for review',
   );
+}
+
+/**
+ * The gateway really made a refund we had released or seen rejected, and a person confirmed it: put the reservation back (the payment must
+ * still be able to take it, so nothing goes past what was captured), then settle it through the one refund path. All in the caller's transaction.
+ * @param {PaymentDoc} p @param {{ _id: unknown, amount: number, orphan?: boolean | null }} refund @param {string} gatewayRefundId @param {Session} session
+ */
+export async function rebookReleasedRefund(p, refund, gatewayRefundId, session) {
+  const merchantId = String(p.merchantId);
+  const refundId = String(refund._id);
+  if (!refund.orphan) {
+    const reserved = await paymentRepo.reserveRefundCapacity(
+      merchantId,
+      String(p._id),
+      refund.amount,
+      session,
+    );
+    if (!reserved)
+      throw conflict(
+        'The payment can no longer take this refund (it was refunded again, or is disputed): nothing was booked',
+        'REFUND_NO_CAPACITY',
+      );
+  }
+  await refundRepo.reopen(refundId, session);
+  await ledgerService.post(
+    merchantId,
+    [
+      {
+        account: refund.orphan ? 'gateway_receivable' : 'merchant_balance',
+        side: 'debit',
+        amount: refund.amount,
+      },
+      { account: 'refunds_payable', side: 'credit', amount: refund.amount },
+    ],
+    { reference: String(p._id), idempotencyKey: `refund-rereserve:${refundId}`, session },
+  );
+  return applyRefundProcessed(p, { refundId, amount: refund.amount, gatewayRefundId }, session, {
+    amount: refund.amount,
+    currency: p.currency ?? 'INR',
+  });
 }
 
 /**

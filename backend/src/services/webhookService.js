@@ -227,7 +227,9 @@ async function onLateCapture(payment, session) {
   await reserveOrphanRefundIn(
     session,
     payment,
-    duplicate ? 'auto: duplicate capture on paid order' : 'auto: capture after expiry',
+    duplicate
+      ? 'auto: duplicate capture on paid order'
+      : `auto: capture after ${payment.status === 'failed' ? 'failure' : 'expiry'}`,
   );
   return {
     status: 'processed',
@@ -246,17 +248,9 @@ async function onCaptured(data, payment, session) {
     await settlement.capture(payment, session, data);
     return { status: 'processed', merchantId };
   }
-  if (payment.status === 'expired') return onLateCapture(payment, session);
-  if (payment.status === 'failed') {
-    // The gateway told us "failed" and then "captured": a gateway inconsistency a human must look at.
-    const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);
-    // Stryker disable next-line OptionalChaining: defensive; a payment always has an order
-    if (order?.status === 'paid') {
-      await reserveOrphanRefundIn(session, payment);
-      return { status: 'processed', note: 'anomaly:duplicate_capture_auto_refund', merchantId };
-    }
-    return { status: 'ignored', note: 'anomaly:capture_after_failed', merchantId };
-  }
+  // "Failed" and then "captured": the customer was charged for an attempt we closed. Same end as after expiry (D69): book it, refund it.
+  if (payment.status === 'expired' || payment.status === 'failed')
+    return onLateCapture(payment, session);
   return { status: 'ignored', note: ALREADY, merchantId };
 }
 
@@ -268,6 +262,67 @@ async function onFailed(payment, session) {
   return { status: 'processed', merchantId };
 }
 
+/**
+ * A refund event for a refund that is no longer waiting: one we released or saw rejected (the gateway made it after all), or one already
+ * processed that the gateway reports again with another id or other figures. Null when it is just a repeat.
+ * @param {{ status: string, amount: number, gatewayRefundId?: string | null }} refund @param {PaymentDoc} payment @param {HookData} data
+ * @returns {'refund_after_release' | 'refund_repeated' | null}
+ */
+function settledRefundProblem(refund, payment, data) {
+  if (refund.status === 'failed') return 'refund_after_release';
+  if (refund.status !== 'processed') return null;
+  const stored = refund.gatewayRefundId;
+  const otherId =
+    Boolean(stored) && !String(stored).startsWith('manual:') && stored !== String(data.refundId);
+  const otherFigures =
+    data.amount !== refund.amount || data.currency !== (payment.currency ?? 'INR');
+  return otherId || otherFigures ? 'refund_repeated' : null;
+}
+
+/**
+ * What a person reads on the exception. For a refund confirmed after release it says whether the payment can still take it.
+ * @param {'refund_after_release' | 'refund_unknown' | 'refund_repeated'} reason @param {PaymentDoc} payment @param {{ amount: number } | null} refund
+ */
+function refundProblemText(reason, payment, refund) {
+  if (reason === 'refund_unknown')
+    return 'the gateway reports a refund that none of our refunds match';
+  if (reason === 'refund_repeated')
+    return 'the gateway reports this refund again with another id or other figures: it may have refunded twice';
+  const left =
+    payment.amount -
+    (payment.refundedAmount ?? 0) -
+    (payment.refundPending ?? 0) -
+    (payment.disputedAmount ?? 0);
+  const base = 'the gateway confirmed a refund we had released or seen rejected';
+  return refund && left < refund.amount
+    ? `${base}; the payment was refunded again and only ${left} paise is refundable, so it cannot be booked as a refund`
+    : `${base}; it can be booked`;
+}
+
+/**
+ * The gateway moved money for a refund we cannot book on our own: open one exception, with the payment named, so refunds on it stop.
+ * @param {'refund_after_release' | 'refund_unknown' | 'refund_repeated'} reason
+ * @param {{ payment: PaymentDoc, refund: { _id: unknown, amount: number } | null, data: HookData }} what @param {Session} session @returns {Promise<Outcome>}
+ */
+async function flagRefund(reason, { payment, refund, data }, session) {
+  const what = refundProblemText(reason, payment, refund);
+  await exceptions.openOnce(
+    {
+      merchantId: payment.merchantId,
+      gateway: payment.gateway,
+      reason,
+      reference: String(refund?._id ?? data.reference ?? data.refundId),
+      paymentId: payment._id,
+      gatewayRef: data.refundId === undefined ? undefined : String(data.refundId),
+      expected: refund?.amount,
+      actual: typeof data.amount === 'number' ? data.amount : undefined,
+      note: what,
+    },
+    session,
+  );
+  return { status: 'ignored', note: `anomaly:${reason}`, merchantId: payment.merchantId };
+}
+
 /** @param {HookData} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
 async function onRefundProcessed(data, payment, session) {
   const merchantId = payment.merchantId;
@@ -275,9 +330,10 @@ async function onRefundProcessed(data, payment, session) {
   if (payment.status === 'pending' || payment.status === 'created')
     return { status: 'deferred', note: 'refund_before_capture', merchantId };
   const refund = await refundRepo.findById(String(data.reference), session);
-  if (!refund || String(refund.paymentId) !== String(payment._id)) {
-    return { status: 'ignored', note: 'anomaly:unknown_refund', merchantId };
-  }
+  if (!refund || String(refund.paymentId) !== String(payment._id))
+    return flagRefund('refund_unknown', { payment, refund: null, data }, session);
+  const problem = settledRefundProblem(refund, payment, data);
+  if (problem) return flagRefund(problem, { payment, refund, data }, session);
   const seen = { amount: data.amount, currency: data.currency };
   const result = await settlement.applyRefundProcessed(
     payment,
@@ -297,6 +353,32 @@ async function onRefundProcessed(data, payment, session) {
   };
 }
 
+/**
+ * Every event type we act on, and what runs for it. Anything else is acknowledged as unknown_type.
+ * `docs/gateway-event-matrix.md` has a row for every state against every key here, and a test fails if one is missing.
+ */
+const HANDLERS = {
+  'payment.captured': onCaptured,
+  'payment.failed': (
+    /** @type {HookData} */ _data,
+    /** @type {PaymentDoc} */ p,
+    /** @type {Session} */ s,
+  ) => onFailed(p, s),
+  'refund.processed': onRefundProcessed,
+  'dispute.opened': disputes.onOpened,
+  'dispute.won': (
+    /** @type {HookData} */ d,
+    /** @type {PaymentDoc} */ p,
+    /** @type {Session} */ s,
+  ) => disputes.onClosed('won', d, p, s),
+  'dispute.lost': (
+    /** @type {HookData} */ d,
+    /** @type {PaymentDoc} */ p,
+    /** @type {Session} */ s,
+  ) => disputes.onClosed('lost', d, p, s),
+};
+export const HANDLED_EVENTS = Object.keys(HANDLERS);
+
 /** @param {{ type: string, rawBody: string, gateway: string }} event @param {Session} session @returns {Promise<Outcome>} */
 async function dispatch(event, session) {
   const data = JSON.parse(event.rawBody).data;
@@ -307,12 +389,8 @@ async function dispatch(event, session) {
   // Our own gateway call has not been confirmed yet (timeout in flight); the sweeper will resolve it. Never ignore.
   if (payment.status === 'created' && event.type !== 'refund.processed')
     return { status: 'deferred', note: 'payment_created_not_confirmed', merchantId };
-  if (event.type === 'payment.captured') return onCaptured(data, payment, session);
-  if (event.type === 'payment.failed') return onFailed(payment, session);
-  if (event.type === 'refund.processed') return onRefundProcessed(data, payment, session);
-  if (event.type === 'dispute.opened') return disputes.onOpened(data, payment, session);
-  if (event.type === 'dispute.won') return disputes.onClosed('won', data, payment, session);
-  if (event.type === 'dispute.lost') return disputes.onClosed('lost', data, payment, session);
+  const handle = HANDLERS[/** @type {keyof typeof HANDLERS} */ (event.type)];
+  if (handle) return handle(data, payment, session);
   return { status: 'ignored', note: 'unknown_type', merchantId };
 }
 

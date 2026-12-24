@@ -33,7 +33,7 @@ export async function reserveRefundFor(merchantId, paymentId, { amount, reason, 
       if (actor) await assertActorActive(actor, session);
       // A dispute event we could not book is waiting for a human; refunding on top of it could pay out money the dispute holds.
       // Checked here, in the reservation's own transaction, and the event writes the same payment document, so the two cannot both pass.
-      if (await exceptions.hasOpen(merchantId, 'dispute_anomaly', paymentId, session))
+      if (await exceptions.blocksRefunds(merchantId, paymentId, session))
         throw conflict(
           'A dispute on this payment needs review before it can be refunded (see Reconciliation)',
           'PAYMENT_UNDER_REVIEW',
