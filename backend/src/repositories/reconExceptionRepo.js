@@ -63,20 +63,23 @@ export const openFor = (merchantId, reason, reference, session) =>
   }).session(session);
 
 /**
- * Is anything open that must stop refunds on this payment? Read inside the reservation's transaction.
+ * What is open that must stop refunds on this payment, as its reason (null when nothing is). Read inside the reservation's transaction.
  * @param {unknown} merchantId @param {string} paymentId @param {import('mongoose').ClientSession} [session]
+ * @returns {Promise<HoldReason | null>}
  */
-export const blocksRefunds = async (merchantId, paymentId, session) =>
-  Boolean(
-    await ReconException.exists({
-      merchantId: new mongoose.Types.ObjectId(String(merchantId)),
-      status: 'open',
-      $or: [
-        { reason: 'dispute_anomaly', reference: paymentId },
-        { reason: { $in: BLOCKING }, paymentId: new mongoose.Types.ObjectId(paymentId) },
-      ],
-    }).session(session ?? null),
-  );
+export const blockingReason = async (merchantId, paymentId, session) => {
+  const open = await ReconException.findOne({
+    merchantId: new mongoose.Types.ObjectId(String(merchantId)),
+    status: 'open',
+    $or: [
+      { reason: 'dispute_anomaly', reference: paymentId },
+      { reason: { $in: BLOCKING }, paymentId: new mongoose.Types.ObjectId(paymentId) },
+    ],
+  })
+    .select('reason')
+    .session(session ?? null);
+  return open ? /** @type {HoldReason} */ (open.reason) : null;
+};
 
 /**
  * A refund the gateway reported under this id has been booked, so every open review about that very id is answered.

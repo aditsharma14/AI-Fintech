@@ -1,0 +1,14 @@
+﻿== backend
+
+ Test Files  5 passed (5)
+      Tests  69 passed (69)
+   Duration  14.36s (tests 68%, import 22%, setup 5%, transform 4%)
+
+
+== frontend
+
+ Test Files  3 passed (3)
+      Tests  18 passed (18)
+   Duration  10.88s (environment 50%, tests 20%, import 14%, setup 12%, worker 3%)
+
+

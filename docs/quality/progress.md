@@ -150,3 +150,12 @@ New: `docs/architecture.md` (diagrams, parts, guarantees), `docs/money-flows.md`
 - **Item 2 (no truthful way to close):** `recorded_elsewhere` on refund_unknown, refund_repeated, refund_mismatch and capture_mismatch; what stays refundable afterwards is written in D92.
 - **Item 3 (P1):** the review is keyed by payment as well as gateway id.
 - **Item 4 (random test):** two payments per merchant, disputes, outside events that carry the id of one of our own refunds, misattributed ids, and a person deciding then the resolver (and the reverse). Sabotage: with the guard and the index removed the test fails with "gwr_… was booked 2 times" (`evidence/r10-random-SABOTAGE-no-one-booking-per-id.txt`).
+
+## Audit round 6, batch B: misleading or stuck
+
+- Batch A closed on commit `e45bd6e`: ci 51658801070, demo 51658801264, codeql 51658801160, slo 51658808799, mutation 51658819388, e2e-stability 51658813990 (all success). The first push of batch A (`e26fead`) failed the mutation floor on three files (89.84 %, 89.39 %, 89.95 %); `r10Pins.test.js` pins the new words, keys and branches and the floor stayed at 90.
+- **R1:** the payment returns `reviewReason`; the banner and the 409 say the real reason (dispute, unknown refund, refund after release, repeated refund).
+- **R2 and S1:** notes are written in rupees (`₹200.00`, `5.00 USD`); the dialog shows "We asked for" and "The gateway reported" beside the options.
+- **R5:** each review carries `paymentId`; the row has a readable label and a link to the payment, each Resolve button names its row, and the dialog title names the item.
+- **R3:** `RouteBoundary` keeps the header and menu when a page cannot load and offers Reload; the root has one too, and a failed chunk preload no longer ends in a blank page.
+- Tests written first: `evidence/r10-batch-b-FAILING.txt` (8 backend and 6 frontend failures). Old tests that pinned paise in notes were updated to rupees, the contract R2 asked for.

@@ -11,6 +11,18 @@ import * as ledgerService from './ledgerService.js';
 import * as commands from './gatewayCommands.js';
 import { assertActorActive } from './actorGuard.js';
 
+/** Why refunds on a payment are stopped, said by the real reason (the review is on the Reconciliation page). */
+const STOPPED_BY = /** @type {Record<string, string>} */ ({
+  dispute_anomaly:
+    'A dispute on this payment needs review before it can be refunded (see Reconciliation)',
+  refund_unknown:
+    'Refunds on this payment are stopped: a refund the gateway made that none of ours match needs review (see Reconciliation)',
+  refund_after_release:
+    'Refunds on this payment are stopped: a refund we had released that the gateway confirmed needs review (see Reconciliation)',
+  refund_repeated:
+    'Refunds on this payment are stopped: a second refund the gateway reported needs review (see Reconciliation)',
+});
+
 /**
  * Accepts a refund request: reserves capacity, creates the refund and posts Dr merchant_balance / Cr refunds_payable,
  * all in one transaction. Capacity is claimed by a conditional update, so concurrent requests cannot over-refund.
@@ -33,11 +45,9 @@ export async function reserveRefundFor(merchantId, paymentId, { amount, reason, 
       if (actor) await assertActorActive(actor, session);
       // A dispute event we could not book is waiting for a human; refunding on top of it could pay out money the dispute holds.
       // Checked here, in the reservation's own transaction, and the event writes the same payment document, so the two cannot both pass.
-      if (await exceptions.blocksRefunds(merchantId, paymentId, session))
-        throw conflict(
-          'A dispute on this payment needs review before it can be refunded (see Reconciliation)',
-          'PAYMENT_UNDER_REVIEW',
-        );
+      const stopped = await exceptions.blockingReason(merchantId, paymentId, session);
+      if (stopped)
+        throw conflict(STOPPED_BY[stopped] ?? STOPPED_BY.dispute_anomaly, 'PAYMENT_UNDER_REVIEW');
       refund = await reserveRefundIn(session, merchantId, paymentId, { amount, reason });
     });
     if (!refund) throw new Error('refund reservation produced no refund');

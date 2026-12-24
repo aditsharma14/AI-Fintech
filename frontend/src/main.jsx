@@ -6,6 +6,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import { App } from './App.jsx';
 import { ToastProvider, applyTheme } from './components/kit/index.js';
+import { RouteBoundary } from './components/RouteBoundary.jsx';
 import './index.css';
 
 applyTheme(localStorage.getItem('aegis-theme') ?? 'system'); // before first paint, so a stored dark choice does not flash light
@@ -20,13 +21,18 @@ if (import.meta.env.VITE_DEMO === 'true') {
   await startDemo();
 }
 
+// A chunk that cannot be fetched (offline, or replaced by a new build) must not leave a blank page: the boundary shows a reload.
+window.addEventListener('vite:preloadError', (e) => e.preventDefault());
+
 createRoot(/** @type {HTMLElement} */ (document.getElementById('root'))).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
         <AuthProvider>
           <ToastProvider>
-            <App />
+            <RouteBoundary>
+              <App />
+            </RouteBoundary>
           </ToastProvider>
         </AuthProvider>
       </BrowserRouter>

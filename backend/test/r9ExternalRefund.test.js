@@ -255,9 +255,8 @@ describe('a released refund the gateway confirms with another amount', () => {
   it('the note and the exception show both amounts and both currencies', async () => {
     const c = await releasedThenConfirmed({ amount: 500 });
     expect(c.ex).toMatchObject({ expected: 20000, actual: 500 });
-    expect(c.ex?.note).toContain('20000');
-    expect(c.ex?.note).toContain('500');
-    expect(c.ex?.note).toContain('INR');
+    expect(c.ex?.note).toContain('₹200.00');
+    expect(c.ex?.note).toContain('₹5.00');
     const list = await request(app)
       .get('/api/v1/reconciliation/exceptions?status=open')
       .set(c.auth);

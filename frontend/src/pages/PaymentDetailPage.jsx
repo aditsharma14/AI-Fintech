@@ -117,6 +117,14 @@ function Refunds({ p }) {
   );
 }
 
+/** Why refunds are stopped, by the reason of the review that stops them. */
+const STOPPED_BY = /** @type {Record<string, string>} */ ({
+  dispute_anomaly: 'a dispute event on this payment could not be booked',
+  refund_unknown: 'a refund the gateway made that none of ours match',
+  refund_after_release: 'a refund we had released that the gateway confirmed',
+  refund_repeated: 'a second refund the gateway reported',
+});
+
 /** Why this payment is waiting for a person, and where to end it. @param {{ p: any }} props */
 function Holds({ p }) {
   if (!p.captureHold && !p.underReview) return null;
@@ -134,8 +142,8 @@ function Holds({ p }) {
       )}
       {p.underReview && (
         <p>
-          Refunds are stopped: a dispute event on this payment could not be booked. Resolve it on
-          the{' '}
+          Refunds are stopped: {STOPPED_BY[p.reviewReason] ?? STOPPED_BY.dispute_anomaly}. Resolve
+          it on the{' '}
           <Link className="underline" to="/reconciliation">
             Reconciliation
           </Link>{' '}

@@ -152,6 +152,7 @@ export const paymentDetail = payment.extend({
   ),
   refunds: z.array(refund.omit({ paymentId: true })),
   underReview: z.boolean(),
+  reviewReason: z.string().nullable(),
   ledgerEntries: z.array(ledgerEntry.omit({ reference: true })),
 });
 export const balances = z.object({

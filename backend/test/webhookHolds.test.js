@@ -161,7 +161,7 @@ describe('a refund the gateway confirms after we released it', () => {
   it('says it can be booked when the payment can still take it, exactly up to what is left', async () => {
     const ex = await released({ refunded: 10000, pending: 5000, disputed: 7000 }, 28000);
     expect(ex?.note).toBe(
-      'the gateway confirmed a refund we had released or seen rejected: we asked for 28000 INR, the gateway made 28000 INR; it can be booked',
+      'the gateway confirmed a refund we had released or seen rejected: we asked for ₹280.00, the gateway made ₹280.00; it can be booked',
     );
     expect(ex).toMatchObject({ expected: 28000, actual: 28000, gatewayRef: 'gwr_late' });
   });
@@ -169,7 +169,7 @@ describe('a refund the gateway confirms after we released it', () => {
   it('says how much is left when it cannot', async () => {
     const ex = await released({ refunded: 10000, pending: 5000, disputed: 7000 }, 28001);
     expect(ex?.note).toBe(
-      'the gateway confirmed a refund we had released or seen rejected: we asked for 28001 INR, the gateway made 28001 INR; the payment was refunded again and only 28000 paise is refundable, so it cannot be booked as a refund',
+      'the gateway confirmed a refund we had released or seen rejected: we asked for ₹280.01, the gateway made ₹280.01; the payment was refunded again and only ₹280.00 is refundable, so it cannot be booked as a refund',
     );
   });
 });

@@ -204,7 +204,7 @@ describe('applyRefundProcessed', () => {
       gateway: 'unknown',
       expected: 20000,
       actual: 100,
-      note: 'amount 100 != 20000',
+      note: 'the gateway refunded ₹1.00 and we asked for ₹200.00',
     });
     expect(spy).toHaveBeenCalledWith(
       { refundId, difference: 'amount 100 != 20000' },

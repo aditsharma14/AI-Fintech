@@ -1,6 +1,7 @@
 // App frame: skip link, responsive navigation (collapses behind a menu button on small screens), signed-in user, logout.
 import { Suspense, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { RouteBoundary } from './RouteBoundary.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Skeleton, ThemeToggle } from './kit/index.js';
 import { LiveIndicator, useLiveUpdates } from './LiveUpdates.jsx';
@@ -27,6 +28,7 @@ export function Layout() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const live = useLiveUpdates();
+  const { pathname } = useLocation();
   return (
     <div>
       <a
@@ -84,9 +86,12 @@ export function Layout() {
         </nav>
       </header>
       <main id="main" className="mx-auto max-w-5xl p-4">
-        <Suspense fallback={<Skeleton label="Loading page…" />}>
-          <Outlet />
-        </Suspense>
+        {/* Keyed by the address, so leaving a page that failed gives the next one a fresh start; the header and menu stay. */}
+        <RouteBoundary key={pathname}>
+          <Suspense fallback={<Skeleton label="Loading page…" />}>
+            <Outlet />
+          </Suspense>
+        </RouteBoundary>
       </main>
     </div>
   );

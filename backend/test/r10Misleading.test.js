@@ -67,7 +67,7 @@ describe('the stop on refunds names its real reason (R1)', () => {
       merchantId: c.m.merchantId,
       gateway: 'swiftpay',
       date: '2026-12-25',
-      reason,
+      reason: /** @type {'refund_unknown'} */ (reason),
       reference: `k:${randomUUID()}`,
       paymentId: c.p.id,
       status: 'open',

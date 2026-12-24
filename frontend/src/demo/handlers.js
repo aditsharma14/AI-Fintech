@@ -26,13 +26,21 @@ const withMoney = (db, p) => {
   };
 };
 
+/** The reason of the open review that stops refunds on a payment, or null. @param {any} db @param {any} p */
+const openReview = (db, p) =>
+  db.exceptions.find(
+    (/** @type {any} */ e) =>
+      e.status === 'open' &&
+      ((e.reason === 'dispute_anomaly' && e.reference === p.id) ||
+        (['refund_unknown', 'refund_after_release', 'refund_repeated'].includes(e.reason) &&
+          e.paymentId === p.id)),
+  )?.reason ?? null;
+
 /** @param {any} db @param {any} p */
 const detail = (db, p) => ({
   ...withMoney(db, p),
-  underReview: db.exceptions.some(
-    (/** @type {any} */ e) =>
-      e.reason === 'dispute_anomaly' && e.reference === p.id && e.status === 'open',
-  ),
+  underReview: openReview(db, p) !== null,
+  reviewReason: openReview(db, p),
   refunds: db.refunds
     .filter((/** @type {any} */ r) => r.paymentId === p.id)
     .map((/** @type {any} */ { paymentId: _p, ...r }) => ({ held: false, ...r })),

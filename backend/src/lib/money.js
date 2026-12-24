@@ -9,3 +9,16 @@ export const paiseSchema = z
   .int()
   .positive()
   .refine(Number.isSafeInteger, 'amount too large');
+
+/**
+ * An amount in words a person reads on a screen: rupees as ₹1,234.50, any other currency as 12.50 USD; a missing currency says so. Display only, never parsed back.
+ * @param {number} paise @param {string | undefined | null} currency
+ */
+export function formatAmount(paise, currency) {
+  const n = new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(paise / 100);
+  if (currency === 'INR') return `₹${n}`;
+  return `${n} ${currency ?? '(no currency)'}`;
+}

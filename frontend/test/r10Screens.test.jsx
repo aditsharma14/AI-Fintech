@@ -119,13 +119,12 @@ describe('the payment says why refunds are stopped (R1)', () => {
 describe('a page that cannot load does not blank the screen (R3)', () => {
   it('shows what happened and a Reload button that reloads', async () => {
     const reload = vi.fn();
-    vi.stubGlobal('location', { ...window.location, reload });
     const Broken = lazy(() =>
       Promise.reject(new Error('Failed to fetch dynamically imported module')),
     );
     vi.spyOn(console, 'error').mockImplementation(() => {});
     render(
-      <RouteBoundary>
+      <RouteBoundary reload={reload}>
         <Suspense fallback={<p>Loading…</p>}>
           <Broken />
         </Suspense>

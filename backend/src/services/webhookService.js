@@ -5,6 +5,7 @@ import { withCountedTransaction } from '../db/transaction.js';
 import { z } from 'zod';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
 import { GATEWAYS } from '../lib/gateways.js';
+import { formatAmount } from '../lib/money.js';
 import { incCounter } from '../lib/metrics.js';
 import { logger } from '../lib/logger.js';
 import { verifySignature } from '../lib/webhookSignature.js';
@@ -285,8 +286,11 @@ function settledRefundProblem(refund, payment, data) {
  */
 function releasedRefundText(payment, refund, data) {
   const ours = payment.currency ?? 'INR';
-  const theirs = data.currency ?? 'no currency';
-  const base = `the gateway confirmed a refund we had released or seen rejected: we asked for ${refund.amount} ${ours}, the gateway made ${data.amount ?? 'an unknown amount'} ${theirs}`;
+  const made =
+    typeof data.amount === 'number'
+      ? formatAmount(data.amount, data.currency)
+      : 'an unknown amount';
+  const base = `the gateway confirmed a refund we had released or seen rejected: we asked for ${formatAmount(refund.amount, ours)}, the gateway made ${made}`;
   if (data.currency !== ours || typeof data.amount !== 'number')
     return `${base}; the figures differ from the payment's, so it cannot be booked as a refund`;
   const left =
@@ -295,7 +299,7 @@ function releasedRefundText(payment, refund, data) {
     (payment.refundPending ?? 0) -
     (payment.disputedAmount ?? 0);
   return left < data.amount
-    ? `${base}; the payment was refunded again and only ${left} paise is refundable, so it cannot be booked as a refund`
+    ? `${base}; the payment was refunded again and only ${formatAmount(left, ours)} is refundable, so it cannot be booked as a refund`
     : `${base}; it can be booked`;
 }
 

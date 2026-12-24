@@ -9,6 +9,7 @@ import * as orderRepo from '../repositories/orderRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import { conflict } from '../lib/errors.js';
+import { formatAmount } from '../lib/money.js';
 import * as ledgerService from './ledgerService.js';
 import { releaseReservation } from './refundService.js';
 import { transition } from './paymentStateMachine.js';
@@ -201,6 +202,7 @@ async function holdRefund(p, { refundId, expected, difference, seen, gatewayRefu
       { gatewayRef: gatewayRefundId, expected, actual, actualCurrency },
       session,
     );
+  const made = actual === undefined ? 'no amount' : formatAmount(actual, actualCurrency);
   await exceptions.openOnce(
     {
       merchantId: p.merchantId,
@@ -212,7 +214,7 @@ async function holdRefund(p, { refundId, expected, difference, seen, gatewayRefu
       actual,
       actualCurrency,
       gatewayRef: gatewayRefundId,
-      note: difference,
+      note: `the gateway refunded ${made} and we asked for ${formatAmount(expected, currencyOf(p))}`,
     },
     session,
   );

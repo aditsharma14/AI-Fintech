@@ -1,6 +1,7 @@
 // Reconciliation page: open exceptions from the three-way match (settlement file vs ledger vs bank) and a resolve action.
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { api, mutate } from '../api/client.js';
 import { formatPaise } from '../lib/money.js';
 import {
@@ -49,6 +50,37 @@ const money = (
   /** @type {string | null | undefined} */ currency,
 ) => (v === null ? '-' : currency ? `${formatPaise(v)} ${currency}` : formatPaise(v));
 
+/** What the review is about, in words: a refund by the gateway's id, a held capture, a dispute event; anything else by its key. @param {any} e */
+const labelOf = (e) =>
+  e.reason.startsWith('refund_')
+    ? `refund ${e.gatewayRef ?? 'with no gateway id'}`
+    : e.reason === 'capture_mismatch'
+      ? 'held capture'
+      : e.reason === 'dispute_anomaly'
+        ? 'dispute event'
+        : e.reference;
+
+/** The payment a review is about, as a link a person can open; nothing when it is about no payment. @param {{ e: any }} props */
+function PaymentLink({ e }) {
+  if (!e.paymentId) return null;
+  return (
+    <Link className="text-info underline" to={`/payments/${e.paymentId}`}>
+      {`Payment ${e.paymentId.slice(-8)}`}
+    </Link>
+  );
+}
+
+/** What we expected and what the gateway reported, side by side, in the units of the table. @param {{ e: any }} props */
+function Figures({ e }) {
+  const asked = e.reason.startsWith('refund_') ? 'We asked for' : 'We expected';
+  return (
+    <ul className="mb-2 text-sm">
+      {e.expected !== null && <li>{`${asked} ${money(e.expected, e.expectedCurrency)}`}</li>}
+      {e.actual !== null && <li>{`The gateway reported ${money(e.actual, e.actualCurrency)}`}</li>}
+    </ul>
+  );
+}
+
 /** What a person can decide for a hold, and what it does. Anything else takes a note only. */
 const OUTCOMES = /** @type {Record<string, Array<[string, string]>>} */ ({
   capture_mismatch: [
@@ -94,6 +126,18 @@ const OUTCOME_HELP = /** @type {Record<string, string>} */ ({
     "Record it books the second refund at the gateway's id and amount, if the payment can still take it. The other choice books nothing.",
 });
 
+/** What the person is about to decide on: the payment, both figures and the system's own words. @param {{ target: any }} props */
+function WhatItIs({ target }) {
+  if (!target) return null;
+  return (
+    <>
+      <PaymentLink e={target} />
+      <Figures e={target} />
+      {target.note && <p className="mb-2 text-sm">{target.note}</p>}
+    </>
+  );
+}
+
 /** @param {{ target: any, onClose: () => void, onDone: () => void }} props */
 function ResolveDialog({ target, onClose, onDone }) {
   const [note, setNote] = useState('');
@@ -113,9 +157,13 @@ function ResolveDialog({ target, onClose, onDone }) {
   });
   const ready = note.trim() !== '' && (!choices || outcome !== '');
   return (
-    <Dialog open={target !== null} title="Resolve exception" onClose={onClose}>
+    <Dialog
+      open={target !== null}
+      title={target ? `Resolve ${labelOf(target)}` : 'Resolve exception'}
+      onClose={onClose}
+    >
       <p className="mb-2 text-sm">Say why this is closed. The note stays on the record.</p>
-      {target?.note && <p className="mb-2 text-sm">{target.note}</p>}
+      <WhatItIs target={target} />
       {choices && <p className="mb-2 text-sm">{OUTCOME_HELP[target.reason]}</p>}
       <form
         className="space-y-3"
@@ -208,8 +256,8 @@ export function ReconciliationPage() {
               key: 'reference',
               header: 'Reference',
               render: (e) => (
-                <span id={`ref-${e.id}`} className="font-mono text-xs">
-                  {e.reference}
+                <span id={`ref-${e.id}`} className="text-xs" title={e.reference}>
+                  <span className="font-mono">{labelOf(e)}</span> <PaymentLink e={e} />
                 </span>
               ),
             },
@@ -225,7 +273,7 @@ export function ReconciliationPage() {
               render: (e) => (
                 <button
                   className="min-h-6 min-w-6 px-1 text-info underline"
-                  aria-describedby={`ref-${e.id}`}
+                  aria-label={`Resolve ${labelOf(e)}${e.paymentId ? ` on payment ${e.paymentId.slice(-8)}` : ''}`}
                   onClick={() => setTarget(e)}
                 >
                   Resolve

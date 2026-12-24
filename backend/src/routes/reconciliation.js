@@ -34,13 +34,23 @@ export const resolveSchema = z
   })
   .strict();
 
-/** @param {{ _id: unknown, gateway: string, date: string, reason: string, reference: string, expected?: number | null, actual?: number | null, expectedCurrency?: string | null, actualCurrency?: string | null, gatewayRef?: string | null, status: string, note?: string | null, outcome?: string | null, createdAt?: Date }} e */
+/** @param {{ paymentId?: unknown, reason: string, reference: string }} e */
+const paymentOf = (e) =>
+  e.paymentId
+    ? String(e.paymentId)
+    : ['capture_mismatch', 'dispute_anomaly'].includes(e.reason)
+      ? e.reference
+      : null;
+
+/** @param {{ _id: unknown, paymentId?: unknown, gateway: string, date: string, reason: string, reference: string, expected?: number | null, actual?: number | null, expectedCurrency?: string | null, actualCurrency?: string | null, gatewayRef?: string | null, status: string, note?: string | null, outcome?: string | null, createdAt?: Date }} e */
 const view = (e) => ({
   id: String(e._id),
   gateway: e.gateway,
   date: e.date,
   reason: e.reason,
   reference: e.reference,
+  // The payment it is about: a refund review names it; a held capture or a dispute anomaly uses it as its reference.
+  paymentId: paymentOf(e),
   expected: e.expected ?? null,
   actual: e.actual ?? null,
   expectedCurrency: e.expectedCurrency ?? null,

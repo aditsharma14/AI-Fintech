@@ -86,20 +86,22 @@ describe('the note for a refund confirmed after release says what the gateway ma
   it('names both amounts and currencies, and says it can be booked', async () => {
     const c = await releasedAndConfirmed();
     expect(c.ex?.note).toBe(
-      'the gateway confirmed a refund we had released or seen rejected: we asked for 20000 INR, the gateway made 20000 INR; it can be booked',
+      'the gateway confirmed a refund we had released or seen rejected: we asked for ₹200.00, the gateway made ₹200.00; it can be booked',
     );
   });
 
   it('says it cannot be booked in another currency, and with no amount or no currency', async () => {
     const usd = await releasedAndConfirmed({ currency: 'USD' });
     expect(usd.ex?.note).toBe(
-      "the gateway confirmed a refund we had released or seen rejected: we asked for 20000 INR, the gateway made 20000 USD; the figures differ from the payment's, so it cannot be booked as a refund",
+      "the gateway confirmed a refund we had released or seen rejected: we asked for ₹200.00, the gateway made 200.00 USD; the figures differ from the payment's, so it cannot be booked as a refund",
     );
+    const noCurrency = await releasedAndConfirmed({ currency: undefined });
+    expect(noCurrency.ex?.note).toContain('the gateway made 200.00 (no currency);');
     const none = await releasedAndConfirmed({ amount: undefined, currency: undefined });
-    expect(none.ex?.note).toContain('the gateway made an unknown amount no currency;');
+    expect(none.ex?.note).toContain('the gateway made an unknown amount;');
     expect(none.ex?.note).toContain('cannot be booked as a refund');
     const noAmount = await releasedAndConfirmed({ amount: undefined });
-    expect(noAmount.ex?.note).toContain('the gateway made an unknown amount INR;');
+    expect(noAmount.ex?.note).toContain('the gateway made an unknown amount;');
     expect(noAmount.ex?.note).toContain('cannot be booked as a refund');
   });
 });

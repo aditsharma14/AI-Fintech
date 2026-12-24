@@ -53,7 +53,7 @@ describe('ReconciliationPage', () => {
     expect(screen.getByText('pay_123')).toBeTruthy();
     expect(screen.getByText(/400\.00/)).toBeTruthy();
     expect(screen.getByText(/405\.00/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Resolve/ }));
     const submit = screen.getByRole('button', { name: 'Resolve with note' });
     expect(/** @type {HTMLButtonElement} */ (submit).disabled).toBe(true);
     await userEvent.type(screen.getByLabelText('Note'), '  checked against the bank file  ');

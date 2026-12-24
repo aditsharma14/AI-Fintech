@@ -67,7 +67,7 @@ describe('resolving a hold', () => {
           : reply([exception(reason)]),
       );
       show(<ReconciliationPage />);
-      await user.click(await screen.findByRole('button', { name: 'Resolve' }));
+      await user.click(await screen.findByRole('button', { name: /^Resolve/ }));
       const dialog = screen.getByRole('dialog');
       await user.type(within(dialog).getByLabelText('Note'), 'checked at the gateway');
       const submit = within(dialog).getByRole('button', { name: 'Resolve with note' });
@@ -102,7 +102,7 @@ describe('resolving a hold', () => {
     show(<ReconciliationPage />);
     expect(await screen.findByText('₹200.00 INR')).toBeTruthy();
     expect(screen.getByText('₹5.00 USD')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Resolve' }));
+    await user.click(screen.getByRole('button', { name: /^Resolve/ }));
     expect(within(screen.getByRole('dialog')).getByText(/the gateway made 500 USD/)).toBeTruthy();
   });
 
@@ -110,7 +110,7 @@ describe('resolving a hold', () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValue(reply([exception('amount_mismatch')]));
     show(<ReconciliationPage />);
-    await user.click(await screen.findByRole('button', { name: 'Resolve' }));
+    await user.click(await screen.findByRole('button', { name: /^Resolve/ }));
     expect(screen.queryByLabelText('Outcome')).toBeNull();
   });
 });

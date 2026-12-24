@@ -120,6 +120,7 @@ export async function getPayment(merchantId, id) {
   if (!payment) throw notFound('Payment not found');
   const entries = await ledgerRepo.listByReference(merchantId, String(payment._id));
   const refunds = await refundRepo.listForPayment(merchantId, String(payment._id));
+  const reviewReason = await exceptions.blockingReason(merchantId, String(payment._id));
   return {
     ...paymentView(payment),
     timeline: payment.history,
@@ -131,7 +132,8 @@ export async function getPayment(merchantId, id) {
       held: Boolean(r.heldAt),
       createdAt: r.createdAt,
     })),
-    underReview: await exceptions.blocksRefunds(merchantId, String(payment._id)),
+    underReview: reviewReason !== null,
+    reviewReason,
     ledgerEntries: entries.map((e) => ({
       id: String(e._id),
       reversalOf: e.reversalOf ? String(e.reversalOf) : null,
