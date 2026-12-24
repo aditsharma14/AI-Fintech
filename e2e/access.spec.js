@@ -127,6 +127,8 @@ test('password: change it while signed in, then forget it and reset from the mai
   const guest = await ctx.newPage();
   await guest.goto('/login');
   await guest.getByRole('link', { name: 'Forgot password?' }).click();
+  // The address bar changes before the page does: wait for the new page, as a person would, or the Email field typed into is the old page's.
+  await expect(guest.getByRole('heading', { name: 'Forgot password' })).toBeVisible();
   const answers = [];
   /** @type {string[]} */
   const seen = [];
