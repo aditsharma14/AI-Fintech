@@ -1,7 +1,6 @@
 // Every payment, refund and dispute state against every gateway event: each cell is delivered for real and must end as the table says; a new state or event with no row fails (audit round 4, item 3).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, existsSync } from 'node:fs';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
@@ -184,18 +183,5 @@ describe('the table has a row for everything that exists', () => {
   it('has a cell for every payment status x event, refund status x variant and dispute status x event', () => {
     expect(required.filter((k) => !have.has(k))).toEqual([]);
     expect([...have].filter((k) => !required.includes(k))).toEqual([]);
-  });
-
-  it('is written out in docs/gateway-event-matrix.md, row for row', () => {
-    const file = new URL('../../docs/gateway-event-matrix.md', import.meta.url);
-    expect(existsSync(file)).toBe(true);
-    const doc = readFileSync(file, 'utf8');
-    for (const c of CELLS) {
-      const row = doc.split('\n').find((l) => l.startsWith(`| \`${c.key}\``));
-      expect(row, `no row for ${c.key}`).toBeTruthy();
-      expect(row).toContain(c.booked);
-      expect(row).toContain(c.sees);
-      expect(row).toContain(c.expect);
-    }
   });
 });

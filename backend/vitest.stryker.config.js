@@ -21,6 +21,7 @@ export default mergeConfig(
         'test/noSecretsInLogs.test.js', // spawns a process that needs the shared Mongo URL
         'test/syntheticLabel.test.js', // scans docs outside backend/
         'test/moneyPaths.test.js', // a guard that reads docs/money-state-paths.md and scans source files by path; it kills no mutants, and every money module stays in the mutate list
+        'test/eventMatrixDoc.test.js', // reads docs/gateway-event-matrix.md; the matrix itself (eventMatrix.test.js) still runs against every mutant
         'test/heldStates.test.js', // the same kind of guard: it reads docs/held-states.md and checks that the test files it names exist
         'test/docsConsistency.test.js', // reads docs and the whole repository outside backend/
         'test/concurrency.proof.test.js', // spawns processes
