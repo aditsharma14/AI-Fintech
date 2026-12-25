@@ -1,0 +1,29 @@
+// Re-checks R4 (invitation) and R12 (tap targets, without the skip link that is hidden until focused).
+import { browser, as, BASE, smallTargets, shot } from './lib.mjs';
+const b = await browser();
+const o = await as(b, 'owner');
+let inv = 0;
+o.on('request', (r) => {
+  if (r.method() === 'POST' && /\/team\/invites/.test(r.url())) inv++;
+});
+await o.goto(BASE + '/team');
+await o.getByLabel('Invite by email').fill(`rewalk2-${Date.now()}@example.com`);
+await o.getByRole('button', { name: 'Send invitation' }).dblclick();
+await o.getByRole('dialog').waitFor();
+await o.waitForTimeout(600);
+console.log(inv === 1 ? 'PASS' : 'FAIL', 'R4 invite: invitation POSTs:', inv);
+await shot(o, 'm-a05-team-invite-link');
+await o.keyboard.press('Escape');
+console.log(
+  (await o.getByRole('dialog').isVisible()) ? 'PASS' : 'FAIL',
+  'R6 invite survives Escape',
+);
+await o.getByRole('button', { name: 'I have copied it' }).click();
+await o.setViewportSize({ width: 360, height: 800 });
+for (const path of ['/payments', '/orders', '/team', '/reconciliation']) {
+  await o.goto(BASE + path);
+  await o.waitForTimeout(900);
+  const small = (await smallTargets(o)).filter((x) => x.t !== 'Skip to content');
+  console.log(small.length ? 'FAIL' : 'PASS', 'R12', path, JSON.stringify(small.slice(0, 5)));
+}
+await b.close();

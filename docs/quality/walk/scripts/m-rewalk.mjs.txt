@@ -1,0 +1,323 @@
+// Re-walk of every fixed row, in the real app on localhost:8080: prints PASS/FAIL per row and saves after-shots.
+import {
+  browser,
+  as,
+  newPage,
+  shot,
+  readState,
+  BASE,
+  PASSWORD,
+  smallTargets,
+  overflow,
+  axe,
+} from './lib.mjs';
+const S = readState();
+const b = await browser();
+const say = (id, pass, msg) => console.log(`${pass ? 'PASS' : 'FAIL'} ${id}: ${msg}`);
+const text = async (p) => (await p.locator('body').innerText()).replace(/\n+/g, ' | ');
+
+// ---- B: reconciliation as owner (R2, S1, R5), desktop and 360
+const o = await as(b, 'owner');
+await o.goto(BASE + '/reconciliation');
+await o.getByRole('heading', { name: 'Reconciliation' }).waitFor();
+await o.waitForTimeout(600);
+await shot(o, 'm-c1-recon-desktop');
+const rowsTxt = await o.locator('table tbody tr').allInnerTexts();
+const links = await o.locator('table tbody tr a[href^="/payments/"]').count();
+const names = await o
+  .getByRole('button', { name: /^Resolve/ })
+  .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+say(
+  'R5',
+  links >= 5 && new Set(names).size === names.length,
+  `${links} payment links, ${names.length} Resolve buttons with distinct names, e.g. "${names[0]}"`,
+);
+const after = o
+  .getByRole('button', { name: /^Resolve.*(refund after release|walk_after|gwr_walk_after)/i })
+  .first();
+const btn = (await after.count()) ? after : o.getByRole('button', { name: /^Resolve/ }).first();
+await btn.click();
+const dlg = o.getByRole('dialog');
+await dlg.waitFor();
+const dt = (await dlg.innerText()).replace(/\n+/g, ' | ');
+await shot(o, 'm-c2-dialog-refund-after-release');
+say(
+  'R2/S1',
+  /₹/.test(dt) &&
+    !/\b(500|20000) paise/.test(dt) &&
+    /We asked for|We expected/.test(dt) &&
+    /gateway reported/i.test(dt),
+  dt.slice(0, 380),
+);
+say(
+  'R5 dialog',
+  /Resolve /.test(await dlg.getByRole('heading').first().innerText()),
+  await dlg.getByRole('heading').first().innerText(),
+);
+await o.keyboard.press('Escape');
+await o.setViewportSize({ width: 360, height: 800 });
+await o.reload();
+await o.getByRole('heading', { name: 'Reconciliation' }).waitFor();
+await o.waitForTimeout(500);
+await shot(o, 'm-c1-recon-m360');
+say('R5 360', (await overflow(o)).sw <= 360, JSON.stringify(await overflow(o)));
+await o.setViewportSize({ width: 1280, height: 800 });
+
+// ---- R1: payment page of the refund_unknown payment names the real reason, and the refund is stopped with that reason
+const P = S.pay;
+await o.goto(BASE + '/payments/' + P.unknown.id);
+await o.waitForTimeout(800);
+const pt = await text(o);
+await shot(o, 'm-c3-payment-unknown-banner');
+say(
+  'R1',
+  /refund the gateway made|could not be matched|unknown refund|not one of ours/i.test(pt) &&
+    !/dispute event on this payment could not/i.test(pt),
+  (pt.match(/[^|]*(refund|review)[^|]*/gi) ?? []).slice(0, 3).join(' // '),
+);
+
+// ---- R16: double click "Resolve with note"
+let posts = 0;
+o.on('request', (r) => {
+  if (r.method() === 'POST' && /\/reconciliation\/.+\/resolve/.test(r.url())) posts++;
+});
+await o.goto(BASE + '/reconciliation');
+await o.getByRole('heading', { name: 'Reconciliation' }).waitFor();
+await o
+  .getByRole('button', { name: /^Resolve/ })
+  .last()
+  .click();
+await dlg.waitFor();
+const sel = dlg.locator('select');
+if (await sel.count()) await sel.selectOption({ index: 1 }).catch(() => {});
+await dlg.getByRole('textbox', { name: 'Note', exact: true }).fill('walk re-check');
+const go = dlg.getByRole('button', { name: /^Resolve/ }).last();
+await go.dblclick();
+await o.waitForTimeout(1200);
+say('R16', posts <= 1, `resolve POSTs on a double click: ${posts}`);
+
+// ---- R4: double click Create key / Create order / Send invitation
+let keyPosts = 0,
+  orderPosts = 0,
+  invPosts = 0;
+o.on('request', (r) => {
+  if (r.method() !== 'POST') return;
+  if (/\/api-keys$/.test(r.url())) keyPosts++;
+  if (/\/orders$/.test(r.url())) orderPosts++;
+  if (/\/invitations/.test(r.url())) invPosts++;
+});
+await o.goto(BASE + '/api-keys');
+await o.getByRole('heading', { name: 'API keys' }).waitFor();
+await o.getByLabel('Name').fill('rewalk key');
+await o.getByRole('checkbox').first().check();
+await o.getByRole('button', { name: 'Create key' }).dblclick();
+await o.getByRole('dialog').waitFor();
+await o.waitForTimeout(500);
+say('R4 key', keyPosts === 1, `key POSTs: ${keyPosts}`);
+// ---- R6: Escape and a click outside keep the secret
+await shot(o, 'm-a05-key-secret-dialog');
+await o.keyboard.press('Escape');
+await o.waitForTimeout(300);
+const stillA = await o.getByRole('dialog').isVisible();
+await o.mouse.click(5, 5);
+await o.waitForTimeout(300);
+const stillB = await o.getByRole('dialog').isVisible();
+say(
+  'R6',
+  stillA && stillB,
+  `dialog still open after Escape: ${stillA}, after outside click: ${stillB}`,
+);
+await o.getByRole('button', { name: 'I have copied it' }).click();
+await o.goto(BASE + '/orders');
+await o.getByRole('heading', { name: 'Orders' }).waitFor();
+await o.getByLabel(/Order amount/).fill('41');
+await o.getByRole('button', { name: 'Create order' }).dblclick();
+await o.waitForTimeout(1000);
+say('R4 order', orderPosts === 1, `order POSTs: ${orderPosts}`);
+await o.goto(BASE + '/team');
+await o.getByLabel('Invite by email').fill(`rewalk-${Date.now()}@example.com`);
+await o.getByRole('button', { name: 'Send invitation' }).dblclick();
+await o.getByRole('dialog').waitFor();
+await o.waitForTimeout(500);
+say('R4 invite', invPosts === 1, `invitation POSTs: ${invPosts}`);
+await o.keyboard.press('Escape');
+say('R6 invite', await o.getByRole('dialog').isVisible(), 'invitation link dialog survives Escape');
+await o.getByRole('button', { name: 'I have copied it' }).click();
+
+// ---- R12, R11, S2 on payments at 360 and desktop
+await o.setViewportSize({ width: 360, height: 800 });
+for (const path of ['/payments', '/orders']) {
+  await o.goto(BASE + path);
+  await o.waitForTimeout(800);
+  const small = await smallTargets(o);
+  say(
+    'R12 ' + path,
+    small.length === 0,
+    small.length ? JSON.stringify(small.slice(0, 4)) : 'no target under 24x24 at 360 px',
+  );
+}
+await shot(o, 'm-d-orders-m360');
+await o.goto(BASE + '/payments');
+await shot(o, 'm-d-payments-m360');
+await o.setViewportSize({ width: 1280, height: 800 });
+await o.goto(BASE + '/payments');
+await o.getByRole('heading', { name: 'Payments' }).waitFor();
+await o.getByLabel('From').focus();
+const ring = await o.evaluate(() => {
+  const s = getComputedStyle(document.activeElement);
+  return `${s.outlineStyle} ${s.outlineWidth} ${s.boxShadow !== 'none' ? 'shadow' : ''}`;
+});
+await shot(o, 'm-d-payments-date-focus');
+say('R11', !/^none/.test(ring), `focus style on the From date: ${ring}`);
+await o.goto(BASE + '/payments');
+await o.getByRole('heading', { name: 'Payments' }).waitFor();
+await o.keyboard.press('Tab');
+await o.keyboard.press('Enter');
+await o.waitForTimeout(200);
+const mainFocus = await o.evaluate(() => document.activeElement?.id);
+say('S2', mainFocus === 'main', `after the skip link, focus is on id="${mainFocus}"`);
+
+// ---- R3: offline, a page not visited yet
+const f = await as(b, 'owner');
+await f.context().setOffline(true);
+await f.evaluate(() => document.querySelector('a[href="/disputes"]')?.click());
+await f.waitForTimeout(1500);
+const offTxt = await text(f);
+await shot(f, 'm-b-offline-boundary');
+const hasNav = await f
+  .getByRole('navigation', { name: 'Main' })
+  .isVisible()
+  .catch(() => false);
+await f.context().setOffline(false);
+const reload = f.getByRole('button', { name: /reload|try again/i }).first();
+const sawReload = (await reload.count()) > 0;
+if (sawReload) await reload.click();
+await f.waitForTimeout(1500);
+say(
+  'R3',
+  sawReload && hasNav,
+  `offline: header kept=${hasNav}, reload offered=${sawReload}; after reload heading Disputes=${await f
+    .getByRole('heading', { name: 'Disputes' })
+    .isVisible()
+    .catch(() => false)} :: ${offTxt.slice(0, 120)}`,
+);
+
+// ---- R7: the session lapses mid-form, and a deep link while signed out
+const g = await as(b, 'owner');
+await g.goto(BASE + '/orders');
+await g.getByLabel(/Order amount/).fill('77');
+await g.context().clearCookies();
+await g.route('**/api/v1/orders', (r) =>
+  r.request().method() === 'POST'
+    ? r.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: false, error: { code: 'UNAUTHORIZED', message: 'x' } }),
+      })
+    : r.continue(),
+);
+await g.getByRole('button', { name: 'Create order' }).click();
+await g.waitForTimeout(1500);
+const sessTxt = await text(g);
+await shot(g, 'm-c-session-ended');
+say(
+  'R7 message',
+  /session ended/i.test(sessTxt) && /\/orders$/.test(g.url()),
+  `url ${g.url()} :: ${/session ended/i.test(sessTxt) ? 'dialog shown' : sessTxt.slice(0, 120)}`,
+);
+say(
+  'R7 draft',
+  (await g.getByLabel(/Order amount/).inputValue()) === '77',
+  'the amount typed is still in the form',
+);
+const h = await newPage(b);
+await h.goto(BASE + '/reconciliation');
+await h.waitForTimeout(500);
+await h.getByLabel('Email').fill(S.owner);
+await h.getByLabel('Password').fill(PASSWORD);
+await h.getByRole('button', { name: 'Sign in' }).click();
+await h.waitForTimeout(1500);
+say('R7 deep link', /\/reconciliation$/.test(h.url()), `after sign-in the url is ${h.url()}`);
+
+// ---- R8: viewer
+const v = await as(b, 'viewerState' in S ? 'viewer' : 'viewer');
+await v.goto(BASE + '/reconciliation');
+await v.getByRole('heading', { name: 'Reconciliation' }).waitFor();
+await v.waitForTimeout(500);
+await shot(v, 'm-e-viewer-recon');
+const vNav = await v.getByRole('navigation', { name: 'Main' }).innerText();
+say(
+  'R8',
+  (await v.getByRole('button', { name: /^Resolve/ }).count()) === 0 &&
+    !/API keys|Test checkout/.test(vNav),
+  `viewer sees ${await v.getByRole('button', { name: /^Resolve/ }).count()} Resolve buttons; nav: ${vNav.replace(/\n/g, ', ')}`,
+);
+await v.goto(BASE + '/api-keys');
+await v.waitForTimeout(800);
+const vk = await text(v);
+await shot(v, 'm-e-viewer-api-keys');
+say('R8 refusal', !/try again/i.test(vk), vk.slice(0, 160));
+
+// ---- R9: a broken reset link
+const r9 = await newPage(b);
+await r9.goto(BASE + '/reset-password?token=abc');
+await r9
+  .getByLabel(/password/i)
+  .first()
+  .fill('another-good-password-1');
+await r9.getByRole('button').last().click();
+await r9.waitForTimeout(1000);
+const rt = await text(r9);
+await shot(r9, 'm-f-reset-short-token');
+say('R9', /not valid|expired/i.test(rt) && !/Invalid input|too small/i.test(rt), rt.slice(0, 200));
+
+// ---- R10: focus after a failed sign-in
+const l = await newPage(b);
+await l.goto(BASE + '/login');
+await l.getByLabel('Email').fill(S.owner);
+await l.getByLabel('Password').fill('wrong-password-9');
+await l.getByRole('button', { name: 'Sign in' }).click();
+await l.waitForTimeout(1200);
+const foc = await l.evaluate(
+  () =>
+    `${document.activeElement?.tagName} ${document.activeElement?.getAttribute('role') ?? ''} ${(document.activeElement?.textContent ?? '').trim().slice(0, 40)}`,
+);
+await shot(l, 'm-f-login-failed-focus');
+say('R10', !/^BODY/.test(foc), `focus after a failed sign-in: ${foc}`);
+
+// ---- R13: the wait named (a throwaway address, so the real accounts are not locked)
+const w = await newPage(b);
+await w.goto(BASE + '/login');
+let msg = '';
+for (let i = 0; i < 12 && !/about \d+/.test(msg); i++) {
+  await w.getByLabel('Email').fill('nobody-walk@example.com');
+  await w.getByLabel('Password').fill('wrong-password-9');
+  await w.getByRole('button', { name: 'Sign in' }).click();
+  await w.waitForTimeout(500);
+  msg = await text(w);
+}
+await shot(w, 'm-f-login-too-many');
+say(
+  'R13',
+  /about \d+ (second|minute)/.test(msg),
+  (msg.match(/Too many[^|]*/) ?? ['no wait message'])[0],
+);
+
+// ---- R14: a new merchant's first Payments page
+const n = await newPage(b);
+await n.goto(BASE + '/register');
+await n.getByLabel('Business name').fill('Fresh Shop');
+await n.getByLabel('Email').fill(`fresh-${Date.now()}@example.com`);
+await n.getByLabel('Password').fill(PASSWORD);
+await n.getByRole('button', { name: 'Create account' }).click();
+await n.getByRole('heading', { name: 'Payments' }).waitFor();
+await n.waitForTimeout(800);
+await shot(n, 'm-a04-payments-empty-desktop');
+const et = await text(n);
+say(
+  'R14',
+  /No payments yet/.test(et) && (await n.getByRole('link', { name: 'Test checkout' }).count()) >= 1,
+  et.match(/No payments[^|]*\|?[^|]*/)?.[0] ?? et.slice(0, 120),
+);
+console.log('axe on the new payments page:', JSON.stringify(await axe(n)));
+await b.close();
