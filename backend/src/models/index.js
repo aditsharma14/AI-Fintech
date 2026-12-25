@@ -27,6 +27,7 @@ import './webhookEvent.js';
 import './webhookEndpoint.js';
 import './webhookDelivery.js';
 import { upgradeRefundIdIndex } from '../db/refundIdIndex.js';
+import { backfillReviewPayments } from '../db/reviewPayments.js';
 
 /**
  * Reset links were once many rows per account behind a plain userId index; they are now one row per account behind a unique one.
@@ -59,4 +60,5 @@ export async function ensureIndexes() {
       .map((m) => m.createIndexes()),
   );
   await upgradeRefundIdIndex();
+  await backfillReviewPayments();
 }

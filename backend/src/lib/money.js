@@ -25,6 +25,19 @@ export function formatAmount(paise, currency) {
 }
 
 /**
+ * Could a refund the gateway made be booked on this payment: it can still take refunds, in its currency, within what is left.
+ * @param {{ status?: string | null, currency?: string | null, amount: number, refundedAmount?: number | null,
+ *     refundPending?: number | null, disputedAmount?: number | null }} payment
+ * @param {number | null | undefined} amount @param {string | null | undefined} currency
+ */
+export const fitsRefund = (payment, amount, currency) =>
+  typeof amount === 'number' &&
+  ['captured', 'partially_refunded'].includes(String(payment.status)) &&
+  currency === (payment.currency ?? 'INR') &&
+  amount >= 1 &&
+  amount <= refundableLeft(payment);
+
+/**
  * What a payment can still refund: what was captured, less what is refunded, reserved for a refund in flight, or held by a dispute.
  * @param {{ amount: number, refundedAmount?: number | null, refundPending?: number | null, disputedAmount?: number | null }} p
  */

@@ -428,7 +428,9 @@ describe('two gateway refund ids reported under one refund of ours that is still
     const c = await heldByEvent('gwr_first', { amount: 7000 });
     await c.send('gwr_second', { amount: 9000 });
     const open = await ReconException.find({ paymentId: c.p.id, status: 'open' });
-    expect(open.map((e) => [e.reason, e.gatewayRef, e.actual])).toEqual([
+    // The held refund still blocks refunds on its payment (it names it), beside the review of the second id.
+    expect(open.map((e) => [e.reason, e.gatewayRef, e.actual]).sort()).toEqual([
+      ['refund_mismatch', 'gwr_first', 7000],
       ['refund_repeated', 'gwr_second', 9000],
     ]);
     expect(await ReconException.countDocuments({ reference: c.refundId, status: 'open' })).toBe(1);

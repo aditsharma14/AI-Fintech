@@ -2,6 +2,7 @@
 import mongoose from 'mongoose';
 import { ReconException } from '../models/reconException.js';
 import { Payment } from '../models/payment.js';
+import { fitsRefund } from '../lib/money.js';
 
 /**
  * @typedef
@@ -11,8 +12,12 @@ import { Payment } from '../models/payment.js';
  */
 
 /** Reasons that stop refunds on the payment they are about while open (dispute_anomaly names the payment as its reference). */
-/** @type {Array<'refund_after_release' | 'refund_unknown' | 'refund_repeated'>} */
-const BLOCKING = ['refund_after_release', 'refund_unknown', 'refund_repeated'];
+/** @type {Array<'refund_mismatch' | 'refund_after_release' | 'refund_unknown' | 'refund_repeated'>} */
+const BLOCKING = ['refund_mismatch', 'refund_after_release', 'refund_unknown', 'refund_repeated'];
+
+/** The reasons about money the gateway made, whose "recorded elsewhere" answer is only as good as the payment's capacity. */
+/** @type {HoldReason[]} */
+const ANSWERABLE = ['refund_mismatch', 'refund_after_release', 'refund_unknown', 'refund_repeated'];
 
 /** The answers that say "this money is not ours to book". */
 const OUTSIDE = ['recorded_elsewhere', 'not_refunded'];
@@ -22,7 +27,15 @@ const OUTSIDE = ['recorded_elsewhere', 'not_refunded'];
  * @param {import('mongoose').ClientSession} session */
 async function answerOf(key, session) {
   const was = await ReconException.findOne({ ...key, status: 'resolved' }).session(session);
-  if (!was?.outcome || !OUTSIDE.includes(was.outcome)) return null;
+  return was ? answerSnapshot(was) : null;
+}
+
+/**
+ * @param {{ gatewayRef?: string | null, actual?: number | null, actualCurrency?: string | null, outcome?: string | null,
+ *   resolvedAt?: Date | null, resolvedBy?: string | null }} was
+ */
+function answerSnapshot(was) {
+  if (!was.outcome || !OUTSIDE.includes(was.outcome)) return null;
   return {
     gatewayRef: was.gatewayRef,
     actual: was.actual,
@@ -62,15 +75,15 @@ export async function openOnce(spec, session) {
         // A reopened review shows what the latest event said, not the figures of the one a person already closed.
         ...(spec.actual === undefined ? {} : { actual: spec.actual }),
         ...(spec.actualCurrency ? { actualCurrency: spec.actualCurrency } : {}),
+        ...(spec.paymentId
+          ? { paymentId: new mongoose.Types.ObjectId(String(spec.paymentId)) }
+          : {}),
       },
       $unset: { resolvedAt: '', outcome: '', resolvedBy: '' },
       $setOnInsert: {
         merchantId,
         expected: spec.expected ?? undefined,
         expectedCurrency: spec.expectedCurrency,
-        ...(spec.paymentId
-          ? { paymentId: new mongoose.Types.ObjectId(String(spec.paymentId)) }
-          : {}),
       },
     },
     { upsert: true, session },
@@ -170,3 +183,50 @@ export const closeOpen = ({ merchantId, reason, reference, outcome, note }, sess
     { $set: { status: 'resolved', resolvedAt: new Date(), outcome, note } },
     { session },
   );
+
+/**
+ * Capacity came back on a payment (a refund of ours rejected or released, a dispute won): every "recorded elsewhere" answer about a
+ * gateway refund that fits now is stale, because it could be booked here. Each is opened again, in the caller's transaction, and refunds
+ * on the payment stop until a person answers it.
+ * @param {unknown} merchantId @param {unknown} paymentId @param {import('mongoose').ClientSession} session
+ * @returns {Promise<number>} how many answers were opened again
+ */
+export async function reopenFitting(merchantId, paymentId, session) {
+  const payment = await Payment.findOne({
+    _id: new mongoose.Types.ObjectId(String(paymentId)),
+    merchantId: new mongoose.Types.ObjectId(String(merchantId)),
+  }).session(session);
+  if (!payment) return 0;
+  const answered = await ReconException.find({
+    merchantId: payment.merchantId,
+    paymentId: payment._id,
+    status: 'resolved',
+    outcome: 'recorded_elsewhere',
+    reason: { $in: ANSWERABLE },
+  }).session(session);
+  let reopened = 0;
+  for (const was of answered) {
+    if (!fitsRefund(payment, was.actual, was.actualCurrency)) continue;
+    const left =
+      payment.amount -
+      (payment.refundedAmount ?? 0) -
+      (payment.refundPending ?? 0) -
+      (payment.disputedAmount ?? 0);
+    await ReconException.updateOne(
+      { _id: was._id, status: 'resolved' },
+      {
+        $push: { earlier: answerSnapshot(was) },
+        $set: {
+          status: 'open',
+          note: `reopened: the payment can take this refund again (${was.actual} of ${left} paise is refundable), so "recorded elsewhere" no longer holds; ${was.note ?? ''}`,
+        },
+        $unset: { resolvedAt: '', outcome: '', resolvedBy: '' },
+      },
+      { session },
+    );
+    reopened += 1;
+  }
+  if (reopened > 0)
+    await Payment.updateOne({ _id: paymentId }, { $inc: { reviewVersion: 1 } }, { session });
+  return reopened;
+}

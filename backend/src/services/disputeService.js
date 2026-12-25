@@ -151,12 +151,15 @@ async function close(to, data, payment, session) {
     };
   const { amount } = existing;
   const release = to === 'won';
-  if (release)
+  if (release) {
     await Payment.updateOne(
       { _id: payment._id },
       { $inc: { disputedAmount: -amount } },
       { session },
     );
+    // Capacity came back: a "recorded elsewhere" answer that fits now is stale.
+    await exceptions.reopenFitting(merchantId, payment._id, session);
+  }
   await book(payment, session, {
     key: `dispute-${to}:${existing._id}`,
     lines: [

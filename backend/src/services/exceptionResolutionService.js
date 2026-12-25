@@ -3,14 +3,15 @@
 // the held thing in the SAME audited transaction, so no hold ever needs a database edit to end (D89).
 import mongoose from 'mongoose';
 import { badRequest, conflict } from '../lib/errors.js';
-import { formatAmount, refundableLeft } from '../lib/money.js';
+import { fitsRefund, formatAmount, refundableLeft } from '../lib/money.js';
 import { User } from '../models/user.js';
 import { Payment } from '../models/payment.js';
 import { ReconException } from '../models/reconException.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 import * as refundRepo from '../repositories/refundRepo.js';
+import * as exceptions from '../repositories/reconExceptionRepo.js';
 import { audited } from './auditService.js';
-import { releaseReservation } from './refundService.js';
+import { giveBackReservation, releaseReservation } from './refundService.js';
 import * as settlement from './settlementService.js';
 import * as commands from './gatewayCommands.js';
 
@@ -54,7 +55,7 @@ async function endHeldCapture(ex, outcome, session) {
 function assertStillTrue(refund, outcome) {
   const contradicts =
     (['release', 'recorded_elsewhere'].includes(outcome) && refund.status === 'processed') ||
-    (outcome !== 'release' && refund.status === 'failed') ||
+    (outcome === 'settle' && refund.status === 'failed') ||
     (outcome === 'book_gateway_amount' && refund.status === 'processed');
   if (contradicts)
     throw conflict(
@@ -122,8 +123,38 @@ async function endExternalRefund(ex, outcome, session) {
  * @param {Parameters<typeof settlement.rebookReleasedRefund>[0]} payment @param {Session} session
  */
 async function bookGatewayAmount(ex, refund, payment, session) {
-  await releaseReservation(String(ex.merchantId), String(refund._id), session);
+  await giveBackReservation(String(ex.merchantId), String(refund._id), session);
   await settlement.rebookReleasedRefund(payment, refund, gatewayFigures(ex), session);
+}
+
+/**
+ * What the person's outcome does to a held refund: book the gateway's figures (from the reservation, or from a request already released),
+ * settle it at our own, or give the reservation back.
+ * @param {InstanceType<typeof ReconException>} ex
+ * @param {{ refund: Parameters<typeof bookGatewayAmount>[1] & { status: string, gatewayRefundId?: string | null },
+ *   payment: Parameters<typeof bookGatewayAmount>[2], outcome: string }} what
+ * @param {Session} session
+ */
+async function actOnHeldRefund(ex, { refund, payment, outcome }, session) {
+  const refundId = String(refund._id);
+  if (outcome === 'book_gateway_amount' && refund.status === 'failed')
+    // Released earlier (and the review answered "recorded elsewhere" once): the gateway's money is booked as a released refund.
+    await settlement.rebookReleasedRefund(payment, refund, gatewayFigures(ex), session);
+  else if (outcome === 'book_gateway_amount') await bookGatewayAmount(ex, refund, payment, session);
+  else if (outcome === 'settle')
+    // The human confirmed at the gateway that it refunded what we asked: book it through the one refund path, with our own figures as the
+    // gateway's.
+    await settlement.applyRefundProcessed(
+      payment,
+      {
+        refundId,
+        amount: refund.amount,
+        gatewayRefundId: ex.gatewayRef ?? refund.gatewayRefundId ?? `manual:${ex._id}`,
+      },
+      session,
+      { amount: refund.amount, currency: payment.currency ?? 'INR' },
+    );
+  else await releaseReservation(String(ex.merchantId), refundId, session);
 }
 
 /**
@@ -143,24 +174,7 @@ async function endHeldRefund(ex, outcome, session) {
   if (!payment) return null;
   const refundId = String(refund._id);
   assertStillTrue(refund, outcome);
-  if (outcome === 'book_gateway_amount') {
-    await bookGatewayAmount(ex, refund, payment, session);
-  } else if (outcome === 'settle') {
-    // The human confirmed at the gateway that it refunded what we asked: book it through the one refund path, with our own figures as the
-    // gateway's.
-    await settlement.applyRefundProcessed(
-      payment,
-      {
-        refundId,
-        amount: refund.amount,
-        gatewayRefundId: ex.gatewayRef ?? refund.gatewayRefundId ?? `manual:${ex._id}`,
-      },
-      session,
-      { amount: refund.amount, currency: payment.currency ?? 'INR' },
-    );
-  } else {
-    await releaseReservation(String(ex.merchantId), refundId, session);
-  }
+  await actOnHeldRefund(ex, { refund, payment, outcome }, session);
   await refundRepo.clearHold(refundId, session);
   return outcome === 'release' ? refundId : null;
 }
@@ -184,42 +198,38 @@ async function whoIs(actor) {
 }
 
 /**
+ * The payment as it stands once our own request behind a refund mismatch gives its reservation back (what "recorded elsewhere" would do).
+ * @param {InstanceType<typeof ReconException>} ex @param {Session} session
+ */
+async function paymentWithoutOwnReservation(ex, session) {
+  const own =
+    ex.reason === 'refund_mismatch' ? await refundRepo.findById(ex.reference, session) : null;
+  const paymentId = ex.paymentId ?? own?.paymentId;
+  if (!paymentId) return null;
+  const payment = await paymentRepo.findById(String(ex.merchantId), String(paymentId), session);
+  if (!payment) return null;
+  const back = own && !own.orphan && ['pending', 'unknown'].includes(own.status) ? own.amount : 0;
+  return { ...payment.toObject(), refundPending: (payment.refundPending ?? 0) - back };
+}
+
+/**
  * "Recorded elsewhere" says the money was booked outside this system. If the gateway's refund fits this payment (its currency, within what
- * is left),
- * it could be booked here, so that answer is refused and the person is pointed at the booking.
+ * is left once our own reservation behind it is given back), it could be booked here, so that answer is refused and the person is pointed
+ * at the booking.
  * @param {InstanceType<typeof ReconException>} ex @param {string | undefined} outcome @param {Session} session
  */
 async function assertNotBookable(ex, outcome, session) {
-  if (outcome !== 'recorded_elsewhere' || !ex.reason.startsWith('refund_') || !ex.paymentId) return;
-  const payment = await paymentRepo.findById(String(ex.merchantId), String(ex.paymentId), session);
-  if (
-    !payment ||
-    typeof ex.actual !== 'number' ||
-    !fitsPayment(payment, ex.actual, ex.actualCurrency)
-  )
-    return;
+  if (outcome !== 'recorded_elsewhere' || !ex.reason.startsWith('refund_')) return;
+  const payment = await paymentWithoutOwnReservation(ex, session);
+  if (!payment || !fitsRefund(payment, ex.actual, ex.actualCurrency)) return;
   const book = OUTCOMES[/** @type {'refund_unknown'} */ (ex.reason)].find((o) =>
     o.startsWith('book'),
   );
   throw conflict(
-    `The gateway's refund of ${formatAmount(ex.actual, ex.actualCurrency)} fits this payment (${formatAmount(refundableLeft(payment), ex.actualCurrency)} is still refundable), so it can be booked here: choose ${book ?? 'a booking outcome'} instead`,
+    `The gateway's refund of ${formatAmount(Number(ex.actual), ex.actualCurrency)} fits this payment (${formatAmount(refundableLeft(payment), ex.actualCurrency)} is still refundable), so it can be booked here: choose ${book ?? 'a booking outcome'} instead`,
     'REFUND_COULD_BE_BOOKED',
   );
 }
-
-/**
- * Could the gateway's refund be booked on this payment: it can still take refunds, in its currency, within what is left.
- * @param
- *   {{ status?: string | null, currency?: string | null, amount: number, refundedAmount?: number | null, refundPending?: number | null,
- *     disputedAmount?: number | null }}
- *   payment
- * @param {number} amount @param {string | null | undefined} currency
- */
-const fitsPayment = (payment, amount, currency) =>
-  ['captured', 'partially_refunded'].includes(String(payment.status)) &&
-  currency === (payment.currency ?? 'INR') &&
-  amount >= 1 &&
-  amount <= refundableLeft(payment);
 
 /**
  * @param {Actor} actor @param {string} id @param {{ note: string, outcome?: string }} input
@@ -251,6 +261,8 @@ export async function resolveException(actor, id, { note, outcome }) {
       resolvedBy: await whoIs(actor),
     });
     await ex.save({ session });
+    // What this answer changed (a refund booked or released) may bring capacity back for an older "recorded elsewhere" answer.
+    if (ex.paymentId) await exceptions.reopenFitting(ex.merchantId, ex.paymentId, session);
     await record({
       action: 'reconciliation.resolve',
       target: { type: 'reconciliation_exception', id: String(ex._id) },

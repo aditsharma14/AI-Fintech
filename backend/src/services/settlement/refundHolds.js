@@ -76,6 +76,7 @@ export async function holdRefund(
       gateway: p.gateway ?? 'unknown',
       reason: 'refund_mismatch',
       reference: refundId,
+      paymentId: p._id,
       expected,
       expectedCurrency: currencyOf(p),
       actual,

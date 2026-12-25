@@ -15,6 +15,8 @@ import { assertActorActive } from './actorGuard.js';
 const STOPPED_BY = /** @type {Record<string, string>} */ ({
   dispute_anomaly:
     'A dispute on this payment needs review before it can be refunded (see Reconciliation)',
+  refund_mismatch:
+    'Refunds on this payment are stopped: a refund the gateway made at other figures than we asked needs review (see Reconciliation)',
   refund_unknown:
     'Refunds on this payment are stopped: a refund the gateway made that none of ours match needs review (see Reconciliation)',
   refund_after_release:
@@ -220,15 +222,15 @@ export async function cancelReservation(merchantId, refundId) {
 }
 
 /**
- * The reservation undo itself, inside the caller's transaction (also used when a human releases a held refund).
- * @param {string} merchantId
- * @param {string} refundId
- * @param {import('mongoose').ClientSession} session
+ * The reservation undo itself, without looking at the reviews it may change: reverses the posting and frees the capacity. The caller that
+ * books the money again at once uses this and checks the answers itself.
+ * @param {string} merchantId @param {string} refundId @param {import('mongoose').ClientSession} session
  * @param {Record<string, unknown>} [extra] what to record on the ended request
+ * @returns {Promise<{ paymentId: string, freed: boolean } | null>} null when the refund was already settled
  */
-export async function releaseReservation(merchantId, refundId, session, extra = {}) {
+export async function giveBackReservation(merchantId, refundId, session, extra = {}) {
   const failed = await refundRepo.settle(refundId, 'failed', session, extra);
-  if (!failed) return false; // already settled by a webhook; nothing to undo
+  if (!failed) return null; // already settled by a webhook; nothing to undo
   if (!failed.orphan)
     await paymentRepo.releaseRefundCapacity(
       merchantId,
@@ -241,5 +243,17 @@ export async function releaseReservation(merchantId, refundId, session, extra = 
     await ledgerService.reverse(merchantId, String(entry._id), 'gateway rejected refund', {
       session,
     });
-  return true;
+  return { paymentId: String(failed.paymentId), freed: !failed.orphan };
+}
+
+/**
+ * The reservation undo, inside the caller's transaction (also used when a human releases a held refund). Capacity came back, so a
+ * "recorded elsewhere" answer that fits now is stale and is opened again.
+ * @param {string} merchantId @param {string} refundId @param {import('mongoose').ClientSession} session
+ * @param {Record<string, unknown>} [extra] what to record on the ended request
+ */
+export async function releaseReservation(merchantId, refundId, session, extra = {}) {
+  const gave = await giveBackReservation(merchantId, refundId, session, extra);
+  if (gave?.freed) await exceptions.reopenFitting(merchantId, gave.paymentId, session);
+  return gave !== null;
 }

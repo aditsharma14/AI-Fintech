@@ -307,13 +307,21 @@ describe('an earlier answer about the same gateway refund', () => {
     ).toEqual({ quiet: false, reminder: '' });
   });
 
-  it('is quiet, with no reminder, for the same figures after recorded_elsewhere', async () => {
+  it('is quiet, with no reminder, for the same figures after recorded_elsewhere, while they still do not fit', async () => {
     const { payment, ref } = await answered({});
+    /** @type {{ refundPending: number }} */ (/** @type {unknown} */ (payment)).refundPending =
+      49000; // 1000 left: 2000 cannot be booked
     const data = /** @type {never} */ ({ refundId: ref, amount: 2000, currency: 'INR' });
     expect(await earlierAnswer(payment, data, /** @type {never} */ (null))).toEqual({
       quiet: true,
       reminder: '',
     });
+  });
+
+  it('is not quiet when the same figures fit the payment now', async () => {
+    const { payment, ref } = await answered({});
+    const data = /** @type {never} */ ({ refundId: ref, amount: 2000, currency: 'INR' });
+    expect((await earlierAnswer(payment, data, /** @type {never} */ (null))).quiet).toBe(false);
   });
 
   it('names the day, the person, the outcome and the new figure when the report contradicts it', async () => {
