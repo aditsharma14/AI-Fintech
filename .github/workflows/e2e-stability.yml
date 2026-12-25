@@ -1,8 +1,18 @@
-# Q0: the whole browser suite, ten times over, on chromium, firefox and webkit. Zero failures or the run is red.
+# Q0: the whole browser suite, ten times over, on chromium, firefox and webkit. Zero failures or the run is red. A failure keeps its trace and screenshots as an artifact; a dispatch can repeat one test in one browser.
 # Manual (workflow_dispatch) and weekly; the regular CI job runs the suite once per push.
 name: e2e-stability
 on:
   workflow_dispatch:
+    inputs:
+      grep:
+        description: 'Only tests whose title matches this (empty: all of them)'
+        default: ''
+      repeat:
+        description: 'How many times to repeat each test'
+        default: '10'
+      project:
+        description: 'One browser (chromium, firefox or webkit; empty: all three)'
+        default: ''
   schedule:
     - cron: '0 3 * * 1'
 permissions:
@@ -31,8 +41,24 @@ jobs:
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: npm --prefix e2e ci
       - run: npx --prefix e2e playwright install --with-deps chromium firefox webkit
-      - name: Ten repetitions of every test in every browser
-        run: npm --prefix e2e test -- --repeat-each=10
+      - name: Repetitions of the tests, in the browsers asked for
+        env:
+          GREP: ${{ inputs.grep }}
+          REPEAT: ${{ inputs.repeat || '10' }}
+          PROJECT: ${{ inputs.project }}
+        run: |
+          args=(--repeat-each="$REPEAT")
+          if [ -n "$GREP" ]; then args+=(--grep "$GREP"); fi
+          if [ -n "$PROJECT" ]; then args+=(--project "$PROJECT"); fi
+          npm --prefix e2e test -- "${args[@]}"
+      - name: Keep the traces and screenshots of failures
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-failures
+          path: e2e/test-results
+          retention-days: 14
+          if-no-files-found: warn
       - name: Compose logs
         if: failure()
         run: docker compose logs --no-color api worker | tail -400

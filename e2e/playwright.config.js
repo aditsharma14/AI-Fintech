@@ -19,5 +19,6 @@ export default defineConfig({
     actionTimeout: 15000,
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:8080',
     trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
 });
