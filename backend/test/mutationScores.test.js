@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { belowFloor, scores } from '../../scripts/check-mutation-scores.mjs';
+import { belowFloor, inScope, scores } from '../../scripts/check-mutation-scores.mjs';
 
 /** @param {string[]} statuses */
 const file = (statuses) => ({ mutants: statuses.map((status) => ({ status })) });
@@ -29,5 +29,11 @@ describe('mutation score floor', () => {
   });
   it('a file with no countable mutants does not fail', () => {
     expect(belowFloor({ files: { 'x.js': file(['Ignored']) } })).toEqual([]);
+  });
+  it('ignores a file the config no longer mutates, and still fails one it does', () => {
+    const r = { files: { 'old.js': file(['Survived']), 'new.js': file(['Survived']) } };
+    expect(belowFloor(inScope(r, ['new.js']))).toHaveLength(1);
+    expect(belowFloor(inScope(r, ['new.js']))[0]).toContain('new.js');
+    expect(belowFloor(inScope(r, []))).toEqual([]);
   });
 });

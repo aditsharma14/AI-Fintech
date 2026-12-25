@@ -16,7 +16,7 @@ import { ALREADY } from './shared.js';
  * @param {{ status: string, amount: number, gatewayRefundId?: string | null }} refund @param {PaymentDoc} payment @param {HookData} data
  * @returns {'refund_after_release' | 'refund_repeated' | null}
  */
-function settledRefundProblem(refund, payment, data) {
+export function settledRefundProblem(refund, payment, data) {
   if (refund.status === 'failed') return 'refund_after_release';
   if (refund.status !== 'processed') return null;
   const stored = refund.gatewayRefundId;
@@ -31,7 +31,7 @@ function settledRefundProblem(refund, payment, data) {
  * The figures of a refund confirmed after release, for the person reading: both amounts, both currencies, and whether it can be booked.
  * @param {PaymentDoc} payment @param {{ amount: number }} refund @param {HookData} data
  */
-function releasedRefundText(payment, refund, data) {
+export function releasedRefundText(payment, refund, data) {
   const ours = payment.currency ?? 'INR';
   const made =
     typeof data.amount === 'number'
@@ -92,8 +92,9 @@ async function refundReview(wanted, { payment, refund, data }, session) {
  * @param {PaymentDoc} payment @param {HookData} data @param {Session} session
  * @returns {Promise<{ quiet: boolean, reminder: string }>}
  */
-async function earlierAnswer(payment, data, session) {
+export async function earlierAnswer(payment, data, session) {
   const none = { quiet: false, reminder: '' };
+  // Stryker disable next-line ConditionalExpression: equivalent: without an id the lookup is for the text "undefined", which no review has
   if (data.refundId === undefined) return none;
   const last = await exceptions.lastOutsideAnswer(
     payment.merchantId,

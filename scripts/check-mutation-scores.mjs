@@ -22,6 +22,17 @@ export function scores(report) {
   });
 }
 
+/**
+ * The incremental cache keeps files that were once mutated and no longer are (a service split into a facade and parts); only the files
+ * the Stryker config still mutates count.
+ * @param {Parameters<typeof scores>[0]} report @param {string[]} mutate @returns {Parameters<typeof scores>[0]}
+ */
+export function inScope(report, mutate) {
+  return {
+    files: Object.fromEntries(Object.entries(report.files).filter(([f]) => mutate.includes(f))),
+  };
+}
+
 /** @param {Parameters<typeof scores>[0]} report @param {number} [floor] @returns {string[]} */
 export function belowFloor(report, floor = FLOOR) {
   return scores(report)
@@ -31,7 +42,8 @@ export function belowFloor(report, floor = FLOOR) {
 
 if (process.argv[1] === import.meta.filename) {
   const path = process.argv[2] ?? 'backend/reports/mutation/mutation.json';
-  const report = JSON.parse(readFileSync(path, 'utf8'));
+  const mutate = JSON.parse(readFileSync('backend/stryker.config.json', 'utf8')).mutate;
+  const report = inScope(JSON.parse(readFileSync(path, 'utf8')), mutate);
   for (const s of scores(report)) console.log(`${s.score.toFixed(2).padStart(6)} %  ${s.file}`);
   const bad = belowFloor(report);
   if (bad.length) {

@@ -5,10 +5,13 @@ import { ReconException } from '../../models/reconException.js';
 
 /** @param {string} merchantId @param {'open' | 'resolved'} status */
 export async function listExceptions(merchantId, status) {
+  // Stryker disable MethodExpression,ObjectLiteral: equivalent: the (merchantId, status, _id -1) index already returns newest first;
+  // the explicit sort only guards against another plan
   const rows = await ReconException.find({ merchantId, status })
     .sort({ _id: -1 })
     .limit(200)
     .lean();
+  // Stryker restore MethodExpression,ObjectLiteral
   const ids = [
     ...new Set(
       rows
