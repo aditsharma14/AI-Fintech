@@ -145,3 +145,12 @@ describe('a page that cannot load does not blank the screen (R3)', () => {
     expect(screen.getByText('fine')).toBeTruthy();
   });
 });
+
+describe('the payment link in a review is big enough to tap (R12, found in the re-walk)', () => {
+  it('has a target of at least 24 px', async () => {
+    fetchMock.mockResolvedValue(reply([review()]));
+    show(<ReconciliationPage />);
+    const link = await screen.findByRole('link', { name: /Payment aaaaaaaa/ });
+    expect(link.className).toContain('min-h-6');
+  });
+});
