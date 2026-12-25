@@ -63,16 +63,17 @@ describe('reconciliation shared parts', () => {
   it('flag records the exception for the run and counts it', async () => {
     const m = await registerMerchant(app);
     const run = { gateway: 'swiftpay', date: '2026-02-03', exceptions: {} };
+    const reference = `ref-${randomUUID()}`;
     await flag(
       /** @type {never} */ (run),
       /** @type {never} */ ({
         reason: 'missing_in_settlement',
-        reference: `ref-${randomUUID()}`,
+        reference,
         merchantId: m.merchantId,
       }),
     );
     expect(run.exceptions).toEqual({ missing_in_settlement: 1 });
-    const row = await ReconException.findOne({ gateway: 'swiftpay', date: '2026-02-03' }).lean();
+    const row = await ReconException.findOne({ reference }).lean();
     expect(row?.reason).toBe('missing_in_settlement');
   });
 
