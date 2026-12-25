@@ -39,7 +39,8 @@ Off by default. The adapter has never been run against Razorpay; this is how you
 2. Still in Test Mode open Webhooks, add your API's public URL `https://<your-api>/api/v1/webhooks/razorpay`, choose the events payment.captured, payment.failed and refund.processed, and set a webhook secret. Copy it.
 3. On the API and worker services set `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `WEBHOOK_SECRET_RAZORPAY`.
 4. A live key (`rzp_live_`) makes the service refuse to start. That is intended.
-5. Run `node scripts/razorpay-e2e.mjs` locally with the two key variables set to exercise the real API, then save the redacted report it writes under `docs/quality/evidence/`.
+5. With the stack running and the same webhook URL reachable, run `node scripts/razorpay-flows.mjs` (also set `FLOWS_EMAIL` and `FLOWS_PASSWORD` of a merchant on the stack). It pays and refunds, compares our books with Razorpay's own record and writes a redacted report under `docs/sde3/`. Steps in `docs/razorpay-setup.md`.
+6. Run `node scripts/razorpay-e2e.mjs` locally with the two key variables set to exercise the real API, then save the redacted report it writes under `docs/quality/evidence/`.
 
 ## Mail: choose a provider, or mark the deploy a demo
 
