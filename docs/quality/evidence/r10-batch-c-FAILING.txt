@@ -1,0 +1,12 @@
+== frontend: test/r10Duplicates.test.jsx
+     × a double click sends one request 1121ms
+     × a retry after a failure carries the same key; the next order, and a changed amount, a new one 44ms
+     × the dialog ignores Escape and the backdrop when told it cannot be dismissed 16ms
+     × the new API key stays until the person says they copied it 198ms
+     × asks to sign in again in place, without leaving the page 1025ms
+     × signing in after a deep link returns to the page that was asked for 1386ms
+     × a viewer sees no Resolve buttons 33ms
+     × a refusal for lack of permission says so and offers no retry 4ms
+     × the menu for a viewer 10ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  9 failed | 4 passed (13)
