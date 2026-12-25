@@ -45,6 +45,10 @@ services:
       WEBHOOK_SECRET_FLAKYPAY: ${WEBHOOK_SECRET_FLAKYPAY:-whsec_dev_flakypay}
       WEBHOOK_SECRET_UPISLOW: ${WEBHOOK_SECRET_UPISLOW:-whsec_dev_upislow}
       MOCKGW_URL: http://mockgw:4000
+      RAZORPAY_ENABLED: ${RAZORPAY_ENABLED:-false} # off unless .env turns it on; test keys only (docs/razorpay.md)
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      WEBHOOK_SECRET_RAZORPAY: ${WEBHOOK_SECRET_RAZORPAY:-}
       RL_WEBHOOK_GATEWAY_LIMIT: ${RL_WEBHOOK_GATEWAY_LIMIT:-6000}
       BALANCE_SNAPSHOTS: ${BALANCE_SNAPSHOTS:-on}
       RL_API_MERCHANT_LIMIT: ${RL_API_MERCHANT_LIMIT:-3000}
@@ -82,6 +86,10 @@ services:
       SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-dev-only-secrets-encryption-key-change-me} # the worker decrypts webhook secrets to sign deliveries
       MONGO_URL: mongodb://aegisapp:${MONGO_APP_PASSWORD:-dev-app-password}@mongo:27017/aegis?replicaSet=rs0&authSource=admin
       MOCKGW_URL: http://mockgw:4000
+      RAZORPAY_ENABLED: ${RAZORPAY_ENABLED:-false} # off unless .env turns it on; test keys only (docs/razorpay.md)
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      WEBHOOK_SECRET_RAZORPAY: ${WEBHOOK_SECRET_RAZORPAY:-}
       AI_URL: http://ai:5000
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-dev-internal-token}
       BALANCE_SNAPSHOTS: ${BALANCE_SNAPSHOTS:-on}
