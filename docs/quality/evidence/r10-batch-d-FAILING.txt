@@ -1,0 +1,16 @@
+== frontend: test/r10Small.test.jsx
+     × focus moves to the error instead of the page body 1516ms
+     × both carry the shared focus ring 23ms
+     × a payment id link and the account link have a target of at least 24 px 52ms
+     × Retry-After 129 7ms
+     × Retry-After 60 2ms
+     × Retry-After 40 1ms
+     × no filters and no payments: a first-run hint with links 1017ms
+     × activating it puts focus on the main region 64ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  8 failed | 2 passed (10)
+== backend: test/r10BadTokens.test.js
+     × a reset link is "not valid", like any unknown one 172ms
+     × an invitation is "not valid", like any unknown one 39ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed (2)
