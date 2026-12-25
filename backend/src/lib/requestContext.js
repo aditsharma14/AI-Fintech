@@ -1,6 +1,11 @@
 // Per-request principal and validated input kept in WeakMaps, so we need no Express type augmentation.
 
-/** @typedef {{ merchantId: string, userId: string | null, role: 'owner'|'developer'|'viewer', kind: 'user'|'apikey', keyId?: string, scopes?: string[] }} Principal */
+/**
+ * @typedef
+ * {{ merchantId: string, userId: string | null, role: 'owner'|'developer'|'viewer', kind: 'user'|'apikey', keyId?: string,
+ *     scopes?: string[] }}
+ * Principal
+ */
 
 /** The principal as the audit log records it. @param {Principal} p */
 export const actorOf = (p) => ({

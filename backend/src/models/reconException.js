@@ -44,6 +44,25 @@ const schema = new mongoose.Schema(
     // What the human who resolved a hold decided (capture_mismatch, refund_mismatch); empty for the other reasons.
     outcome: { type: String },
     resolvedAt: { type: Date },
+    // Who closed it (an e-mail address, or the API key), so a later report that contradicts the answer can say whose answer it was.
+    resolvedBy: { type: String },
+    // Answers a person gave to this item before it was opened again for another report, so a later report is judged against all of them.
+    earlier: {
+      type: [
+        new mongoose.Schema(
+          {
+            gatewayRef: String,
+            actual: Number,
+            actualCurrency: String,
+            outcome: String,
+            resolvedAt: Date,
+            resolvedBy: String,
+          },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
+    },
   },
   { timestamps: true },
 );

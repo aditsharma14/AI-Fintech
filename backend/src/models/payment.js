@@ -28,7 +28,8 @@ const schema = new mongoose.Schema(
     disputedAmount: { ...intPaise, default: 0, min: 0 },
     // Amount reserved by accepted-but-unconfirmed refunds; refundedAmount + refundPending <= amount always.
     refundPending: { ...intPaise, default: 0, min: 0 },
-    // Set when the gateway reported a capture that does not match this payment (ADR D84): nobody expires or books it until a human resolves the exception.
+    // Set when the gateway reported a capture that does not match this payment (ADR D84): nobody expires or books it until a human resolves
+    // the exception.
     captureHold: { type: { reason: String, at: Date }, _id: false },
     // What a human recorded when they ended a capture hold (customer_refunded_at_gateway | not_charged); read by the late-capture rule.
     captureOutcome: String,

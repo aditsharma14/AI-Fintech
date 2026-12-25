@@ -67,12 +67,18 @@ export const touch = (id) =>
     { timestamps: false },
   );
 
-/** The auto-refund already reserved for a payment whose capture was never applied, if any. @param {string} merchantId @param {string} paymentId @param {Session} session */
+/**
+ * The auto-refund already reserved for a payment whose capture was never applied, if any.
+ * @param {string} merchantId
+ * @param {string} paymentId
+ * @param {Session} session
+ */
 export const findOrphanFor = (merchantId, paymentId, session) =>
   Refund.findOne({ merchantId, paymentId, orphan: true }).session(session ?? null);
 
 /**
- * The refund the gateway knows under this id, if we have one: ids are unique within one gateway (rows from before the gateway was recorded count for any).
+ * The refund the gateway knows under this id, if we have one: ids are unique within one gateway (rows from before the gateway was recorded
+ * count for any).
  * @param {string} merchantId @param {string} gatewayRefundId @param {Session} session @param {string} [gateway]
  */
 export const findByGatewayId = (merchantId, gatewayRefundId, session, gateway) =>
@@ -83,7 +89,8 @@ export const findByGatewayId = (merchantId, gatewayRefundId, session, gateway) =
   }).session(session ?? null);
 
 /**
- * Remembers the id the gateway gave our own request, so a later report of that id finds the refund it belongs to. A taken id is left alone (the index refuses it).
+ * Remembers the id the gateway gave our own request, so a later report of that id finds the refund it belongs to. A taken id is left alone
+ * (the index refuses it).
  * @param {string} id @param {string} gateway @param {string} gatewayRefundId
  */
 export const noteGatewayId = (id, gateway, gatewayRefundId) =>
@@ -95,7 +102,13 @@ export const noteGatewayId = (id, gateway, gatewayRefundId) =>
     if (err?.code !== 11000) throw err;
   });
 
-/** A refund we released or saw rejected, which the gateway turned out to have made: back to pending, at the amount the gateway really moved, so it can be settled through the one refund path. @param {string} id @param {number} amount @param {Session} session */
+/**
+ * A refund we released or saw rejected, which the gateway turned out to have made: back to pending, at the amount the gateway really moved,
+ * so it can be settled through the one refund path.
+ * @param {string} id
+ * @param {number} amount
+ * @param {Session} session
+ */
 export const reopen = (id, amount, session) =>
   Refund.findOneAndUpdate(
     { _id: id, status: 'failed' },

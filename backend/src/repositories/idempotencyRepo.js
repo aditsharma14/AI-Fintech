@@ -8,7 +8,12 @@ export const LEASE_MS = 60_000;
 /** @returns {Date} */
 const leaseEnd = () => new Date(Date.now() + LEASE_MS);
 
-/** Claims the key; returns the owner token that later complete/release calls must present. @param {string} merchantId @param {string} key @param {string} requestHash */
+/**
+ * Claims the key; returns the owner token that later complete/release calls must present.
+ * @param {string} merchantId
+ * @param {string} key
+ * @param {string} requestHash
+ */
 export async function begin(merchantId, key, requestHash) {
   const lockToken = randomUUID();
   await IdempotencyKey.create({

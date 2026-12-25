@@ -1,4 +1,4 @@
-// A refund the gateway made that we cannot match is booked or declined by a person with an explicit outcome, at the gateway's own amount (audit round 5, items 1 and 2).
+// A refund the gateway made that we cannot match is booked or declined by a person with an explicit outcome, at the gateway's own amount.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';

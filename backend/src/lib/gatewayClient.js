@@ -5,11 +5,14 @@ import { createRazorpayClient } from './razorpay.js';
 
 /**
  * @typedef {{
- *   createPayment(input: { gateway: string, paymentId: string, amount: number, currency: string }): Promise<{ gatewayPaymentId: string, checkoutUrl: string }>,
+ * createPayment(input: { gateway: string, paymentId: string, amount: number, currency: string }):
+ * Promise<{ gatewayPaymentId: string, checkoutUrl: string }>,
  *   getStatus(gateway: string, gatewayPaymentId: string): Promise<{ status: string, amount?: number, currency?: string }>,
  *   createRefund(input: { gateway: string, gatewayPaymentId: string, amount: number, reference: string }): Promise<{ refundId: string }>,
- *   findPayment(input: { gateway: string, reference: string }): Promise<{ status: 'found' | 'not_found', gatewayPaymentId?: string, checkoutUrl?: string }>,
- *   getRefundStatus(input: { gateway: string, reference: string }): Promise<{ status: 'processed' | 'not_found', refundId?: string, amount?: number, currency?: string }>,
+ * findPayment(input: { gateway: string, reference: string }):
+ * Promise<{ status: 'found' | 'not_found', gatewayPaymentId?: string, checkoutUrl?: string }>,
+ * getRefundStatus(input: { gateway: string, reference: string }):
+ * Promise<{ status: 'processed' | 'not_found', refundId?: string, amount?: number, currency?: string }>,
  * }} GatewayClient
  */
 
@@ -57,8 +60,11 @@ function createMockGatewayClient(config) {
 }
 
 /**
- * The client the API uses: Razorpay requests go to the Razorpay adapter (only when it is switched on), everything else to the mock gateways.
- * @param {{ MOCKGW_URL: string, GATEWAY_TIMEOUT_MS: number, RAZORPAY_ENABLED?: string, RAZORPAY_KEY_ID?: string, RAZORPAY_KEY_SECRET?: string }} config
+ * The client the API uses: Razorpay requests go to the Razorpay adapter (only when it is switched on), everything else to the mock
+ * gateways.
+ * @param
+ *   {{ MOCKGW_URL: string, GATEWAY_TIMEOUT_MS: number, RAZORPAY_ENABLED?: string, RAZORPAY_KEY_ID?: string, RAZORPAY_KEY_SECRET?: string }}
+ *   config
  * @param {{ razorpayFetch?: typeof fetch }} [deps]
  * @returns {GatewayClient}
  */

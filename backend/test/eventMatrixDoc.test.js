@@ -1,4 +1,4 @@
-// docs/gateway-event-matrix.md says what test/helpers/eventMatrix.js says, row for row; reads docs/, so it is left out of the Stryker sandbox (audit round 4, item 3).
+// docs/gateway-event-matrix.md says what test/helpers/eventMatrix.js says, row for row; reads docs/, so it is left out of the Stryker sandbox.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { CELLS } from './helpers/eventMatrix.js';

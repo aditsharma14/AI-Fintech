@@ -168,7 +168,8 @@ check(
   'no order has more than one captured payment',
 );
 
-// Our state must agree with the gateway's, so no capture is lost. Non-terminal payments are fine only if the gateway also has not finished them.
+// Our state must agree with the gateway's, so no capture is lost. Non-terminal payments are fine only if the gateway also has not finished
+// them.
 let disagreements = 0;
 for (const { p, d } of states) {
   const g = await (await fetch(`${MOCKGW}/status/${d.gatewayPaymentId}`)).json().catch(() => ({}));

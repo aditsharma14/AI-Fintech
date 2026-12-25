@@ -1,4 +1,4 @@
-// Pins the details of the settlement holds: what the exception records, what is logged, what rolls back with the transaction (kills mutants in settlementService, audit round 2).
+// Pins the details of the settlement holds: what the exception records, what is logged, what rolls back with the transaction.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import mongoose from 'mongoose';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';

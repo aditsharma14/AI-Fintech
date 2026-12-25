@@ -1,4 +1,4 @@
-// A refund the gateway confirms after we released or lost it is never ignored: it opens an exception, stops refunds on the payment, and a person books what really happened (audit round 4, item 2).
+// A refund the gateway confirms after we released or lost it is never ignored: it opens an exception, stops refunds on the payment, and a person books what really happened.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';

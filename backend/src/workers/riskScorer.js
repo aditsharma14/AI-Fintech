@@ -16,7 +16,10 @@ const median = (/** @type {number[]} */ xs) => {
 /**
  * Merchant-payment features: repeats per card token / IP, amount vs the merchant's median, first-seen device.
  * All counts are as of the payment's creation, so rescoring later gives the same answer.
- * @param {{ _id: unknown, amount: number, createdAt: Date, riskContext?: { ipHash?: string | null, deviceHash?: string | null, tokenHash?: string | null } | null }} payment
+ * @param
+ *   {{ _id: unknown, amount: number, createdAt: Date, riskContext?: { ipHash?: string | null, deviceHash?: string | null,
+ *     tokenHash?: string | null } | null }}
+ *   payment
  * @param {string} mid
  */
 async function merchantFeatures(payment, mid) {

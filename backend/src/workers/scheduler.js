@@ -1,7 +1,10 @@
 // Job scheduler for the worker: no overlap per job, errors never escape, and stop() drains the running jobs before exit.
 
 /**
- * @param {{ onError: (name: string, err: unknown) => void, wrap?: <T>(job: () => Promise<T>) => Promise<T>, onTick?: () => Promise<unknown> | void }} opts
+ * @param
+ *   {{ onError: (name: string, err: unknown) => void, wrap?: <T>(job: () => Promise<T>) => Promise<T>,
+ *     onTick?: () => Promise<unknown> | void }}
+ *   opts
  */
 export function createScheduler({ onError, wrap = (job) => job(), onTick }) {
   /** @type {Set<ReturnType<typeof setInterval>>} */

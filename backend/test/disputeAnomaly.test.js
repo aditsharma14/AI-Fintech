@@ -1,4 +1,4 @@
-// Every anomaly:dispute_* result raises an exception, and refunds on that payment stop until a human resolves it (audit round 2, item 7).
+// Every anomaly:dispute_* result raises an exception, and refunds on that payment stop until a human resolves it.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';

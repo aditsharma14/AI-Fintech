@@ -1,4 +1,5 @@
-// Gateway command reconciler: after a restart, resolves every open outbound call by asking the gateway for OUR reference, then repairs the command log.
+// Gateway command reconciler: after a restart, resolves every open outbound call by asking the gateway for OUR reference, then repairs the
+// command log.
 import { syncCommands } from '../services/gatewayCommands.js';
 import { resolveCreatedPayments } from './paymentSweeper.js';
 import { resolveRefunds } from './refundResolver.js';

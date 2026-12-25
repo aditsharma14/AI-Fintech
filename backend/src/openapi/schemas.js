@@ -193,8 +193,16 @@ export const reconException = z.object({
   date: z.string(),
   reason: z.string(),
   reference: z.string(),
+  // The payment a refund review is about (a held capture or a dispute anomaly names it as its reference).
+  paymentId: id.nullable(),
   expected: z.number().nullable(),
   actual: z.number().nullable(),
+  expectedCurrency: z.string().nullable(),
+  actualCurrency: z.string().nullable(),
+  gatewayRef: z.string().nullable(),
+  // What the payment can still refund, in its own currency, on a refund review.
+  refundable: z.number().nullable(),
+  refundableCurrency: z.string().nullable(),
   status: z.enum(['open', 'resolved']),
   note: z.string().nullable(),
   outcome: z.string().nullable(),

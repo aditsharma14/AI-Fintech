@@ -1,4 +1,4 @@
-// The table of every payment, refund and dispute state against every gateway event: what is booked, what a person sees, and what the test must observe (audit round 4, item 3).
+// The table of every payment, refund and dispute state against every gateway event: what is booked, what a person sees, and what the test must observe.
 
 /** @typedef {'books' | 'books_refund' | 'exception' | 'already' | 'deferred' | 'to_failed' | 'no_money'} Expect */
 /** @typedef {{ key: string, expect: Expect, booked: string, sees: string }} Cell */

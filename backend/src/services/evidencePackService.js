@@ -1,4 +1,5 @@
-// Evidence packs (A4): build the merchant-scoped bundle, let the AI draft cited claims, keep only what is grounded, let a human edit, export once.
+// Evidence packs (A4): build the merchant-scoped bundle, let the AI draft cited claims, keep only what is grounded, let a human edit,
+// export once.
 import { EvidencePack } from '../models/evidencePack.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { buildBundle, bundleIds } from './investigationService.js';
@@ -30,7 +31,12 @@ export async function get(merchantId, id) {
   return doc;
 }
 
-/** Replaces the claims with the operator's version; every claim must cite facts that belong to this pack. @param {string} merchantId @param {string} id @param {{ text: string, cites: string[] }[]} claims */
+/**
+ * Replaces the claims with the operator's version; every claim must cite facts that belong to this pack.
+ * @param {string} merchantId
+ * @param {string} id
+ * @param {{ text: string, cites: string[] }[]} claims
+ */
 export async function edit(merchantId, id, claims) {
   const doc = await get(merchantId, id);
   if (doc.status !== 'draft')
@@ -45,7 +51,11 @@ export async function edit(merchantId, id, claims) {
   return doc;
 }
 
-/** Freezes the pack and renders it as markdown, citations resolved to the facts they point at. @param {string} merchantId @param {string} id */
+/**
+ * Freezes the pack and renders it as markdown, citations resolved to the facts they point at.
+ * @param {string} merchantId
+ * @param {string} id
+ */
 export async function exportPack(merchantId, id) {
   const doc = await get(merchantId, id);
   if (doc.claims.length === 0)

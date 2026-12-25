@@ -1,4 +1,4 @@
-// Read-only disputes API: list, detail, held amounts, tenant isolation (audit round 1, item 5a).
+// Read-only disputes API: list, detail, held amounts, tenant isolation.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcrypt';

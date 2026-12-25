@@ -1,4 +1,5 @@
-// CI bundle budget (F4): gzip size of the entry script, of every lazy page chunk, and of all JS together. Usage: node scripts/check-bundle.mjs frontend/dist
+// CI bundle budget (F4): gzip size of the entry script, of every lazy page chunk, and of all JS together. Usage: node
+// scripts/check-bundle.mjs frontend/dist
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';

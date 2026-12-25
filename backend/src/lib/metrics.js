@@ -16,7 +16,13 @@ const httpCounts = new Map();
 /** @type {Map<string, { buckets: number[], sum: number, count: number }>} */
 const httpDurations = new Map();
 
-/** Records one finished request; route is the matched template, never the raw URL (bounded cardinality). @param {string} method @param {string} route @param {number} status @param {number} seconds */
+/**
+ * Records one finished request; route is the matched template, never the raw URL (bounded cardinality).
+ * @param {string} method
+ * @param {string} route
+ * @param {number} status
+ * @param {number} seconds
+ */
 export function observeHttp(method, route, status, seconds) {
   const key = JSON.stringify({ method, route, status: String(status) });
   httpCounts.set(key, (httpCounts.get(key) ?? 0) + 1);
@@ -41,7 +47,11 @@ const COUNTER_HELP = {
     'Inbound gateway webhooks rejected by signature or clock-skew checks, by gateway and reason.',
 };
 
-/** In-process counter; each API/worker process exposes only its own (Prometheus sums them). @param {string} name @param {Record<string, string>} labels */
+/**
+ * In-process counter; each API/worker process exposes only its own (Prometheus sums them).
+ * @param {string} name
+ * @param {Record<string, string>} labels
+ */
 export function incCounter(name, labels, by = 1) {
   const key = name + JSON.stringify(labels);
   const c = counters.get(key) ?? { name, labels, value: 0 };
@@ -53,7 +63,10 @@ export function incCounter(name, labels, by = 1) {
 export const counterSnapshot = (name, labels) =>
   counters.get(name + JSON.stringify(labels))?.value ?? 0;
 
-/** @typedef {{ name: string, help: string, type: 'gauge' | 'counter', samples: Array<{ labels: Record<string, string>, value: number }> }} Family */
+/**
+ * @typedef {{ name: string, help: string, type: 'gauge' | 'counter', samples: Array<{ labels: Record<string, string>, value: number }> }}
+ * Family
+ */
 
 /** @param {Family[]} families gauges collected from the database for this scrape */
 export function renderMetrics(families) {

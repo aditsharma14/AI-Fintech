@@ -25,7 +25,11 @@ function signAccessToken(config, user, familyId) {
   );
 }
 
-/** @param {Config} config @param {{ _id: string | import('mongoose').Types.ObjectId, merchantId: string | import('mongoose').Types.ObjectId, role: string }} user @param {string} familyId */
+/**
+ * @param {Config} config
+ * @param {{ _id: string | import('mongoose').Types.ObjectId, merchantId: string | import('mongoose').Types.ObjectId, role: string }} user
+ * @param {string} familyId
+ */
 async function issueTokens(config, user, familyId) {
   const refreshToken = randomToken();
   await repo.createRefreshToken({
@@ -46,7 +50,11 @@ const publicUser = (user) => ({
   merchantId: String(user.merchantId),
 });
 
-/** A fresh session for a user: access token, refresh token and the public user. @param {Config} config @param {Parameters<typeof issueTokens>[1] & { email: string }} user */
+/**
+ * A fresh session for a user: access token, refresh token and the public user.
+ * @param {Config} config
+ * @param {Parameters<typeof issueTokens>[1] & { email: string }} user
+ */
 export async function startSession(config, user) {
   const tokens = await issueTokens(config, user, randomToken(16));
   return { ...tokens, user: publicUser(user) };
@@ -81,7 +89,10 @@ export async function register(config, input) {
   }
 }
 
-/** Hash of a random throwaway password at the configured cost, made once per cost: no real password ever matches it. @type {Map<number, Promise<string>>} */
+/**
+ * Hash of a random throwaway password at the configured cost, made once per cost: no real password ever matches it.
+ * @type {Map<number, Promise<string>>}
+ */
 const dummyHashes = new Map();
 /** @param {number} cost */
 function dummyHash(cost) {

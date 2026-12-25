@@ -11,7 +11,11 @@ export const MAX_OVERLAP_SECONDS = 7 * 24 * 3600;
 export const DEFAULT_OVERLAP_SECONDS = 24 * 3600;
 
 /** @typedef {import('./auditService.js').Actor} Actor */
-/** @typedef {{ _id: unknown, name: string, prefix: string, scopes?: string[], createdAt?: Date, revokedAt?: Date | null, expiresAt?: Date | null }} KeyDoc */
+/**
+ * @typedef
+ * {{ _id: unknown, name: string, prefix: string, scopes?: string[], createdAt?: Date, revokedAt?: Date | null, expiresAt?: Date | null }}
+ * KeyDoc
+ */
 
 /** @param {KeyDoc} k */
 const view = (k) => ({
@@ -33,7 +37,11 @@ const auditView = (k) => ({
   expiresAt: k.expiresAt ?? null,
 });
 
-/** @param {string} name @param {string[]} scopes @returns {{ secret: string, data: { name: string, prefix: string, keyHash: string, scopes: string[] } }} */
+/**
+ * @param {string} name
+ * @param {string[]} scopes
+ * @returns {{ secret: string, data: { name: string, prefix: string, keyHash: string, scopes: string[] } }}
+ */
 function newKey(name, scopes) {
   const secret = KEY_PREFIX + randomToken(24);
   return { secret, data: { name, prefix: secret.slice(0, 8), keyHash: sha256(secret), scopes } };

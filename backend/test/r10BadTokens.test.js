@@ -1,4 +1,4 @@
-// A broken or truncated link says the same thing as an unknown one, never a validation message about the token's length (audit round 6, batch D: R9).
+// A broken or truncated link says the same thing as an unknown one, never a validation message about the token's length.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { startTestApp, stopTestApp } from './helpers/testApp.js';

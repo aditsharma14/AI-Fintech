@@ -5,7 +5,12 @@ import * as exceptions from '../repositories/reconExceptionRepo.js';
 import * as ledgerService from './ledgerService.js';
 
 /** @typedef {import('mongoose').ClientSession} Session */
-/** @typedef {{ _id: unknown, merchantId: unknown, gateway: string, status: string, currency?: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, disputedAmount?: number | null }} PaymentDoc */
+/**
+ * @typedef
+ * {{ _id: unknown, merchantId: unknown, gateway: string, status: string, currency?: string, amount: number,
+ *     refundedAmount?: number | null, refundPending?: number | null, disputedAmount?: number | null }}
+ * PaymentDoc
+ */
 /** @typedef {{ status: 'processed' | 'deferred' | 'ignored', note?: string, merchantId?: unknown }} Outcome */
 
 const HOLDABLE = ['captured', 'partially_refunded', 'refunded'];
@@ -13,7 +18,11 @@ const HOLDABLE = ['captured', 'partially_refunded', 'refunded'];
 /** @param {unknown} v @returns {v is number} */
 const isPaise = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
 
-/** @param {PaymentDoc} payment @param {Session} session @param {{ lines: Array<{ account: string, side: 'debit' | 'credit', amount: number }>, key: string }} p */
+/**
+ * @param {PaymentDoc} payment
+ * @param {Session} session
+ * @param {{ lines: Array<{ account: string, side: 'debit' | 'credit', amount: number }>, key: string }} p
+ */
 const book = (payment, session, { lines, key }) =>
   ledgerService.post(String(payment.merchantId), lines, {
     reference: String(payment._id),
@@ -21,10 +30,18 @@ const book = (payment, session, { lines, key }) =>
     session,
   });
 
-/** @param {{ currency?: unknown }} data @param {PaymentDoc} payment Same rule as a capture: a missing or different currency is a mismatch, never a pass. */
+/**
+ * @param {{ currency?: unknown }} data
+ * @param {PaymentDoc} payment Same rule as a capture: a missing or different currency is a mismatch, never a pass.
+ */
 const wrongCurrency = (data, payment) => data.currency !== (payment.currency ?? 'INR');
 
-/** Why this dispute.opened cannot be booked now, or null. @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @returns {{ status: 'deferred' | 'ignored', note: string } | null} */
+/**
+ * Why this dispute.opened cannot be booked now, or null.
+ * @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data
+ * @param {PaymentDoc} payment
+ * @returns {{ status: 'deferred' | 'ignored', note: string } | null}
+ */
 function openProblem(data, payment) {
   if (typeof data.disputeId !== 'string' || !isPaise(data.amount))
     return { status: 'ignored', note: 'anomaly:dispute_malformed' };
@@ -39,7 +56,13 @@ function openProblem(data, payment) {
   return null;
 }
 
-/** dispute.opened: Dr merchant_balance / Cr disputes_held. @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
+/**
+ * dispute.opened: Dr merchant_balance / Cr disputes_held.
+ * @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data
+ * @param {PaymentDoc} payment
+ * @param {Session} session
+ * @returns {Promise<Outcome>}
+ */
 async function open(data, payment, session) {
   const merchantId = payment.merchantId;
   const problem = openProblem(data, payment);
@@ -76,22 +99,44 @@ async function open(data, payment, session) {
 }
 
 /**
+ * The dispute a close names, if we know it.
+ * @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data
+ * @param {PaymentDoc} payment
+ * @param {Session} session
+ */
+const disputeNamed = (data, payment, session) =>
+  typeof data.disputeId === 'string'
+    ? Dispute.findOne({ gateway: payment.gateway, gatewayDisputeId: data.disputeId }).session(
+        session,
+      )
+    : null;
+
+/**
+ * What is wrong with a close that names this dispute, or null.
+ * @param {{ amount: number }} existing
+ * @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data
+ * @param {PaymentDoc} payment
+ */
+function closeAnomaly(existing, data, payment) {
+  if (existing.amount !== data.amount) return 'anomaly:dispute_amount_mismatch';
+  return wrongCurrency(data, payment) ? 'anomaly:dispute_currency_mismatch' : null;
+}
+
+/**
  * dispute.won (hold released) or dispute.lost (hold given to the cardholder via the gateway).
- * @param {'won' | 'lost'} to @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>}
+ * @param {'won' | 'lost'} to
+ * @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data
+ * @param {PaymentDoc} payment
+ * @param {Session} session
+ * @returns {Promise<Outcome>}
  */
 async function close(to, data, payment, session) {
   const merchantId = payment.merchantId;
-  const gateway = payment.gateway;
-  const existing =
-    typeof data.disputeId === 'string'
-      ? await Dispute.findOne({ gateway, gatewayDisputeId: data.disputeId }).session(session)
-      : null;
+  const existing = await disputeNamed(data, payment, session);
   if (!existing || String(existing.paymentId) !== String(payment._id))
     return { status: 'deferred', note: 'dispute_before_open', merchantId };
-  if (existing.amount !== data.amount)
-    return { status: 'ignored', note: 'anomaly:dispute_amount_mismatch', merchantId };
-  if (wrongCurrency(data, payment))
-    return { status: 'ignored', note: 'anomaly:dispute_currency_mismatch', merchantId };
+  const anomaly = closeAnomaly(existing, data, payment);
+  if (anomaly) return { status: 'ignored', note: anomaly, merchantId };
   // Legal transitions: only opened -> won | lost. The conditional update is what makes two racing closes safe.
   const closed = await Dispute.findOneAndUpdate(
     { _id: existing._id, status: 'opened' },
@@ -144,10 +189,23 @@ async function flagAnomaly(result, payment, session) {
   return result;
 }
 
-/** dispute.opened. @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
+/**
+ * dispute.opened.
+ * @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data
+ * @param {PaymentDoc} payment
+ * @param {Session} session
+ * @returns {Promise<Outcome>}
+ */
 export const onOpened = async (data, payment, session) =>
   flagAnomaly(await open(data, payment, session), payment, session);
 
-/** dispute.won or dispute.lost. @param {'won' | 'lost'} to @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
+/**
+ * dispute.won or dispute.lost.
+ * @param {'won' | 'lost'} to
+ * @param {{ disputeId?: unknown, amount?: unknown, currency?: unknown }} data
+ * @param {PaymentDoc} payment
+ * @param {Session} session
+ * @returns {Promise<Outcome>}
+ */
 export const onClosed = async (to, data, payment, session) =>
   flagAnomaly(await close(to, data, payment, session), payment, session);

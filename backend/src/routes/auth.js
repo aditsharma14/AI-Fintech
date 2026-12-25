@@ -48,7 +48,11 @@ function setRefreshCookie(config, res, token) {
   });
 }
 
-/** The invitee's two public endpoints: look an invitation up, accept it. @param {import('express').Router} router @param {import('../config.js').Config} config */
+/**
+ * The invitee's two public endpoints: look an invitation up, accept it.
+ * @param {import('express').Router} router
+ * @param {import('../config.js').Config} config
+ */
 function mountInviteRoutes(router, config) {
   const loginWindow = config.RL_LOGIN_WINDOW_SECONDS;
   const inviteLimit = rateLimit({
@@ -76,7 +80,12 @@ function mountInviteRoutes(router, config) {
   });
 }
 
-/** Password change (signed in) and the public forgot and reset endpoints. @param {import('express').Router} router @param {import('../config.js').Config} config @param {{ mailer: import('../lib/mailer.js').Mailer }} deps */
+/**
+ * Password change (signed in) and the public forgot and reset endpoints.
+ * @param {import('express').Router} router
+ * @param {import('../config.js').Config} config
+ * @param {{ mailer: import('../lib/mailer.js').Mailer }} deps
+ */
 function mountPasswordRoutes(router, config, deps) {
   const window = config.RL_LOGIN_WINDOW_SECONDS;
   const perIp = rateLimit({

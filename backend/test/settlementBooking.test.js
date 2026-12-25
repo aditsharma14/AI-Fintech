@@ -1,4 +1,4 @@
-// Pins what booking a refund the gateway made records, says and refuses, down to the words, the keys and the defaults (mutation floor for settlementService, audit round 5).
+// Pins what booking a refund the gateway made records, says and refuses, down to the words, the keys and the defaults.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';

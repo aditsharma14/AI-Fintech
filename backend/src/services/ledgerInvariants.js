@@ -8,7 +8,10 @@ function add(m, k, n) {
   m.set(k, (m.get(k) ?? 0) + n);
 }
 
-/** @typedef {{ _id: unknown, merchantId: unknown, reversalOf?: unknown, lines?: Array<{ amount: number, side: string, account: unknown }> }} RawEntry */
+/**
+ * @typedef {{ _id: unknown, merchantId: unknown, reversalOf?: unknown, lines?: Array<{ amount: number, side: string, account: unknown }> }}
+ * RawEntry
+ */
 
 /**
  * Checks one entry and adds its lines to the journal truth.

@@ -1,4 +1,4 @@
-// What a person is told while refunds are stopped must be about the real reason, in the units the screen uses (audit round 6, batch B: R1, R2, S1, R5).
+// What a person is told while refunds are stopped must be about the real reason, in the units the screen uses.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';

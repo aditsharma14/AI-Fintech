@@ -114,7 +114,10 @@ try {
     assert.ok(token, 'login returned no access token');
   });
 
-  /** One attempt: order, payment, forged then signed capture webhook, duplicate. True when the mock gateway also captured. @param {number} attempt */
+  /**
+   * One attempt: order, payment, forged then signed capture webhook, duplicate. True when the mock gateway also captured.
+   * @param {number} attempt
+   */
   async function captureOnce(attempt) {
     const order = await api('/orders', {
       method: 'POST',

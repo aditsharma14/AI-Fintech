@@ -10,7 +10,11 @@ export const create = async (data, session) => (await ApiKey.create([data], { se
 export const listByMerchant = (merchantId) =>
   ApiKey.find({ merchantId }).sort({ createdAt: -1 }).lean();
 
-/** A key authenticates while it is not revoked and its overlap window (if any) has not ended. @param {string} keyHash @param {Date} [now] */
+/**
+ * A key authenticates while it is not revoked and its overlap window (if any) has not ended.
+ * @param {string} keyHash
+ * @param {Date} [now]
+ */
 export const findActiveByHash = (keyHash, now = new Date()) =>
   ApiKey.findOne({
     keyHash,
@@ -32,7 +36,13 @@ export const revoke = (merchantId, id, session) =>
     { session },
   ).lean();
 
-/** Ends the old key's life at `expiresAt` and records its successor. @param {string} merchantId @param {string} id @param {{ expiresAt: Date, replacedBy: string }} end @param {Session} [session] */
+/**
+ * Ends the old key's life at `expiresAt` and records its successor.
+ * @param {string} merchantId
+ * @param {string} id
+ * @param {{ expiresAt: Date, replacedBy: string }} end
+ * @param {Session} [session]
+ */
 export const expireAt = (merchantId, id, { expiresAt, replacedBy }, session) =>
   ApiKey.findOneAndUpdate(
     { _id: id, merchantId, revokedAt: null },

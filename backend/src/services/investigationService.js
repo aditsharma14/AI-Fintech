@@ -42,44 +42,48 @@ async function loadRelated(merchantId, paymentId, payment) {
   return { refunds, entries, hooks, deliveries, recon, commands };
 }
 
-/** @param {{ type: string, id: string }} subject @param {string} paymentId @param {NonNullable<Awaited<ReturnType<typeof paymentRepo.findById>>>} payment @param {Awaited<ReturnType<typeof loadRelated>>} rel */
+/** The id of a record and its age. @param {{ _id: unknown }} r @param {'createdAt' | 'updatedAt'} [clock] */
+const timed = (r, clock = 'createdAt') => ({ id: String(r._id), ageSeconds: age(r, clock) });
+
+/** @param {NonNullable<Awaited<ReturnType<typeof paymentRepo.findById>>>} payment @param {string} paymentId */
+const paymentFacts = (payment, paymentId) => ({
+  id: paymentId,
+  status: payment.status,
+  amount: payment.amount,
+  refundedAmount: payment.refundedAmount,
+  refundPending: payment.refundPending,
+  gateway: payment.gateway,
+  gatewayPaymentId: payment.gatewayPaymentId ?? null,
+  ageSeconds: age(payment, 'createdAt'),
+  history: (payment.history ?? []).map((h) => ({ from: h.from, to: h.to, reason: h.reason })),
+});
+
+/**
+ * @param {{ type: string, id: string }} subject
+ * @param {string} paymentId
+ * @param {NonNullable<Awaited<ReturnType<typeof paymentRepo.findById>>>} payment
+ * @param {Awaited<ReturnType<typeof loadRelated>>} rel
+ */
 function shapeBundle(subject, paymentId, payment, rel) {
   const { refunds, entries, hooks, deliveries, recon, commands } = rel;
   return {
     subject,
-    payment: {
-      id: paymentId,
-      status: payment.status,
-      amount: payment.amount,
-      refundedAmount: payment.refundedAmount,
-      refundPending: payment.refundPending,
-      gateway: payment.gateway,
-      gatewayPaymentId: payment.gatewayPaymentId ?? null,
-      ageSeconds: age(payment, 'createdAt'),
-      history: (payment.history ?? []).map((h) => ({ from: h.from, to: h.to, reason: h.reason })),
-    },
-    refunds: refunds.map((r) => ({
-      id: String(r._id),
-      status: r.status,
-      amount: r.amount,
-      ageSeconds: age(r, 'createdAt'),
-    })),
+    payment: paymentFacts(payment, paymentId),
+    refunds: refunds.map((r) => ({ ...timed(r), status: r.status, amount: r.amount })),
     ledgerEntries: entries.map((e) => ({ id: String(e._id), key: e.idempotencyKey })),
     webhookEvents: hooks.map((h) => ({
-      id: String(h._id),
+      ...timed(h),
       type: h.type,
       status: h.status,
       note: h.note ?? null,
       attempts: h.attempts,
-      ageSeconds: age(h, 'createdAt'),
     })),
     deliveries: deliveries.map((d) => ({
-      id: String(d._id),
+      ...timed(d),
       type: d.type,
       status: d.status,
       attempts: d.attempts,
       lastError: d.lastError ?? null,
-      ageSeconds: age(d, 'createdAt'),
     })),
     reconExceptions: recon.map((x) => ({
       id: String(x._id),
@@ -89,10 +93,9 @@ function shapeBundle(subject, paymentId, payment, rel) {
       actual: x.actual ?? null,
     })),
     gatewayCommands: commands.map((c) => ({
-      id: String(c._id),
+      ...timed(c, 'updatedAt'),
       type: c.type,
       status: c.status,
-      ageSeconds: age(c, 'updatedAt'),
     })),
   };
 }
@@ -130,7 +133,12 @@ export function bundleIds(b) {
   return ids;
 }
 
-/** @param {import('../lib/aiClient.js').AiClient} aiClient @param {string} merchantId @param {'payment'|'refund'} subjectType @param {string} subjectId */
+/**
+ * @param {import('../lib/aiClient.js').AiClient} aiClient
+ * @param {string} merchantId
+ * @param {'payment'|'refund'} subjectType
+ * @param {string} subjectId
+ */
 export async function investigate(aiClient, merchantId, subjectType, subjectId) {
   const bundle = await buildBundle(merchantId, subjectType, subjectId);
   const out = await aiClient.investigate?.(bundle, bundleIds(bundle));
@@ -160,7 +168,12 @@ export async function investigate(aiClient, merchantId, subjectType, subjectId) 
 export const list = (merchantId) =>
   Investigation.find({ merchantId }).sort({ _id: -1 }).limit(50).lean();
 
-/** Records a human's decision on a proposal. It never executes anything. @param {string} merchantId @param {string} id @param {{ decision: 'approved'|'rejected', userId: string, note?: string }} verdict */
+/**
+ * Records a human's decision on a proposal. It never executes anything.
+ * @param {string} merchantId
+ * @param {string} id
+ * @param {{ decision: 'approved'|'rejected', userId: string, note?: string }} verdict
+ */
 export async function decide(merchantId, id, { decision, userId, note }) {
   if (!mongoose.isValidObjectId(id)) return null;
   return Investigation.findOneAndUpdate(

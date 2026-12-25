@@ -1,4 +1,5 @@
-// Policy check for CI and containers: job timeouts, SHA-pinned actions, least-privilege permissions, scanners present, non-root read-only containers.
+// Policy check for CI and containers: job timeouts, SHA-pinned actions, least-privilege permissions, scanners present, non-root read-only
+// containers.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 

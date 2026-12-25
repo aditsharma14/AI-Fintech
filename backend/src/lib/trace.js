@@ -8,7 +8,10 @@ const store = new AsyncLocalStorage();
 export const newTraceId = () => randomBytes(16).toString('hex');
 const newSpanId = () => randomBytes(8).toString('hex');
 
-/** Returns the trace id of a valid `00-<32 hex>-<16 hex>-<2 hex>` header, else null (all-zero ids are invalid per the spec). @param {string | undefined} header */
+/**
+ * Returns the trace id of a valid `00-<32 hex>-<16 hex>-<2 hex>` header, else null (all-zero ids are invalid per the spec).
+ * @param {string | undefined} header
+ */
 export function parseTraceparent(header) {
   const m = /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/.exec(header ?? '');
   if (!m || /^0+$/.test(m[1]) || /^0+$/.test(m[2])) return null;

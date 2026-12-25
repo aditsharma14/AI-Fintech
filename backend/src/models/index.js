@@ -30,7 +30,8 @@ import { upgradeRefundIdIndex } from '../db/refundIdIndex.js';
 
 /**
  * Reset links were once many rows per account behind a plain userId index; they are now one row per account behind a unique one.
- * Keep each account's newest row so the unique index can be built beside the old one (the app role cannot drop indexes). A no-op once it exists.
+ * Keep each account's newest row so the unique index can be built beside the old one (the app role cannot drop indexes). A no-op once it
+ * exists.
  */
 async function upgradePasswordResetIndex() {
   const col = mongoose.models.PasswordReset.collection;

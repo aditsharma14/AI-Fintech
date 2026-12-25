@@ -12,7 +12,11 @@ import * as authService from './authService.js';
 export const RESET_TTL_MS = 30 * 60 * 1000;
 const RESET_INVALID = () => badRequest('This reset link is not valid', 'RESET_INVALID');
 
-/** Every outstanding reset link of the account stops working, inside the caller's transaction. @param {unknown} userId @param {import('mongoose').ClientSession} session */
+/**
+ * Every outstanding reset link of the account stops working, inside the caller's transaction.
+ * @param {unknown} userId
+ * @param {import('mongoose').ClientSession} session
+ */
 const cancelResetLinks = (userId, session) =>
   PasswordReset.updateMany(
     { userId: new mongoose.Types.ObjectId(String(userId)), usedAt: null },

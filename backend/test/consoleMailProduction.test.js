@@ -1,4 +1,4 @@
-// The console mailer prints live reset and invite links, so production refuses to start with it unless a demo setting says so (audit round 2, item 9).
+// The console mailer prints live reset and invite links, so production refuses to start with it unless a demo setting says so.
 import { describe, it, expect } from 'vitest';
 import { loadConfig } from '../src/config.js';
 

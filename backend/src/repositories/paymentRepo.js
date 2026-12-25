@@ -31,7 +31,10 @@ export function findById(merchantId, id, session) {
 
 /**
  * Compare-and-set on (status, version): matches only if nobody changed the payment since it was read.
- * @param {{ merchantId: string, id: string, fromStatus: string, version: number, set: Record<string, unknown>, history: Record<string, unknown> }} u
+ * @param
+ *   {{ merchantId: string, id: string, fromStatus: string, version: number, set: Record<string, unknown>,
+ *     history: Record<string, unknown> }}
+ *   u
  * @param {Session} session
  */
 export const conditionalUpdate = (u, session) =>
@@ -119,7 +122,11 @@ export const listPendingOlderThan = (olderThan, limit) =>
 export const findByIdAnyMerchant = (id, session) => Payment.findById(id).session(session ?? null);
 
 /** Stores the AI risk assessment. It is informational only and deliberately not a status change. */
-/** @param {string} merchantId @param {string} id @param {{ riskScore: number | null, decision: string, topReasons: string[], modelVersion?: string }} risk */
+/**
+ * @param {string} merchantId
+ * @param {string} id
+ * @param {{ riskScore: number | null, decision: string, topReasons: string[], modelVersion?: string }} risk
+ */
 export const setRisk = (merchantId, id, risk) =>
   Payment.updateOne(
     // riskPending in the filter makes scoring apply once even if two workers pick the same payment.

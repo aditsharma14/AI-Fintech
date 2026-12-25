@@ -1,4 +1,4 @@
-// What the webhook handler records when it cannot book what the gateway says: the exception's words, figures and payment, and which events are plain repeats (pins webhookService for the mutation floor, audit round 4).
+// What the webhook handler records when it cannot book what the gateway says: the exception's words, figures and payment, and which events are plain repeats.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import mongoose from 'mongoose';
 import request from 'supertest';

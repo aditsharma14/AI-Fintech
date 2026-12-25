@@ -1,4 +1,4 @@
-// A capture the gateway reports after it reported the payment failed is booked and refunded like a capture after expiry (audit round 4, item 1; D69).
+// A capture the gateway reports after it reported the payment failed is booked and refunded like a capture after expiry (D69).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';

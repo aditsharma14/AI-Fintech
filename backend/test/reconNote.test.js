@@ -1,4 +1,4 @@
-// Resolving a reconciliation exception needs a written note: it is the record of why the money question was closed (audit round 1, item 5d).
+// Resolving a reconciliation exception needs a written note: it is the record of why the money question was closed.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';

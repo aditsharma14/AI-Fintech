@@ -5,7 +5,8 @@ import https from 'node:https';
 import net from 'node:net';
 import { badRequest } from './errors.js';
 
-// Stryker disable ArrayDeclaration,StringLiteral: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ssrfBoundaries.test.js (first/last address of each range) (checked by hand-mutating it, D63)
+// Stryker disable ArrayDeclaration,StringLiteral: static: evaluated at module load, which the Stryker vitest runner does not reload per
+// mutant; pinned by ssrfBoundaries.test.js (first/last address of each range) (checked by hand-mutating it, D63)
 /** IPv4 blocks that are never a legitimate public webhook target: [base, prefix length]. */
 const BLOCKED_V4 = /** @type {Array<[string, number]>} */ ([
   ['0.0.0.0', 8], // "this network"
@@ -26,7 +27,8 @@ const BLOCKED_V4 = /** @type {Array<[string, number]>} */ ([
 // Stryker restore ArrayDeclaration,StringLiteral
 
 /** @param {string} ip @returns {number} */
-// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ssrfBoundaries.test.js (checked by hand-mutating it, D63)
+// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant;
+// pinned by ssrfBoundaries.test.js (checked by hand-mutating it, D63)
 const v4ToInt = (ip) => ip.split('.').reduce((acc, part) => acc * 256 + Number(part), 0);
 
 /** @param {string} ip */
@@ -57,17 +59,20 @@ function v6Bytes(ip) {
 }
 
 /** @param {number[]} b @param {number} from @param {number} to */
-// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ssrfBoundaries.test.js (checked by hand-mutating it, D63)
+// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant;
+// pinned by ssrfBoundaries.test.js (checked by hand-mutating it, D63)
 const allZero = (b, from, to) => b.slice(from, to).every((x) => x === 0);
 
 /** IPv6 forms that carry an IPv4 address: ::ffff:a.b.c.d and the 64:ff9b::/96 NAT64 prefix. @param {number[]} b */
-// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ssrfBoundaries.test.js (checked by hand-mutating it, D63)
+// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant;
+// pinned by ssrfBoundaries.test.js (checked by hand-mutating it, D63)
 const embedsV4 = (b) =>
   (allZero(b, 0, 10) && b[10] === 0xff && b[11] === 0xff) ||
   (b[0] === 0 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && allZero(b, 4, 12));
 
 /** IPv6 ranges that are never contacted, as predicates over the 16 address bytes. @type {Array<(b: number[]) => boolean>} */
-// Stryker disable ArrayDeclaration,ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ssrfBoundaries.test.js (checked by hand-mutating it, D63)
+// Stryker disable ArrayDeclaration,ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per
+// mutant; pinned by ssrfBoundaries.test.js (checked by hand-mutating it, D63)
 const BLOCKED_V6 = [
   (b) => allZero(b, 0, 12), // ::, ::1 and IPv4-compatible
   (b) => (b[0] & 0xfe) === 0xfc, // fc00::/7 unique local
@@ -92,7 +97,8 @@ export function isBlockedIp(ip) {
 
 /** @typedef {(host: string) => Promise<Array<{ address: string }>>} Resolver */
 /** @type {Resolver} */
-// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ssrf.test.js (resolver is injected in tests) (checked by hand-mutating it, D63)
+// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant;
+// pinned by ssrf.test.js (resolver is injected in tests) (checked by hand-mutating it, D63)
 const defaultResolver = (host) => dns.promises.lookup(host, { all: true });
 
 /** Parses the URL and refuses anything but plain https. @param {string} url */
@@ -109,7 +115,11 @@ function parseHttpsUrl(url) {
   return u;
 }
 
-/** The addresses a host stands for: itself when it is an IP, else what it resolves to. @param {string} host @param {{ lookup?: Resolver }} deps */
+/**
+ * The addresses a host stands for: itself when it is an IP, else what it resolves to.
+ * @param {string} host
+ * @param {{ lookup?: Resolver }} deps
+ */
 async function addressesOf(host, deps) {
   if (net.isIP(host)) return [host];
   try {
@@ -154,7 +164,8 @@ export function safeLookup(resolver = defaultResolver) {
   };
 }
 
-// Stryker disable next-line ArithmeticOperator: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by ssrfFetch.test.js (64 KiB boundary) (checked by hand-mutating it, D63)
+// Stryker disable next-line ArithmeticOperator: static: evaluated at module load, which the Stryker vitest runner does not reload per
+// mutant; pinned by ssrfFetch.test.js (64 KiB boundary) (checked by hand-mutating it, D63)
 const MAX_RESPONSE_BYTES = 64 * 1024;
 
 /**

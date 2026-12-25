@@ -3,9 +3,18 @@ import { WebhookEndpoint } from '../models/webhookEndpoint.js';
 import { WebhookDelivery } from '../models/webhookDelivery.js';
 import { isSealedWith, openSecret, sealSecret, writeKey } from '../lib/secretBox.js';
 
-/** @typedef {{ _id: unknown, merchantId: unknown, url: string, secret: string, previousSecret?: string | null, previousSecretExpiresAt?: Date | null }} EndpointView */
+/**
+ * @typedef
+ * {{ _id: unknown, merchantId: unknown, url: string, secret: string, previousSecret?: string | null,
+ *     previousSecretExpiresAt?: Date | null }}
+ * EndpointView
+ */
 
-/** A stored endpoint with its secrets decrypted for use; the database value is never changed here. @param {unknown} raw @returns {EndpointView | null} */
+/**
+ * A stored endpoint with its secrets decrypted for use; the database value is never changed here.
+ * @param {unknown} raw
+ * @returns {EndpointView | null}
+ */
 function opened(raw) {
   if (!raw) return null;
   const doc = /** @type {EndpointView} */ (raw);

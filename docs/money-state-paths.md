@@ -4,14 +4,16 @@ Audit round 1, item 4. "Money state" means a payment's status and amounts, a ref
 
 ## Files that write money state
 
-| File                                            | What it writes                                             |
-| ----------------------------------------------- | ---------------------------------------------------------- |
-| `backend/src/services/settlementService.js`     | capture, close, refund settlement (the only shared writer) |
-| `backend/src/services/refundService.js`         | refund reservation and its cancellation                    |
-| `backend/src/services/disputeService.js`        | dispute hold, release and loss                             |
-| `backend/src/services/reconciliationService.js` | payout, refund and chargeback postings from a file         |
-| `backend/src/services/paymentService.js`        | created to pending or failed after our own gateway call    |
-| `backend/src/workers/paymentSweeper.js`         | created to pending or failed for a call we lost            |
+| File                                               | What it writes                                            |
+| -------------------------------------------------- | --------------------------------------------------------- |
+| `backend/src/services/settlement/capture.js`       | capture and close (the only writer of a captured payment) |
+| `backend/src/services/settlement/refundSettle.js`  | refund settlement (the one path every confirmation takes) |
+| `backend/src/services/settlement/refundBooking.js` | a refund a person books, at the gateway's figures         |
+| `backend/src/services/refundService.js`            | refund reservation and its cancellation                   |
+| `backend/src/services/disputeService.js`           | dispute hold, release and loss                            |
+| `backend/src/services/reconciliation/booking.js`   | payout, refund and chargeback postings from a file        |
+| `backend/src/services/paymentService.js`           | created to pending or failed after our own gateway call   |
+| `backend/src/workers/paymentSweeper.js`            | created to pending or failed for a call we lost           |
 
 ## Entry points and their checks
 
@@ -24,7 +26,7 @@ Audit round 1, item 4. "Money state" means a payment's status and amounts, a ref
 | webhook `dispute.opened/won/lost`                  | `disputeService`                         | yes                        | yes      | yes                   | ignored, `anomaly:dispute_currency_mismatch` or `dispute_amount_mismatch`, and `chargeback_unbooked` in reconciliation if money moved |
 | webhook `payment.failed`, poller failure or expiry | `settlement.close`                       | n/a                        | n/a      | n/a                   | no money moves                                                                                                                        |
 | sweeper                                            | `transition` (created to pending/failed) | n/a                        | n/a      | n/a                   | no money moves; a later capture goes through the check                                                                                |
-| reconciliation                                     | `reconciliationService`                  | yes (file gross, fee, net) | no       | no                    | `amount_mismatch`, `fee_mismatch` exceptions                                                                                          |
+| reconciliation                                     | `reconciliation/*`                       | yes (file gross, fee, net) | no       | no                    | `amount_mismatch`, `fee_mismatch` exceptions                                                                                          |
 | merchant refund request                            | `refundService.requestRefund`            | ours                       | ours     | n/a                   | rejected over the refundable amount (captured minus refunded, pending and disputed)                                                   |
 
 ## What is not covered

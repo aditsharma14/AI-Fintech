@@ -115,16 +115,23 @@ describe('webhook capture check', () => {
 });
 
 describe('no path skips the check', () => {
-  const files = (/** @type {string} */ dir) =>
-    readdirSync(new URL(`../src/${dir}/`, import.meta.url)).map((f) => [
-      `${dir}/${f}`,
-      readFileSync(new URL(`../src/${dir}/${f}`, import.meta.url), 'utf8'),
-    ]);
+  /** Every source file under a folder of src, in sub-folders too, with its text. @param {string} dir @returns {string[][]} */
+  const files = (dir) =>
+    readdirSync(new URL(`../src/${dir}/`, import.meta.url), { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory()
+        ? files(`${dir}/${e.name}`)
+        : [
+            [
+              `${dir}/${e.name}`,
+              readFileSync(new URL(`../src/${dir}/${e.name}`, import.meta.url), 'utf8'),
+            ],
+          ],
+    );
   const all = ['services', 'workers', 'routes', 'lib', 'repositories'].flatMap(files);
 
-  it("only settlementService moves a payment to 'captured'", () => {
+  it("only the settlement capture step moves a payment to 'captured'", () => {
     const offenders = all
-      .filter(([name]) => name !== 'services/settlementService.js')
+      .filter(([name]) => name !== 'services/settlement/capture.js')
       .filter(([, src]) => /transition\([^)]*['"]captured['"]/s.test(src))
       .map(([name]) => name);
     expect(offenders).toEqual([]);

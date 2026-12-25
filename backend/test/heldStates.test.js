@@ -1,4 +1,4 @@
-// The sweep of states that wait for a person (audit round 2, item 10): docs/held-states.md names who ends each one, and these checks keep it true.
+// The sweep of states that wait for a person: docs/held-states.md names who ends each one, and these checks keep it true.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { ReconException } from '../src/models/reconException.js';

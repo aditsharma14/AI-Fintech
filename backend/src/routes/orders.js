@@ -29,7 +29,10 @@ export const paymentSchema = z
   .strict();
 export const listSchema = z.object(paginationShape).strict();
 
-/** @param {import('../config.js').Config} config @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient, aiClient: import('../lib/aiClient.js').AiClient }} deps */
+/**
+ * @param {import('../config.js').Config} config
+ * @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient, aiClient: import('../lib/aiClient.js').AiClient }} deps
+ */
 export function createOrdersRouter(config, deps) {
   const router = Router();
   router.use(authenticate(config));

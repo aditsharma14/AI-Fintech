@@ -1,4 +1,4 @@
-// Team: an owner invites developers and viewers (single-use, expiring, hashed token), changes roles, removes members (audit round 1, item 5b).
+// Team: an owner invites developers and viewers (single-use, expiring, hashed token), changes roles, removes members.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';

@@ -1,4 +1,4 @@
-// The dispute-review check and the refund reservation are one decision: they cannot both pass (audit round 3, item 3).
+// The dispute-review check and the refund reservation are one decision: they cannot both pass.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';

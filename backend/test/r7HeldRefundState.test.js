@@ -1,4 +1,4 @@
-// A held refund that later settles is no longer held, and a human cannot record an outcome that contradicts what happened (audit round 3, item 2).
+// A held refund that later settles is no longer held, and a human cannot record an outcome that contradicts what happened.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';

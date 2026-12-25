@@ -1,4 +1,4 @@
-// A dispute in another currency, or with none, must not hold INR (audit round 1, item 4: same checks on every path).
+// A dispute in another currency, or with none, must not hold INR.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';
 import { postWebhook, event, capturedEvent, pendingPayment } from './helpers/webhooks.js';

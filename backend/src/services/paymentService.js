@@ -14,7 +14,15 @@ import { transition } from './paymentStateMachine.js';
 
 /** @typedef {import('../lib/gatewayClient.js').GatewayClient} GatewayClient */
 /** @typedef {import('../lib/aiClient.js').AiClient} AiClient */
-/** @typedef {{ _id: unknown, orderId: unknown, gateway: string, amount: number, refundedAmount?: number | null, refundPending?: number | null, disputedAmount?: number | null, currency: string, status: string, captureHold?: { reason?: string | null, at?: Date | null } | null, gatewayPaymentId?: string | null, checkoutUrl?: string | null, riskScore?: number | null, riskDecision?: string | null, riskReasons?: string[] | null, riskModelVersion?: string | null, createdAt?: Date, updatedAt?: Date }} PaymentLike */
+/**
+ * @typedef
+ * {{ _id: unknown, orderId: unknown, gateway: string, amount: number, refundedAmount?: number | null, refundPending?: number | null,
+ *     disputedAmount?: number | null, currency: string, status: string, captureHold?: { reason?: string | null,
+ *     at?: Date | null } | null, gatewayPaymentId?: string | null, checkoutUrl?: string | null, riskScore?: number | null,
+ *     riskDecision?: string | null, riskReasons?: string[] | null, riskModelVersion?: string | null, createdAt?: Date,
+ *     updatedAt?: Date }}
+ * PaymentLike
+ */
 
 /** @param {PaymentLike['captureHold']} hold */
 const holdView = (hold) => (hold?.reason ? { reason: hold.reason, at: hold.at ?? null } : null);
@@ -54,16 +62,12 @@ function hashRiskContext(merchantId, ctx) {
 }
 
 /**
- * @param {{ gatewayClient: GatewayClient, aiClient: AiClient }} deps
- * @param {string} merchantId @param {string} orderId @param {{ gateway: string, riskContext?: { customerIp?: string, deviceId?: string, cardToken?: string } }} input
+ * The payment and the intent to call the gateway are stored together, before the call (B2).
+ * @param {string} merchantId @param {{ _id: unknown, amount: number, currency: string }} order
+ * @param {{ gateway: string, riskContext?: { customerIp?: string, deviceId?: string, cardToken?: string } }} input
  */
-export async function createPayment(deps, merchantId, orderId, input) {
-  const order = await orderRepo.findById(merchantId, orderId);
-  if (!order) throw notFound('Order not found');
-  if (order.status === 'paid') throw conflict('Order is already paid', 'ORDER_ALREADY_PAID');
-
-  // The payment and the intent to call the gateway are stored together, before the call (B2).
-  const payment = await runTransaction('payment_create', async (session) => {
+const storePayment = (merchantId, order, input) =>
+  runTransaction('payment_create', async (session) => {
     const created = await paymentRepo.create(
       {
         merchantId,
@@ -83,14 +87,19 @@ export async function createPayment(deps, merchantId, orderId, input) {
     });
     return created;
   });
-  // AI scoring is NOT done here: it runs later in the worker (riskScorer), so a slow or dead AI never delays a payment (D26).
-  // Definite rejection: nothing exists at the gateway, so the payment fails now. Unknown outcome (timeout): the
-  // gateway may have created it, so it stays `created` for the sweeper to resolve by reference (never an orphan).
-  /** @type {{ gatewayPaymentId: string, checkoutUrl: string }} */
-  let gw;
+
+/**
+ * AI scoring is NOT done here: it runs later in the worker (riskScorer), so a slow or dead AI never delays a payment (D26).
+ * Definite rejection: nothing exists at the gateway, so the payment fails now. Unknown outcome (timeout): the gateway may have created it,
+ * so it stays `created` for the sweeper to resolve by reference (never an orphan).
+ * @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps @param {string} merchantId
+ * @param {{ _id: unknown, gateway: string }} payment @param {{ amount: number, currency: string }} order
+ * @returns {Promise<{ gatewayPaymentId: string, checkoutUrl: string }>}
+ */
+async function callGateway(deps, merchantId, payment, order) {
   try {
-    gw = await deps.gatewayClient.createPayment({
-      gateway: input.gateway,
+    return await deps.gatewayClient.createPayment({
+      gateway: payment.gateway,
       paymentId: String(payment._id),
       amount: order.amount,
       currency: order.currency,
@@ -102,6 +111,21 @@ export async function createPayment(deps, merchantId, orderId, input) {
     }
     throw err;
   }
+}
+
+/**
+ * @param {{ gatewayClient: GatewayClient, aiClient: AiClient }} deps
+ * @param {string} merchantId
+ * @param {string} orderId
+ * @param {{ gateway: string, riskContext?: { customerIp?: string, deviceId?: string, cardToken?: string } }} input
+ */
+export async function createPayment(deps, merchantId, orderId, input) {
+  const order = await orderRepo.findById(merchantId, orderId);
+  if (!order) throw notFound('Order not found');
+  if (order.status === 'paid') throw conflict('Order is already paid', 'ORDER_ALREADY_PAID');
+
+  const payment = await storePayment(merchantId, order, input);
+  const gw = await callGateway(deps, merchantId, payment, order);
   const pending = await transition(merchantId, String(payment._id), 'pending', {
     reason: 'gateway_accepted',
     patch: {
@@ -143,7 +167,10 @@ export async function getPayment(merchantId, id) {
   };
 }
 
-/** @param {string} merchantId @param {{ limit: number, cursor?: string, status?: string, gateway?: string, orderId?: string, from?: Date, to?: Date }} q */
+/**
+ * @param {string} merchantId
+ * @param {{ limit: number, cursor?: string, status?: string, gateway?: string, orderId?: string, from?: Date, to?: Date }} q
+ */
 export async function listPayments(merchantId, q) {
   const { limit, cursor, ...filters } = q;
   const page = buildPage(await paymentRepo.list(merchantId, filters, limit + 1, cursor), limit);

@@ -4,7 +4,10 @@ import { AppError } from '../lib/errors.js';
 import { ApiKey } from '../models/apiKey.js';
 import { User } from '../models/user.js';
 
-/** @typedef {{ merchantId: string, userId: string | null, kind: 'user' | 'apikey', role?: 'owner' | 'developer' | 'viewer', keyId?: string }} Actor */
+/**
+ * @typedef
+ * {{ merchantId: string, userId: string | null, kind: 'user' | 'apikey', role?: 'owner' | 'developer' | 'viewer', keyId?: string }} Actor
+ */
 
 const notActive = () =>
   new AppError(401, 'ACTOR_NOT_ACTIVE', 'This credential is no longer active; authenticate again');

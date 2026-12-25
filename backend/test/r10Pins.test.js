@@ -1,4 +1,4 @@
-// Pins the words, keys and branches of the one-booking-per-gateway-id rules (mutation floor, audit round 6 batch A).
+// Pins the words, keys and branches of the one-booking-per-gateway-id rules.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';

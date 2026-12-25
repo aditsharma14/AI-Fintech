@@ -1,4 +1,4 @@
-// A payment held for a capture mismatch can be ended by a human from the product, with an explicit outcome, and never books money (audit round 2, item 5).
+// A payment held for a capture mismatch can be ended by a human from the product, with an explicit outcome, and never books money.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import mongoose from 'mongoose';
 import request from 'supertest';

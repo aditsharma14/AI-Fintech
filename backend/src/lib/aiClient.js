@@ -2,10 +2,26 @@
 
 /**
  * @typedef {{ riskScore: number | null, decision: 'allow' | 'review' | 'block', topReasons: string[], modelVersion?: string }} RiskResult
- * @typedef {{ amount: number, currency: string, gateway: string, hourOfDay: number, attemptsLastHour: number, merchantVelocity1h?: number, tokenVelocity1h?: number, ipVelocity1h?: number, amountToMedianRatio?: number, newDevice?: boolean }} ScoreInput
- * @typedef {{ answerable: boolean, answer: string, sentences: { text: string, cites: string[] }[], retrieved: string[], dropped: number }} CopilotAnswer
- * @typedef {{ report: { rootCause: string, summary: string, evidence: string[], proposal: { action: string, targetId?: string | null, reason?: string } }, trace: Record<string, unknown>[], steps: number }} InvestigationResult
- * @typedef {{ score(input: ScoreInput): Promise<RiskResult>, copilotAsk?(question: string): Promise<CopilotAnswer | null>, evidencePack?(bundle: unknown, reason: string, knownIds: Set<string>): Promise<{ claims: { text: string, cites: string[] }[], facts: { id: string, kind: string, text: string }[], dropped: number } | null>, investigate?(bundle: unknown, knownIds: Set<string>): Promise<InvestigationResult | null> }} AiClient
+ * @typedef
+ *   {{ amount: number, currency: string, gateway: string, hourOfDay: number, attemptsLastHour: number, merchantVelocity1h?: number,
+ *     tokenVelocity1h?: number, ipVelocity1h?: number, amountToMedianRatio?: number, newDevice?: boolean }}
+ *   ScoreInput
+ * @typedef {{ answerable: boolean, answer: string, sentences: { text: string, cites: string[] }[], retrieved: string[], dropped: number }}
+ *   CopilotAnswer
+ * @typedef
+ *   {{ report: { rootCause: string, summary: string, evidence: string[], proposal: { action: string, targetId?: string | null,
+ *     reason?: string } }, trace: Record<string, unknown>[], steps: number }}
+ *   InvestigationResult
+ * @typedef {{
+ *   score(input: ScoreInput): Promise<RiskResult>,
+ *   copilotAsk?(question: string): Promise<CopilotAnswer | null>,
+ *   evidencePack?(bundle: unknown, reason: string, knownIds: Set<string>): Promise<{
+ *     claims: { text: string, cites: string[] }[],
+ *     facts: { id: string, kind: string, text: string }[],
+ *     dropped: number
+ *   } | null>,
+ *   investigate?(bundle: unknown, knownIds: Set<string>): Promise<InvestigationResult | null>
+ * }} AiClient
  */
 
 import { z } from 'zod';
@@ -69,7 +85,12 @@ const evidenceBody = z.object({
   dropped: z.number().int().min(0),
 });
 
-/** A record id (24 hex characters) in AI-written text that was not in what we sent. It could point a person at another tenant's record, so it is replaced. @param {string} text @param {Set<string>} [known] */
+/**
+ * A record id (24 hex characters) in AI-written text that was not in what we sent. It could point a person at another tenant's record, so
+ * it is replaced.
+ * @param {string} text
+ * @param {Set<string>} [known]
+ */
 export const scrubIds = (text, known = new Set()) =>
   text.replace(/\b[0-9a-f]{24}\b/gi, (id) => (known.has(id) ? id : '[unknown id]'));
 
@@ -166,9 +187,19 @@ function guardScore(body) {
   };
 }
 
-/** @param {{ AI_URL?: string, AI_INTERNAL_TOKEN: string, AI_TIMEOUT_MS: number, COPILOT_TIMEOUT_MS?: number }} config @param {typeof fetch} [fetchImpl] @returns {AiClient} */
+/**
+ * @param {{ AI_URL?: string, AI_INTERNAL_TOKEN: string, AI_TIMEOUT_MS: number, COPILOT_TIMEOUT_MS?: number }} config
+ * @param {typeof fetch} [fetchImpl]
+ * @returns {AiClient}
+ */
 export function createAiClient(config, fetchImpl = fetch) {
-  /** POSTs JSON to the AI service. Any failure (timeout, refused, non-2xx, bad JSON) is null. @param {string} path @param {unknown} payload @param {number} timeoutMs @returns {Promise<unknown>} */
+  /**
+   * POSTs JSON to the AI service. Any failure (timeout, refused, non-2xx, bad JSON) is null.
+   * @param {string} path
+   * @param {unknown} payload
+   * @param {number} timeoutMs
+   * @returns {Promise<unknown>}
+   */
   async function post(path, payload, timeoutMs) {
     try {
       const res = await fetchImpl(`${config.AI_URL}${path}`, {
@@ -187,7 +218,14 @@ export function createAiClient(config, fetchImpl = fetch) {
     }
   }
   const slowMs = Math.max(config.AI_TIMEOUT_MS, config.COPILOT_TIMEOUT_MS ?? 0);
-  /** Calls, then validates against a schema; a mismatch is null too. @template T @param {string} path @param {unknown} payload @param {z.ZodType<T>} schema @returns {Promise<T | null>} */
+  /**
+   * Calls, then validates against a schema; a mismatch is null too.
+   * @template T
+   * @param {string} path
+   * @param {unknown} payload
+   * @param {z.ZodType<T>} schema
+   * @returns {Promise<T | null>}
+   */
   async function postParsed(path, payload, schema) {
     if (!config.AI_URL) return null;
     const json = await post(path, payload, slowMs);

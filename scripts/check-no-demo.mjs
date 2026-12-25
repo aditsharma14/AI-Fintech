@@ -1,4 +1,5 @@
-// CI guard (F6): the normal frontend build must not contain demo code, MSW or the mock service worker. Usage: node scripts/check-no-demo.mjs frontend/dist
+// CI guard (F6): the normal frontend build must not contain demo code, MSW or the mock service worker. Usage: node
+// scripts/check-no-demo.mjs frontend/dist
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 

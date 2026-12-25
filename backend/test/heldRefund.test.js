@@ -1,4 +1,4 @@
-// A refund held for a gateway mismatch leaves the resolver's queue, has one exception, and a human settles or releases it from the product (audit round 2, item 6).
+// A refund held for a gateway mismatch leaves the resolver's queue, has one exception, and a human settles or releases it from the product.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';

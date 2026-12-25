@@ -16,7 +16,10 @@ const SCRIPT = `document.getElementById('expand').addEventListener('click',funct
 
 /**
  * @typedef {{ content: Record<string, { schema: unknown }> }} Response
- * @typedef {{ parameters?: Array<{ name: string, in: string, required?: boolean }>, requestBody?: Response, responses: Record<string, Response>, tags: string[], operationId: string, summary: string, description?: string }} Operation
+ * @typedef
+ *   {{ parameters?: Array<{ name: string, in: string, required?: boolean }>, requestBody?: Response, responses: Record<string, Response>,
+ *     tags: string[], operationId: string, summary: string, description?: string }}
+ *   Operation
  */
 
 /** @param {ReturnType<typeof buildSpec>} spec @returns {(nonce: string) => string} */

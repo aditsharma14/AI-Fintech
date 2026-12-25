@@ -1,4 +1,4 @@
-// A capture the human said was already refunded at the gateway is never refunded again automatically (audit round 3, item 1).
+// A capture the human said was already refunded at the gateway is never refunded again automatically.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import mongoose from 'mongoose';
 import request from 'supertest';

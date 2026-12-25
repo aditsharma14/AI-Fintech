@@ -21,7 +21,8 @@ export function gracefulShutdown({ server, closers = [], timeoutMs = 10000 }) {
       server.close(() => resolve(undefined));
       // Keep-alive sockets become idle only after their last response, so sweep until the server reports closed.
       const sweep = setInterval(() => server.closeIdleConnections(), 25);
-      // Stryker disable next-line CallExpression: only stops an idle timer from holding the event loop open; the 'close' listener below clears it, so no in-process test can tell
+      // Stryker disable next-line CallExpression: only stops an idle timer from holding the event loop open; the 'close' listener below
+      // clears it, so no in-process test can tell
       sweep.unref();
       server.once('close', () => clearInterval(sweep));
     });

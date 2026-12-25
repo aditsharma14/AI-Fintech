@@ -1,4 +1,4 @@
-// Password change and reset: same answer for known and unknown emails, single-use hashed tokens, sessions end (audit round 1, item 5c).
+// Password change and reset: same answer for known and unknown emails, single-use hashed tokens, sessions end.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';

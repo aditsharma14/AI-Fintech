@@ -1,4 +1,4 @@
-// Reset links: a password change or a reset cancels every outstanding link in the same transaction, and two requests at once leave one live link (audit round 2, item 8).
+// Reset links: a password change or a reset cancels every outstanding link in the same transaction, and two requests at once leave one live link.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';

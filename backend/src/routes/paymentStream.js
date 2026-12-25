@@ -22,7 +22,12 @@ function decode(id) {
   }
 }
 
-/** @typedef {{ _id: unknown, operationType?: string, fullDocument?: { _id: unknown, status?: string, version?: number }, updateDescription?: { updatedFields?: object } }} ChangeEvent */
+/**
+ * @typedef
+ * {{ _id: unknown, operationType?: string, fullDocument?: { _id: unknown, status?: string, version?: number },
+ *     updateDescription?: { updatedFields?: object } }}
+ * ChangeEvent
+ */
 
 /** The SSE frame for a change-stream event, or null when it is not a status change. @param {ChangeEvent} c @returns {string | null} */
 function frameFor(c) {
@@ -40,7 +45,10 @@ function frameFor(c) {
 
 /**
  * Streams status changes for one merchant until the client leaves or the stream ages out.
- * @param {import('../config.js').Config} config @param {import('express').Request} req @param {import('express').Response} res @param {string} merchantId
+ * @param {import('../config.js').Config} config
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {string} merchantId
  */
 async function serveStream(config, req, res, merchantId) {
   const resumeAfter = decode(req.header('last-event-id'));
@@ -63,8 +71,10 @@ async function serveStream(config, req, res, merchantId) {
   res.on('close', close);
 
   // Taken before "ready" goes out, so nothing written after the client is told it is live can be missed.
-  // Also taken when resuming: if the token is refused (see the error handler) the live restart begins here, so nothing written after "ready" is lost.
-  const startAt = await paymentRepo.currentOperationTime().catch(() => undefined); // best effort: without it the stream starts when its cursor does
+  // Also taken when resuming: if the token is refused (see the error handler) the live restart begins here, so nothing written after
+  // "ready" is lost.
+  // best effort: without it the stream starts when its cursor does
+  const startAt = await paymentRepo.currentOperationTime().catch(() => undefined);
   if (closed) return;
 
   /** @param {unknown} token @param {import('mongodb').Timestamp} [at] */

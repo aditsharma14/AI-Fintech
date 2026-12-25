@@ -1,4 +1,4 @@
-// One gateway refund id is booked once, whoever books it (webhook, resolver or person), and every review has a truthful way to close (audit round 6, batch A).
+// One gateway refund id is booked once, whoever books it (webhook, resolver or person), and every review has a truthful way to close.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';

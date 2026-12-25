@@ -31,6 +31,7 @@ describe('money state writers', () => {
       .filter((f) => WRITES.test(readFileSync(new URL(f, root), 'utf8')));
     // Webhook, poller and resolver reach money only through the listed writers; they must not call the primitives themselves.
     const entry = [
+      ...sources('backend/src/services/webhook/'),
       'backend/src/services/webhookService.js',
       'backend/src/workers/paymentPoller.js',
       'backend/src/workers/refundResolver.js',

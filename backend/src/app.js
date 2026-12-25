@@ -33,7 +33,15 @@ import { deadline } from './middleware/deadline.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './lib/errors.js';
 
-/** Every JSON API route. @param {import('express').Express} app @param {import('./config.js').Config} config @param {{ gatewayClient: import('./lib/gatewayClient.js').GatewayClient, aiClient: import('./lib/aiClient.js').AiClient, mailer: import('./lib/mailer.js').Mailer }} deps */
+/**
+ * Every JSON API route.
+ * @param {import('express').Express} app
+ * @param {import('./config.js').Config} config
+ * @param
+ * {{ gatewayClient: import('./lib/gatewayClient.js').GatewayClient, aiClient: import('./lib/aiClient.js').AiClient,
+ *     mailer: import('./lib/mailer.js').Mailer }}
+ * deps
+ */
 function mountApiRoutes(app, config, deps) {
   app.use('/api/v1/auth', createAuthRouter(config, deps));
   app.use('/api/v1/api-keys', createApiKeysRouter(config));
@@ -54,7 +62,10 @@ function mountApiRoutes(app, config, deps) {
 
 /**
  * @param {import('./config.js').Config} [config]
- * @param {{ gatewayClient?: import('./lib/gatewayClient.js').GatewayClient, aiClient?: import('./lib/aiClient.js').AiClient, mailer?: import('./lib/mailer.js').Mailer }} [overrides] tests inject fakes here
+ * @param
+ *   {{ gatewayClient?: import('./lib/gatewayClient.js').GatewayClient, aiClient?: import('./lib/aiClient.js').AiClient,
+ *     mailer?: import('./lib/mailer.js').Mailer }}
+ *   [overrides] tests inject fakes here
  */
 export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides = {}) {
   configureSecrets(config);

@@ -58,7 +58,10 @@ const itemsOf = (collection) => {
   return Array.isArray(items) ? items : [];
 };
 
-/** What the order's payments say, as our status words. An unrecognised status is unknown rather than a guess. @param {RzpPayment[]} payments */
+/**
+ * What the order's payments say, as our status words. An unrecognised status is unknown rather than a guess.
+ * @param {RzpPayment[]} payments
+ */
 function statusOfPayments(payments) {
   const known = new Set(['created', 'authorized', 'captured', 'refunded', 'failed']);
   if (payments.some((p) => !known.has(/** @type {string} */ (p?.status))))

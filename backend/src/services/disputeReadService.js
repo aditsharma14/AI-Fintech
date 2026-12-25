@@ -5,7 +5,12 @@ import { notFound } from '../lib/errors.js';
 import * as disputeRepo from '../repositories/disputeRepo.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
 
-/** @param {{ _id: unknown, paymentId: unknown, gateway: string, gatewayDisputeId: string, amount: number, status: string, overcommitted?: boolean, createdAt?: Date, closedAt?: Date | null }} d */
+/**
+ * @param
+ * {{ _id: unknown, paymentId: unknown, gateway: string, gatewayDisputeId: string, amount: number, status: string,
+ *     overcommitted?: boolean, createdAt?: Date, closedAt?: Date | null }}
+ * d
+ */
 export const disputeView = (d) => ({
   id: String(d._id),
   paymentId: String(d.paymentId),

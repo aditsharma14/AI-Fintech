@@ -12,7 +12,11 @@ const TIMEOUT_MS = 5_000;
 /** @param {number} attempts attempts already made @param {number} baseMs */
 export const backoffMs = (attempts, baseMs) => Math.min(baseMs * 2 ** (attempts - 1), 3_600_000);
 
-/** Newest first; the previous secret signs too until its overlap ends. @param {{ secret: string, previousSecret?: string | null, previousSecretExpiresAt?: Date | null }} endpoint @param {number} [nowMs] */
+/**
+ * Newest first; the previous secret signs too until its overlap ends.
+ * @param {{ secret: string, previousSecret?: string | null, previousSecretExpiresAt?: Date | null }} endpoint
+ * @param {number} [nowMs]
+ */
 export const activeSecrets = (endpoint, nowMs = Date.now()) =>
   endpoint.previousSecret &&
   endpoint.previousSecretExpiresAt &&
@@ -20,7 +24,11 @@ export const activeSecrets = (endpoint, nowMs = Date.now()) =>
     ? [endpoint.secret, endpoint.previousSecret]
     : [endpoint.secret];
 
-/** @param {{ _id: unknown, merchantId: unknown, type: string, payload: unknown, createdAt?: Date, attempts: number }} event @param {Awaited<ReturnType<typeof endpointRepo.findEndpoint>> & {}} endpoint @param {typeof fetch} fetchImpl */
+/**
+ * @param {{ _id: unknown, merchantId: unknown, type: string, payload: unknown, createdAt?: Date, attempts: number }} event
+ * @param {Awaited<ReturnType<typeof endpointRepo.findEndpoint>> & {}} endpoint
+ * @param {typeof fetch} fetchImpl
+ */
 async function send(event, endpoint, fetchImpl) {
   const body = JSON.stringify({
     id: String(event._id),
@@ -63,7 +71,10 @@ const failureText = (result) => result.error ?? `HTTP ${result.statusCode}`;
 
 /**
  * Writes the attempt's outcome through the claim token, so a worker that stalled past its lease changes nothing.
- * @param {Parameters<typeof outboxRepo.finishClaimed>[0] & { _id: unknown }} event @param {{ ok: boolean, error?: string, statusCode?: number }} result @param {number} attempt @param {DispatchDeps} deps
+ * @param {Parameters<typeof outboxRepo.finishClaimed>[0] & { _id: unknown }} event
+ * @param {{ ok: boolean, error?: string, statusCode?: number }} result
+ * @param {number} attempt
+ * @param {DispatchDeps} deps
  * @returns {Promise<'delivered' | 'retried' | 'dead' | 'lost'>}
  */
 async function recordOutcome(event, result, attempt, deps) {

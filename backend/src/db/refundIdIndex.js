@@ -18,7 +18,9 @@ async function backfillGateway() {
   }
 }
 
-/** @returns {Promise<Array<{ merchantId: string, gateway: string | null, gatewayRefundId: string, count: number, refundIds: string[] }>>} */
+/**
+ * @returns {Promise<Array<{ merchantId: string, gateway: string | null, gatewayRefundId: string, count: number, refundIds: string[] }>>}
+ */
 async function findDuplicates() {
   const groups = await Refund.aggregate([
     { $match: { gatewayRefundId: { $type: 'string' } } },
@@ -45,7 +47,8 @@ async function findDuplicates() {
 }
 
 /**
- * Backfills the gateway on old refunds, reports (never deletes) refunds that already share a gateway id, and builds the unique index only when there are none.
+ * Backfills the gateway on old refunds, reports (never deletes) refunds that already share a gateway id, and builds the unique index only
+ * when there are none.
  * The application check in applyRefundProcessed holds either way; the index is the second wall.
  * @returns {Promise<{ built: boolean, duplicates: Awaited<ReturnType<typeof findDuplicates>> }>}
  */

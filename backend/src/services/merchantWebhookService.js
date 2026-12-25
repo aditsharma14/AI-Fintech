@@ -23,18 +23,29 @@ async function assertAllowedUrl(url, allowPrivate) {
     throw badRequest('URL must be http(s)', 'INVALID_URL');
 }
 
-/** What the audit log keeps about an endpoint: never a secret, only whether an old one is still active. @param {{ url?: string, previousSecretExpiresAt?: Date | null } | null} e */
+/**
+ * What the audit log keeps about an endpoint: never a secret, only whether an old one is still active.
+ * @param {{ url?: string, previousSecretExpiresAt?: Date | null } | null} e
+ */
 const endpointAudit = (e) =>
   e && { url: e.url, previousSecretActiveUntil: e.previousSecretExpiresAt ?? null };
 
-/** The fields that start a rotation: the old secret stays valid for the overlap. @param {{ secret: string }} existing @param {number} overlapSeconds */
+/**
+ * The fields that start a rotation: the old secret stays valid for the overlap.
+ * @param {{ secret: string }} existing
+ * @param {number} overlapSeconds
+ */
 const rotationFields = (existing, overlapSeconds) => ({
   secret: newEndpointSecret(),
   previousSecret: overlapSeconds > 0 ? existing.secret : null,
   previousSecretExpiresAt: overlapSeconds > 0 ? new Date(Date.now() + overlapSeconds * 1000) : null,
 });
 
-/** @param {import('./auditService.js').Actor} actor @param {{ url: string, rotateSecret?: boolean, overlapSeconds?: number }} input @param {boolean} allowPrivate */
+/**
+ * @param {import('./auditService.js').Actor} actor
+ * @param {{ url: string, rotateSecret?: boolean, overlapSeconds?: number }} input
+ * @param {boolean} allowPrivate
+ */
 export async function setEndpoint(actor, input, allowPrivate) {
   await assertAllowedUrl(input.url, allowPrivate);
   return audited(actor, 'webhook_endpoint_set', async ({ session, record }) => {
@@ -72,7 +83,12 @@ export async function getEndpoint(merchantId) {
   return { url: doc.url, secretPrefix: doc.secret.slice(0, 10) };
 }
 
-/** @param {{ _id: unknown, type: string, status: string, attempts: number, nextAttemptAt?: Date, lastError?: string | null, createdAt?: Date, aggregateId: string }} e */
+/**
+ * @param
+ * {{ _id: unknown, type: string, status: string, attempts: number, nextAttemptAt?: Date, lastError?: string | null, createdAt?: Date,
+ *     aggregateId: string }}
+ * e
+ */
 const eventView = (e) => ({
   id: String(e._id),
   type: e.type,

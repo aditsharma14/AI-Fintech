@@ -71,7 +71,8 @@ function fingerprint(req) {
 
 /**
  * Must run after authentication (needs the merchant) and body parsing.
- * @param {{ required?: boolean, secret?: boolean }} [opts] `secret`: the response carries a secret, so it is not stored and a replay is refused
+ * @param {{ required?: boolean, secret?: boolean }} [opts] `secret`: the response carries a secret, so it is not stored and a replay is
+ *   refused
  * @returns {import('express').RequestHandler}
  */
 export function idempotent(opts = {}) {

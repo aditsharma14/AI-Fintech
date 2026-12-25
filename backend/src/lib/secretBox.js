@@ -1,7 +1,8 @@
 // Encrypts secrets we must read back (webhook signing secrets) with AES-256-GCM; the key never lives in the database.
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 
-// Stryker disable next-line StringLiteral: a module-load constant Stryker cannot re-evaluate per test; secretBoxUnit pins the literal prefix byte for byte
+// Stryker disable next-line StringLiteral: a module-load constant Stryker cannot re-evaluate per test; secretBoxUnit pins the literal
+// prefix byte for byte
 const PREFIX = 'enc:v1:';
 
 // Stryker disable next-line ObjectLiteral,StringLiteral: module-load default; secretBoxUnit starts from it and asserts it reads and writes

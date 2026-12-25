@@ -11,7 +11,8 @@ import { GatewayCommand } from '../models/gatewayCommand.js';
  * The two operations these gauges need from a Mongoose model.
  * @typedef {{
  *   aggregate(pipeline: Record<string, unknown>[]): PromiseLike<Array<{ _id: Record<string, unknown>, n: number }>>,
- *   findOne(match: Record<string, unknown>): { sort(by: Record<string, 1>): { select(field: string): { lean(): PromiseLike<Record<string, string | number | Date> | null> } } },
+ * findOne(match: Record<string, unknown>):
+ * { sort(by: Record<string, 1>): { select(field: string): { lean(): PromiseLike<Record<string, string | number | Date> | null> } } },
  * }} Countable
  */
 
@@ -22,7 +23,11 @@ import { GatewayCommand } from '../models/gatewayCommand.js';
  */
 const countable = (model) => /** @type {Countable} */ (model);
 
-/** @param {Countable} model @param {string[]} fields group-by fields @returns {Promise<Array<{ labels: Record<string, string>, value: number }>>} */
+/**
+ * @param {Countable} model
+ * @param {string[]} fields group-by fields
+ * @returns {Promise<Array<{ labels: Record<string, string>, value: number }>>}
+ */
 async function countsBy(model, fields, match = {}) {
   const rows = await model.aggregate([
     { $match: match },
@@ -56,56 +61,50 @@ async function unfoldedDeltas() {
   return { count, age };
 }
 
-/** @param {string} name @param {string} help @param {import('../lib/metrics.js').Family['samples']} samples @returns {import('../lib/metrics.js').Family} */
+/**
+ * @param {string} name
+ * @param {string} help
+ * @param {import('../lib/metrics.js').Family['samples']} samples
+ * @returns {import('../lib/metrics.js').Family}
+ */
 const gauge = (name, help, samples) => ({ name, help, type: 'gauge', samples });
 
 /** A label-less single sample. @param {number} value */
 const one = (value) => [{ labels: {}, value }];
 
-/** Every database read the metrics need, in parallel. */
-async function loadFacts() {
-  const [
-    payments,
-    webhooks,
-    outbox,
-    refunds,
-    recon,
-    deferredAge,
-    outboxAge,
-    refundAge,
-    deltas,
-    commands,
-    commandAge,
-  ] = await Promise.all([
+/** The counts the metrics need, in parallel. */
+async function loadCounts() {
+  const [payments, webhooks, outbox, refunds, recon, commands] = await Promise.all([
     countsBy(countable(Payment), ['gateway', 'status']),
     countsBy(countable(WebhookEvent), ['status']),
     countsBy(countable(OutboxEvent), ['status']),
     countsBy(countable(Refund), ['status']),
     countsBy(countable(ReconException), ['reason'], { status: 'open' }),
+    countsBy(countable(GatewayCommand), ['type', 'status']),
+  ]);
+  return { payments, webhooks, outbox, refunds, recon, commands };
+}
+
+/** The age of the oldest waiting item of each kind, and the unfolded balance deltas, in parallel. */
+async function loadAges() {
+  const [deferredAge, outboxAge, refundAge, deltas, commandAge] = await Promise.all([
     oldestAge(countable(WebhookEvent), { status: 'deferred' }, 'createdAt'),
     oldestAge(countable(OutboxEvent), { status: 'pending' }, 'createdAt'),
     oldestAge(countable(Refund), { status: { $in: ['pending', 'unknown'] } }, 'updatedAt'),
     unfoldedDeltas(),
-    countsBy(countable(GatewayCommand), ['type', 'status']),
     oldestAge(
       countable(GatewayCommand),
       { status: { $in: ['intent', 'sent', 'unknown'] } },
       'updatedAt',
     ),
   ]);
-  return {
-    payments,
-    webhooks,
-    outbox,
-    refunds,
-    recon,
-    deferredAge,
-    outboxAge,
-    refundAge,
-    deltas,
-    commands,
-    commandAge,
-  };
+  return { deferredAge, outboxAge, refundAge, deltas, commandAge };
+}
+
+/** Every database read the metrics need. */
+async function loadFacts() {
+  const [counts, ages] = await Promise.all([loadCounts(), loadAges()]);
+  return { ...counts, ...ages };
 }
 
 /** @param {Awaited<ReturnType<typeof loadFacts>>} f @returns {import('../lib/metrics.js').Family[]} */

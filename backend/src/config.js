@@ -5,7 +5,8 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(3000),
   MONGO_URL: z.string().default('mongodb://127.0.0.1:27017/aegis?replicaSet=rs0'),
-  // Encrypts webhook signing secrets in the database. Rotate by setting the new key here and the old one in _PREVIOUS, then run scripts/reencrypt-secrets.js.
+  // Encrypts webhook signing secrets in the database. Rotate by setting the new key here and the old one in _PREVIOUS, then run
+  // scripts/reencrypt-secrets.js.
   SECRETS_ENCRYPTION_KEY: z.string().min(16).default('dev-only-secrets-encryption-key-change-me'),
   SECRETS_ENCRYPTION_KEY_PREVIOUS: z.string().min(16).optional(),
   // Razorpay TEST-mode adapter (D80): off unless switched on, and a live key is refused whatever the switch says.
@@ -29,7 +30,8 @@ const schema = z.object({
   AI_INTERNAL_TOKEN: z.string().default('dev-internal-token'),
   AI_TIMEOUT_MS: z.coerce.number().int().default(2000),
   COPILOT_TIMEOUT_MS: z.coerce.number().int().default(30000),
-  // Live payment status stream (F3): heartbeat so proxies keep the connection, a cap per merchant, and a maximum age after which the client reconnects with a fresh token.
+  // Live payment status stream (F3): heartbeat so proxies keep the connection, a cap per merchant, and a maximum age after which the client
+  // reconnects with a fresh token.
   SSE_HEARTBEAT_MS: z.coerce.number().int().default(15000),
   SSE_MAX_STREAMS_PER_MERCHANT: z.coerce.number().int().default(5),
   SSE_MAX_AGE_MS: z.coerce.number().int().default(600000),
@@ -106,7 +108,11 @@ const SECRET_KEYS = Object.keys(schema.shape).filter(
 /** The schema default, or anything that reads like a placeholder (also catches the docker-compose fallbacks). */
 const DEV_LOOKING = /(^|[_-])dev([_-]|$)/i;
 
-/** One message per problem, so a misconfigured deploy shows everything wrong at once. @param {Record<string, unknown>} config @returns {string[]} */
+/**
+ * One message per problem, so a misconfigured deploy shows everything wrong at once.
+ * @param {Record<string, unknown>} config
+ * @returns {string[]}
+ */
 function productionProblems(config) {
   const problems = [];
   for (const key of SECRET_KEYS) {
@@ -134,7 +140,12 @@ function hardenForProduction(config, env) {
   if (problems.length > 0) throw new Error(`Unsafe production config:\n- ${problems.join('\n- ')}`);
 }
 
-/** Razorpay settings that must stop startup: a live key anywhere, or the adapter on without what it needs. The key values are never put in the message. @param {z.infer<typeof schema>} config @returns {string[]} */
+/**
+ * Razorpay settings that must stop startup: a live key anywhere, or the adapter on without what it needs. The key values are never put in
+ * the message.
+ * @param {z.infer<typeof schema>} config
+ * @returns {string[]}
+ */
 function razorpayProblems(config) {
   const problems = [];
   const id = config.RAZORPAY_KEY_ID;
@@ -169,7 +180,12 @@ export function loadConfig(env = process.env) {
 
 /** @typedef {ReturnType<typeof loadConfig>} Config */
 
-/** Every secret currently valid for a gateway, current first; empty overlap means one entry. @param {Config} config @param {string} gateway @returns {string[] | undefined} */
+/**
+ * Every secret currently valid for a gateway, current first; empty overlap means one entry.
+ * @param {Config} config
+ * @param {string} gateway
+ * @returns {string[] | undefined}
+ */
 export function webhookSecretFor(config, gateway) {
   /** @type {Record<string, Array<string | undefined>>} */
   const secrets = {

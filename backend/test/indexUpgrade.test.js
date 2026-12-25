@@ -1,4 +1,4 @@
-// Starting on a database made before the one-row-per-account reset index must upgrade it, not crash (audit round 2, item 8 follow-up; found by the compose stack).
+// Starting on a database made before the one-row-per-account reset index must upgrade it, not crash.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import mongoose from 'mongoose';
 import { startTestApp, stopTestApp } from './helpers/testApp.js';

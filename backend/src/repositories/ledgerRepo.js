@@ -12,7 +12,11 @@ import { JournalEntry } from '../models/journalEntry.js';
 export const createAccounts = (accounts, session) =>
   Account.create(accounts, { session, ordered: true });
 
-/** Adds any chart account a merchant created before it existed (idempotent). @param {Array<{ merchantId: string, code: string } & Record<string, unknown>>} accounts @param {Session} session */
+/**
+ * Adds any chart account a merchant created before it existed (idempotent).
+ * @param {Array<{ merchantId: string, code: string } & Record<string, unknown>>} accounts
+ * @param {Session} session
+ */
 export const ensureAccounts = (accounts, session) =>
   Promise.all(
     accounts.map((a) =>
@@ -61,7 +65,11 @@ async function createInSession(doc, session) {
   return entry;
 }
 
-/** Writes the entry and its snapshot deltas atomically; opens its own transaction unless the caller has one. @param {Record<string, unknown>} doc @param {Session} session */
+/**
+ * Writes the entry and its snapshot deltas atomically; opens its own transaction unless the caller has one.
+ * @param {Record<string, unknown>} doc
+ * @param {Session} session
+ */
 export async function createEntry(doc, session) {
   if (session) return createInSession(doc, session);
   const own = await mongoose.startSession();

@@ -105,7 +105,7 @@ describe('razorpay refund mapping', () => {
 
 describe('no path settles a refund without the check', () => {
   it('every caller of applyRefundProcessed passes what the gateway reported', () => {
-    for (const f of ['services/webhookService.js', 'workers/refundResolver.js']) {
+    for (const f of ['services/webhook/refunds.js', 'workers/refundResolver.js']) {
       const src = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
       expect(src).toMatch(/applyRefundProcessed\([\s\S]*?\bseen\b/);
     }

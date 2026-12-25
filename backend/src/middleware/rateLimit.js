@@ -6,7 +6,8 @@ import { RateLimitedError } from '../lib/errors.js';
 import { tag } from '../lib/policy.js';
 
 /** Hashes caller-supplied parts (emails) so they are never stored as plain keys. @param {string} s */
-// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by rateLimitUnit.test.js (checked by hand-mutating it, D63)
+// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant;
+// pinned by rateLimitUnit.test.js (checked by hand-mutating it, D63)
 export const hashPart = (s) => createHash('sha256').update(s).digest('hex').slice(0, 32);
 
 /**

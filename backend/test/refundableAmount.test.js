@@ -1,4 +1,4 @@
-// "Refund everything left" and the refundable figure shown to the merchant both subtract open disputes (audit round 1, item 3).
+// "Refund everything left" and the refundable figure shown to the merchant both subtract open disputes.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { startTestApp, stopTestApp, registerMerchant } from './helpers/testApp.js';

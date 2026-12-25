@@ -6,7 +6,10 @@ export const FLOOR = 90;
 const DETECTED = new Set(['Killed', 'Timeout']);
 const COUNTED = new Set(['Killed', 'Timeout', 'Survived', 'NoCoverage']);
 
-/** @param {{ files: Record<string, { mutants: Array<{ status: string }> }> }} report @returns {Array<{ file: string, score: number, counted: number }>} */
+/**
+ * @param {{ files: Record<string, { mutants: Array<{ status: string }> }> }} report
+ * @returns {Array<{ file: string, score: number, counted: number }>}
+ */
 export function scores(report) {
   return Object.entries(report.files).map(([file, { mutants }]) => {
     const counted = mutants.filter((m) => COUNTED.has(m.status));

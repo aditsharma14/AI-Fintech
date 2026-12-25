@@ -1,7 +1,10 @@
-// A human closes a reconciliation exception. Holds (a capture or a refund the gateway reported wrongly) need an explicit outcome, which acts on
-// the held thing in the SAME audited transaction, so no hold ever needs a database edit to end (audit round 2, items 5 and 6; D89).
+// A human closes a reconciliation exception. Holds (a capture or a refund the gateway reported wrongly) need an explicit outcome, which
+// acts on
+// the held thing in the SAME audited transaction, so no hold ever needs a database edit to end (D89).
 import mongoose from 'mongoose';
 import { badRequest, conflict } from '../lib/errors.js';
+import { formatAmount, refundableLeft } from '../lib/money.js';
+import { User } from '../models/user.js';
 import { Payment } from '../models/payment.js';
 import { ReconException } from '../models/reconException.js';
 import * as paymentRepo from '../repositories/paymentRepo.js';
@@ -44,7 +47,8 @@ async function endHeldCapture(ex, outcome, session) {
 }
 
 /**
- * What a person records must still be true: a refund the gateway already settled cannot be "released", and a released one cannot be "settled".
+ * What a person records must still be true: a refund the gateway already settled cannot be "released", and a released one cannot be
+ * "settled".
  * @param {{ status: string }} refund @param {string} outcome
  */
 function assertStillTrue(refund, outcome) {
@@ -91,7 +95,8 @@ const gatewayFigures = (ex) => ({
 });
 
 /**
- * A refund the gateway made that none of our refunds is: "book_external_refund" records it at the gateway's id and amount, within what the payment
+ * A refund the gateway made that none of our refunds is: "book_external_refund" records it at the gateway's id and amount, within what the
+ * payment
  * can still take (else 409 and the review stays open); "not_refunded" books nothing.
  * @param {InstanceType<typeof ReconException>} ex @param {string} outcome @param {Session} session
  */
@@ -109,9 +114,11 @@ async function endExternalRefund(ex, outcome, session) {
 }
 
 /**
- * The gateway refunded another amount than we asked: give back the reservation we made and book what the gateway really moved (its currency must
+ * The gateway refunded another amount than we asked: give back the reservation we made and book what the gateway really moved (its currency
+ * must
  * be the payment's), so the books show the gateway's figures and the rest stays refundable.
- * @param {InstanceType<typeof ReconException>} ex @param {{ _id: unknown, amount: number, orphan?: boolean | null, merchantId: unknown }} refund
+ * @param {InstanceType<typeof ReconException>} ex
+ * @param {{ _id: unknown, amount: number, orphan?: boolean | null, merchantId: unknown }} refund
  * @param {Parameters<typeof settlement.rebookReleasedRefund>[0]} payment @param {Session} session
  */
 async function bookGatewayAmount(ex, refund, payment, session) {
@@ -119,7 +126,12 @@ async function bookGatewayAmount(ex, refund, payment, session) {
   await settlement.rebookReleasedRefund(payment, refund, gatewayFigures(ex), session);
 }
 
-/** @param {InstanceType<typeof ReconException>} ex @param {string} outcome @param {Session} session @returns {Promise<string | null>} the refund id when it was released (for the command log) */
+/**
+ * @param {InstanceType<typeof ReconException>} ex
+ * @param {string} outcome
+ * @param {Session} session
+ * @returns {Promise<string | null>} the refund id when it was released (for the command log)
+ */
 async function endHeldRefund(ex, outcome, session) {
   const refund = await refundRepo.findById(ex.reference, session);
   if (!refund || String(refund.merchantId) !== String(ex.merchantId)) return null;
@@ -134,7 +146,8 @@ async function endHeldRefund(ex, outcome, session) {
   if (outcome === 'book_gateway_amount') {
     await bookGatewayAmount(ex, refund, payment, session);
   } else if (outcome === 'settle') {
-    // The human confirmed at the gateway that it refunded what we asked: book it through the one refund path, with our own figures as the gateway's.
+    // The human confirmed at the gateway that it refunded what we asked: book it through the one refund path, with our own figures as the
+    // gateway's.
     await settlement.applyRefundProcessed(
       payment,
       {
@@ -164,6 +177,50 @@ const ENDERS = {
   refund_repeated: endExternalRefund,
 };
 
+/** Who closed a review, in words a later review can quote. @param {Actor} actor */
+async function whoIs(actor) {
+  const user = actor.userId ? await User.findById(actor.userId).select('email') : null;
+  return user?.email ?? `API key ${actor.keyId ?? 'unknown'}`;
+}
+
+/**
+ * "Recorded elsewhere" says the money was booked outside this system. If the gateway's refund fits this payment (its currency, within what
+ * is left),
+ * it could be booked here, so that answer is refused and the person is pointed at the booking.
+ * @param {InstanceType<typeof ReconException>} ex @param {string | undefined} outcome @param {Session} session
+ */
+async function assertNotBookable(ex, outcome, session) {
+  if (outcome !== 'recorded_elsewhere' || !ex.reason.startsWith('refund_') || !ex.paymentId) return;
+  const payment = await paymentRepo.findById(String(ex.merchantId), String(ex.paymentId), session);
+  if (
+    !payment ||
+    typeof ex.actual !== 'number' ||
+    !fitsPayment(payment, ex.actual, ex.actualCurrency)
+  )
+    return;
+  const book = OUTCOMES[/** @type {'refund_unknown'} */ (ex.reason)].find((o) =>
+    o.startsWith('book'),
+  );
+  throw conflict(
+    `The gateway's refund of ${formatAmount(ex.actual, ex.actualCurrency)} fits this payment (${formatAmount(refundableLeft(payment), ex.actualCurrency)} is still refundable), so it can be booked here: choose ${book ?? 'a booking outcome'} instead`,
+    'REFUND_COULD_BE_BOOKED',
+  );
+}
+
+/**
+ * Could the gateway's refund be booked on this payment: it can still take refunds, in its currency, within what is left.
+ * @param
+ *   {{ status?: string | null, currency?: string | null, amount: number, refundedAmount?: number | null, refundPending?: number | null,
+ *     disputedAmount?: number | null }}
+ *   payment
+ * @param {number} amount @param {string | null | undefined} currency
+ */
+const fitsPayment = (payment, amount, currency) =>
+  ['captured', 'partially_refunded'].includes(String(payment.status)) &&
+  currency === (payment.currency ?? 'INR') &&
+  amount >= 1 &&
+  amount <= refundableLeft(payment);
+
 /**
  * @param {Actor} actor @param {string} id @param {{ note: string, outcome?: string }} input
  * @returns {Promise<InstanceType<typeof ReconException> | null>} null when there is no such open exception for this merchant
@@ -180,12 +237,19 @@ export async function resolveException(actor, id, { note, outcome }) {
     }).session(session);
     if (!ex) return null;
     checkOutcome(ex.reason, outcome);
+    await assertNotBookable(ex, outcome, session);
     released = (await ENDERS[ex.reason]?.(ex, String(outcome), session)) ?? null;
     // Resolving a hold writes the payment too, so it conflicts with a refund reservation instead of racing it.
     const heldPayment = ex.paymentId ?? (ex.reason === 'dispute_anomaly' ? ex.reference : null);
     if (heldPayment)
       await Payment.updateOne({ _id: heldPayment }, { $inc: { reviewVersion: 1 } }, { session });
-    ex.set({ status: 'resolved', note, outcome, resolvedAt: new Date() });
+    ex.set({
+      status: 'resolved',
+      note,
+      outcome,
+      resolvedAt: new Date(),
+      resolvedBy: await whoIs(actor),
+    });
     await ex.save({ session });
     await record({
       action: 'reconciliation.resolve',

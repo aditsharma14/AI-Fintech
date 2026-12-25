@@ -27,7 +27,11 @@ export async function recordOutcome(type, aggregateId, status) {
   );
 }
 
-/** What a create_payment command has become, judging by the payment it created. @param {string} id @returns {Promise<'confirmed' | 'rejected' | undefined>} */
+/**
+ * What a create_payment command has become, judging by the payment it created.
+ * @param {string} id
+ * @returns {Promise<'confirmed' | 'rejected' | undefined>}
+ */
 async function paymentVerdict(id) {
   const p = await paymentRepo.findByIdAnyMerchant(id);
   if (p?.gatewayPaymentId) return 'confirmed';
@@ -35,7 +39,12 @@ async function paymentVerdict(id) {
   return undefined;
 }
 
-/** What a create_refund command has become, judging by the refund. @param {string} id @param {string} current @returns {Promise<'confirmed' | 'rejected' | 'unknown' | undefined>} */
+/**
+ * What a create_refund command has become, judging by the refund.
+ * @param {string} id
+ * @param {string} current
+ * @returns {Promise<'confirmed' | 'rejected' | 'unknown' | undefined>}
+ */
 async function refundVerdict(id, current) {
   const r = await refundRepo.findById(id);
   if (r?.status === 'processed') return 'confirmed';

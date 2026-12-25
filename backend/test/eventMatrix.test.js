@@ -1,4 +1,4 @@
-// Every payment, refund and dispute state against every gateway event: each cell is delivered for real and must end as the table says; a new state or event with no row fails (audit round 4, item 3).
+// Every payment, refund and dispute state against every gateway event: each cell is delivered for real and must end as the table says; a new state or event with no row fails.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';

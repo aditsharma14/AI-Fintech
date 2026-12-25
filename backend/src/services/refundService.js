@@ -147,7 +147,8 @@ export async function reserveOrphanRefundIn(
 }
 
 /** @param {Awaited<ReturnType<typeof refundRepo.create>>} r */
-// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant; pinned by refundUnit.test.js (checked by hand-mutating it, D63)
+// Stryker disable next-line ArrowFunction: static: evaluated at module load, which the Stryker vitest runner does not reload per mutant;
+// pinned by refundUnit.test.js (checked by hand-mutating it, D63)
 export const refundView = (r) => ({
   id: String(r._id),
   paymentId: String(r.paymentId),
@@ -220,7 +221,10 @@ export async function cancelReservation(merchantId, refundId) {
 
 /**
  * The reservation undo itself, inside the caller's transaction (also used when a human releases a held refund).
- * @param {string} merchantId @param {string} refundId @param {import('mongoose').ClientSession} session @param {Record<string, unknown>} [extra] what to record on the ended request
+ * @param {string} merchantId
+ * @param {string} refundId
+ * @param {import('mongoose').ClientSession} session
+ * @param {Record<string, unknown>} [extra] what to record on the ended request
  */
 export async function releaseReservation(merchantId, refundId, session, extra = {}) {
   const failed = await refundRepo.settle(refundId, 'failed', session, extra);

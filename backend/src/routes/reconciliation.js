@@ -42,7 +42,14 @@ const paymentOf = (e) =>
       ? e.reference
       : null;
 
-/** @param {{ _id: unknown, paymentId?: unknown, gateway: string, date: string, reason: string, reference: string, expected?: number | null, actual?: number | null, expectedCurrency?: string | null, actualCurrency?: string | null, gatewayRef?: string | null, status: string, note?: string | null, outcome?: string | null, createdAt?: Date }} e */
+/**
+ * @param
+ * {{ _id: unknown, paymentId?: unknown, gateway: string, date: string, reason: string, reference: string, expected?: number | null,
+ *     actual?: number | null, expectedCurrency?: string | null, actualCurrency?: string | null, gatewayRef?: string | null,
+ *     status: string, note?: string | null, outcome?: string | null, createdAt?: Date, refundable?: number | null,
+ *     refundableCurrency?: string | null }}
+ * e
+ */
 const view = (e) => ({
   id: String(e._id),
   gateway: e.gateway,
@@ -59,6 +66,9 @@ const view = (e) => ({
   status: e.status,
   note: e.note ?? null,
   outcome: e.outcome ?? null,
+  // What the payment can still refund, on a refund review (null otherwise).
+  refundable: e.refundable ?? null,
+  refundableCurrency: e.refundableCurrency ?? null,
   createdAt: e.createdAt,
 });
 

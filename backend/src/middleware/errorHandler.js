@@ -21,7 +21,11 @@ export function isDatabaseOutage(err) {
   return name === 'MongoServerError' && code !== undefined && TRANSIENT_CODES.has(code);
 }
 
-/** A database outage is the client's cue to retry, not an application bug; the message hides host details. @param {unknown} err @param {import('express').Response} res */
+/**
+ * A database outage is the client's cue to retry, not an application bug; the message hides host details.
+ * @param {unknown} err
+ * @param {import('express').Response} res
+ */
 function replyUnavailable(err, res) {
   logger.warn(
     {

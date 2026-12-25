@@ -10,7 +10,12 @@ const EXPIRE_AFTER_MS = 15 * 60 * 1000;
 
 /** @typedef {{ status: string, amount?: number, currency?: string }} GatewayView */
 
-/** What the gateway says now, or 'pending' when it cannot be asked (retried next pass). @returns {Promise<GatewayView>} @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps @param {InstanceType<typeof import('../models/payment.js').Payment>} candidate */
+/**
+ * What the gateway says now, or 'pending' when it cannot be asked (retried next pass).
+ * @returns {Promise<GatewayView>}
+ * @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient }} deps
+ * @param {InstanceType<typeof import('../models/payment.js').Payment>} candidate
+ */
 async function gatewayStatusOf(deps, candidate) {
   try {
     return await deps.gatewayClient.getStatus(
@@ -31,7 +36,9 @@ function outcomeFor(gatewayStatus, tooOld) {
 
 /**
  * One poll pass. Safe to run concurrently with webhooks: the state machine rejects a second application.
- * @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient, now?: () => number, pollAfterMs?: number, expireAfterMs?: number }} deps
+ * @param
+ *   {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient, now?: () => number, pollAfterMs?: number, expireAfterMs?: number }}
+ *   deps
  */
 export async function pollPendingPayments(deps) {
   const now = deps.now ?? Date.now;
@@ -51,7 +58,12 @@ export async function pollPendingPayments(deps) {
   return summary;
 }
 
-/** @param {string} paymentId @param {'captured'|'failed'|'expired'} outcome @param {GatewayView} view @returns {Promise<boolean>} true if this call applied it */
+/**
+ * @param {string} paymentId
+ * @param {'captured'|'failed'|'expired'} outcome
+ * @param {GatewayView} view
+ * @returns {Promise<boolean>} true if this call applied it
+ */
 async function applyOutcome(paymentId, outcome, view) {
   const session = await mongoose.startSession();
   try {
