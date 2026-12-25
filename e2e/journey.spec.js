@@ -20,7 +20,10 @@ test('merchant journey from signup to refund, accessible throughout', async ({ p
   await expect(watch.getByRole('status').filter({ hasText: 'Live' })).toBeVisible();
 
   // Create an order and a payment, then pay on the mock hosted checkout (opens in a new tab).
-  await page.getByRole('link', { name: 'Test checkout', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Test checkout', exact: true })
+    .click();
   await expectAccessible(page, 'test checkout');
   await page.getByLabel(/Amount/).fill('499');
   const popupPromise = context.waitForEvent('page');

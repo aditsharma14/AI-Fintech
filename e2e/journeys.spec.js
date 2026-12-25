@@ -40,7 +40,10 @@ test('onboarding: sign up, create an API key, call the API with it, revoke it', 
   request,
 }, info) => {
   await register(page, emailFor(info, 'key'), 'Key Stores');
-  await page.getByRole('link', { name: 'API keys', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'API keys', exact: true })
+    .click();
   await expect(page.getByRole('heading', { name: 'API keys' })).toBeVisible();
   await expectAccessible(page, 'api keys (empty)');
 

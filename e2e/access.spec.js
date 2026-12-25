@@ -210,7 +210,10 @@ test('orders, audit log, key scopes and rotation, and the required note on an ex
     .click();
   await expect(page.getByRole('heading', { name: 'Payments for this order' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'API keys', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'API keys', exact: true })
+    .click();
   await page.getByLabel('Key name').fill('scoped key');
   await page.getByLabel('refunds:create').check();
   await page.getByRole('button', { name: 'Create key' }).click();
