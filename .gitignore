@@ -27,3 +27,4 @@ reports/lighthouse/
 .mut-blocks.json
 ai/.coverage
 .art/
+e2e/walk.tmp/

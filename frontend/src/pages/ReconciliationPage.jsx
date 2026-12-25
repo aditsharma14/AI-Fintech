@@ -66,7 +66,10 @@ const labelOf = (e) =>
 function PaymentLink({ e }) {
   if (!e.paymentId) return null;
   return (
-    <Link className="text-info underline" to={`/payments/${e.paymentId}`}>
+    <Link
+      className="inline-flex min-h-6 items-center text-info underline"
+      to={`/payments/${e.paymentId}`}
+    >
       {`Payment ${e.paymentId.slice(-8)}`}
     </Link>
   );
