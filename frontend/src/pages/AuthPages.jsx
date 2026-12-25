@@ -17,7 +17,12 @@ const registerSchema = z.object({
   ...credentials,
 });
 
-/** @param {{ title: string, schema: import('zod').ZodType<any>, fields: [string, string, string][], onSubmit: (v: any) => Promise<unknown>, footer?: import('react').ReactNode }} props */
+/**
+ * @param
+ * {{ title: string, schema: import('zod').ZodType<any>, fields: [string, string, string][], onSubmit: (v: any) => Promise<unknown>,
+ *     footer?: import('react').ReactNode }}
+ * props
+ */
 function AuthForm({ title, schema, fields, onSubmit, footer }) {
   const navigate = useNavigate();
   const from = useLocation().state?.from;

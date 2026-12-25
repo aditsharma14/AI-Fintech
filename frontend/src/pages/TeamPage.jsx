@@ -17,6 +17,7 @@ import {
   buttonClass,
   inputClass,
 } from '../components/ui.jsx';
+import { route } from '../api/routes.js';
 
 /** The link an invitee opens, on this site, under its base path. @param {string} token */
 const inviteLink = (token) =>
@@ -81,7 +82,12 @@ function InviteForm({ onInvited }) {
   );
 }
 
-/** @param {{ team: { members: any[], invites: any[] }, me: string | undefined, onRemove: (m: any) => void, onRole: (id: string, role: string) => void, onRevoke: (id: string) => void }} props */
+/**
+ * @param
+ * {{ team: { members: any[], invites: any[] }, me: string | undefined, onRemove: (m: any) => void,
+ *     onRole: (id: string, role: string) => void, onRevoke: (id: string) => void }}
+ * props
+ */
 function Lists({ team, me, onRemove, onRole, onRevoke }) {
   return (
     <>
@@ -163,18 +169,20 @@ function TeamBody() {
   const refresh = () => client.invalidateQueries({ queryKey: ['team'] });
   const role = useMutation({
     mutationFn: (/** @type {{ id: string, role: string }} */ v) =>
-      mutate(`/team/members/${v.id}`, { role: v.role }, { method: 'PATCH' }),
+      mutate(route('/team/members/{id}', { id: v.id }), { role: v.role }, { method: 'PATCH' }),
     onSuccess: refresh,
   });
   const remove = useMutation({
-    mutationFn: (/** @type {string} */ id) => api(`/team/members/${id}`, { method: 'DELETE' }),
+    mutationFn: (/** @type {string} */ id) =>
+      api(route('/team/members/{id}', { id }), { method: 'DELETE' }),
     onSuccess: () => {
       setRemoving(null);
       refresh();
     },
   });
   const revoke = useMutation({
-    mutationFn: (/** @type {string} */ id) => api(`/team/invites/${id}`, { method: 'DELETE' }),
+    mutationFn: (/** @type {string} */ id) =>
+      api(route('/team/invites/{id}', { id }), { method: 'DELETE' }),
     onSuccess: refresh,
   });
   if (team.error) return <ErrorState error={team.error} onRetry={() => team.refetch()} />;

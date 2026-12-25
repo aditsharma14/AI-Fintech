@@ -1,4 +1,5 @@
-// Client for the live payment stream (F3): fetch-based SSE (EventSource cannot send an Authorization header), reconnect with capped exponential backoff, resume with Last-Event-ID.
+// Client for the live payment stream (F3): fetch-based SSE (EventSource cannot send an Authorization header), reconnect with capped
+// exponential backoff, resume with Last-Event-ID.
 
 /** @param {string} v */
 function parseJson(v) {
@@ -34,7 +35,11 @@ export function parseSse(rest, chunk) {
   return { frames, rest: tail };
 }
 
-/** Delay before retry number `attempt` (0-based): base * 2^attempt, capped, with jitter in [0.5, 1]. @param {number} attempt @param {{ base?: number, max?: number, random?: () => number }} [o] */
+/**
+ * Delay before retry number `attempt` (0-based): base * 2^attempt, capped, with jitter in [0.5, 1].
+ * @param {number} attempt
+ * @param {{ base?: number, max?: number, random?: () => number }} [o]
+ */
 export function backoffDelay(attempt, { base = 500, max = 30000, random = Math.random } = {}) {
   return Math.round(Math.min(max, base * 2 ** attempt) * (0.5 + random() / 2));
 }
@@ -47,7 +52,12 @@ const RETRYABLE = new Set([401, 408, 425, 429]);
 /** Not found or forbidden: reconnecting will not help. @param {number} status */
 const isFatal = (status) => status >= 400 && status < 500 && !RETRYABLE.has(status);
 
-/** @typedef {{ getToken: () => string | null, refresh?: () => Promise<unknown>, onEvent: (e: StreamEvent) => void, onState: (s: StreamState) => void, fetchImpl: typeof fetch, url: string }} Wiring */
+/**
+ * @typedef
+ * {{ getToken: () => string | null, refresh?: () => Promise<unknown>, onEvent: (e: StreamEvent) => void,
+ *     onState: (s: StreamState) => void, fetchImpl: typeof fetch, url: string }}
+ * Wiring
+ */
 /** @typedef {{ closed: boolean, lastId: string | undefined, attempt: number, connectedBefore: boolean, ctl: AbortController }} Session */
 
 /** @param {Wiring} w @param {Session} c @param {StreamState} s */
@@ -108,7 +118,11 @@ async function connectOnce(w, c) {
 }
 
 /**
- * @param {{ getToken: () => string | null, refresh?: () => Promise<unknown>, onEvent: (e: StreamEvent) => void, onState: (s: StreamState) => void, fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<void>, random?: () => number, url?: string }} o
+ * @param
+ *   {{ getToken: () => string | null, refresh?: () => Promise<unknown>, onEvent: (e: StreamEvent) => void,
+ *     onState: (s: StreamState) => void, fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<void>, random?: () => number,
+ *     url?: string }}
+ *   o
  */
 export function connectPaymentStream({
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),

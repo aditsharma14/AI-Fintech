@@ -13,6 +13,7 @@ import {
   buttonClass,
   inputClass,
 } from '../components/ui.jsx';
+import { route } from '../api/routes.js';
 
 /** @type {Record<string, string>} */
 const CAUSES = {
@@ -148,7 +149,7 @@ export function InvestigationsPage() {
   });
   const decide = useMutation({
     mutationFn: (/** @type {{ id: string, decision: string }} */ { id, decision }) =>
-      mutate(`/investigations/${id}/decision`, { decision }),
+      mutate(route('/investigations/{id}/decision', { id }), { decision }),
     onSuccess: refresh,
   });
   const items = list.data ?? [];

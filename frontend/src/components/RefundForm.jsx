@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { mutate } from '../api/client.js';
 import { formatPaise, rupeesToPaise } from '../lib/money.js';
 import { ErrorText, Field, buttonClass, inputClass } from './ui.jsx';
+import { route } from '../api/routes.js';
 
 /** @param {number} refundablePaise */
 const makeSchema = (refundablePaise) =>
@@ -25,7 +26,10 @@ const makeSchema = (refundablePaise) =>
     reason: z.string().max(200, 'Max 200 characters'),
   });
 
-/** @param {{ payment: { id: string, refundableAmount: number }, onDone?: () => void }} props `refundableAmount` is the server's figure: refunds in flight and disputes are already taken out. */
+/**
+ * @param {{ payment: { id: string, refundableAmount: number }, onDone?: () => void }} props `refundableAmount` is the server's figure:
+ * refunds in flight and disputes are already taken out.
+ */
 export function RefundForm({ payment, onDone }) {
   const refundable = payment.refundableAmount;
   const queryClient = useQueryClient();
@@ -38,7 +42,7 @@ export function RefundForm({ payment, onDone }) {
   const refund = useMutation({
     mutationFn: (/** @type {{ amount: string, reason: string }} */ values) =>
       mutate(
-        `/payments/${payment.id}/refunds`,
+        route('/payments/{id}/refunds', { id: payment.id }),
         {
           ...(values.amount ? { amount: rupeesToPaise(values.amount) } : {}),
           ...(values.reason ? { reason: values.reason } : {}),

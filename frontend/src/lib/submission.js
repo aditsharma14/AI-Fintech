@@ -1,4 +1,5 @@
-// One form submission, one request: a click while one is running is dropped, and a retry of the same thing carries the same Idempotency-Key.
+// One form submission, one request: a click while one is running is dropped, and a retry of the same thing carries the same
+// Idempotency-Key.
 import { useMemo, useRef } from 'react';
 
 /**

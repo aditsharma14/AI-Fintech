@@ -14,7 +14,12 @@ export function useNarrow() {
   return narrow;
 }
 
-/** @param {{ caption: string, columns: Array<{ key: string, header: string, render?: (row: any) => import('react').ReactNode }>, rows: any[], rowKey: (row: any) => string }} props */
+/**
+ * @param
+ * {{ caption: string, columns: Array<{ key: string, header: string, render?: (row: any) => import('react').ReactNode }>, rows: any[],
+ *     rowKey: (row: any) => string }}
+ * props
+ */
 export function Table({ caption, columns, rows, rowKey }) {
   const narrow = useNarrow();
   const cell = (

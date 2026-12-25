@@ -1,4 +1,5 @@
-// Live updates (F3): keeps one payment stream open while signed in, refreshes the cached payments and ledger when it reports a change, and shows its state.
+// Live updates (F3): keeps one payment stream open while signed in, refreshes the cached payments and ledger when it reports a change, and
+// shows its state.
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getAccessToken, refreshSession } from '../api/client.js';

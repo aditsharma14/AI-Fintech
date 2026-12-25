@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { mutate } from '../api/client.js';
 import { ErrorText, Field, buttonClass, inputClass } from './ui.jsx';
+import { route } from '../api/routes.js';
 
 const REASONS = [
   ['general', 'General'],
@@ -31,13 +32,14 @@ function useEvidencePack(paymentId) {
     },
   });
   const save = useMutation({
-    mutationFn: () => mutate(`/evidence-packs/${pack.id}`, { claims }, { method: 'PATCH' }),
+    mutationFn: () =>
+      mutate(route('/evidence-packs/{id}', { id: pack.id }), { claims }, { method: 'PATCH' }),
     onSuccess: adopt,
   });
   const exportPack = useMutation({
     mutationFn: async () => {
-      await mutate(`/evidence-packs/${pack.id}`, { claims }, { method: 'PATCH' });
-      return mutate(`/evidence-packs/${pack.id}/export`);
+      await mutate(route('/evidence-packs/{id}', { id: pack.id }), { claims }, { method: 'PATCH' });
+      return mutate(route('/evidence-packs/{id}/export', { id: pack.id }));
     },
     onSuccess: (p) => {
       adopt(p);
@@ -47,7 +49,10 @@ function useEvidencePack(paymentId) {
   return { reason, setReason, pack, claims, setClaims, markdown, draft, save, exportPack };
 }
 
-/** @param {{ claims: { text: string, cites: string[] }[], setClaims: (c: { text: string, cites: string[] }[]) => void, frozen: boolean }} props */
+/**
+ * @param {{ claims: { text: string, cites: string[] }[], setClaims: (c: { text: string, cites: string[] }[]) => void, frozen: boolean }}
+ * props
+ */
 function ClaimList({ claims, setClaims, frozen }) {
   return (
     <ol className="space-y-3">
@@ -105,7 +110,13 @@ function ExportedMarkdown({ markdown, paymentId }) {
   );
 }
 
-/** The drafted claims with their actions. @param {{ pack: any, claims: { text: string, cites: string[] }[], setClaims: (c: { text: string, cites: string[] }[]) => void, frozen: boolean, save: { isPending: boolean, mutate: () => void }, exportPack: { isPending: boolean, mutate: () => void } }} props */
+/**
+ * The drafted claims with their actions.
+ * @param
+ * {{ pack: any, claims: { text: string, cites: string[] }[], setClaims: (c: { text: string, cites: string[] }[]) => void,
+ *     frozen: boolean, save: { isPending: boolean, mutate: () => void }, exportPack: { isPending: boolean, mutate: () => void } }}
+ * props
+ */
 function PackEditor({ pack, claims, setClaims, frozen, save, exportPack }) {
   return (
     <div className="space-y-3">

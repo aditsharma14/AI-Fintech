@@ -1,7 +1,8 @@
-// Disputes (read-only): the list with what each one holds, and one dispute with its payment's amounts. Opened and closed by the gateway only.
+// Disputes (read-only): the list with what each one holds, and one dispute with its payment's amounts. Opened and closed by the gateway
+// only.
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { api, apiList } from '../api/client.js';
+import { apiList } from '../api/client.js';
 import { formatPaise } from '../lib/money.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -12,6 +13,7 @@ import {
   Page,
   ResponsiveTable,
 } from '../components/ui.jsx';
+import { read } from '../api/routes.js';
 
 const MEANING = {
   opened: 'Open: the amount is held out of your balance until the gateway decides.',
@@ -88,7 +90,10 @@ export function DisputesPage() {
 
 export function DisputeDetailPage() {
   const { id } = useParams();
-  const q = useQuery({ queryKey: ['dispute', id], queryFn: () => api(`/disputes/${id}`) });
+  const q = useQuery({
+    queryKey: ['dispute', id],
+    queryFn: () => read('GET /disputes/{id}', { id }),
+  });
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   if (q.isPending) return <Loading label="Loading dispute…" />;
   const d = q.data;

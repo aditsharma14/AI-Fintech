@@ -2,13 +2,13 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { EvidencePack } from '../components/EvidencePack.jsx';
 import { RefundForm } from '../components/RefundForm.jsx';
 import { Badge, ErrorState, Loading, Page, buttonClass } from '../components/ui.jsx';
 import { formatDateTime } from '../lib/format.js';
 import { formatPaise } from '../lib/money.js';
+import { read } from '../api/routes.js';
 
 /** @param {{ p: any }} props */
 function Summary({ p }) {
@@ -166,7 +166,7 @@ export function PaymentDetailPage() {
     error,
     isPending,
     refetch,
-  } = useQuery({ queryKey: ['payment', id], queryFn: () => api(`/payments/${id}`) });
+  } = useQuery({ queryKey: ['payment', id], queryFn: () => read('GET /payments/{id}', { id }) });
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (isPending) return <Loading label="Loading payment…" />;
   const refundable = p.status === 'captured' || p.status === 'partially_refunded';

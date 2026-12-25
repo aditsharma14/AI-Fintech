@@ -7,7 +7,12 @@ const VARIANTS = {
 };
 const SIZES = { sm: 'px-2 py-1 text-xs', md: 'px-3 py-1.5 text-sm' };
 
-/** @param {import('react').ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANTS, size?: keyof typeof SIZES, loading?: boolean }} props */
+/**
+ * @param
+ * {import('react').ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANTS, size?: keyof typeof SIZES,
+ *     loading?: boolean }}
+ * props
+ */
 export function Button({
   variant = 'primary',
   size = 'md',

@@ -18,6 +18,7 @@ import {
   Page,
   ResponsiveTable,
 } from '../components/ui.jsx';
+import { route } from '../api/routes.js';
 
 const REASONS = {
   missing_in_settlement: 'In our ledger, missing from the gateway file',
@@ -52,7 +53,10 @@ const money = (
   /** @type {string | null | undefined} */ currency,
 ) => (v === null ? '-' : currency ? `${formatPaise(v)} ${currency}` : formatPaise(v));
 
-/** What the review is about, in words: a refund by the gateway's id, a held capture, a dispute event; anything else by its key. @param {any} e */
+/**
+ * What the review is about, in words: a refund by the gateway's id, a held capture, a dispute event; anything else by its key.
+ * @param {any} e
+ */
 const labelOf = (e) =>
   e.reason.startsWith('refund_')
     ? `refund ${e.gatewayRef ?? 'with no gateway id'}`
@@ -82,6 +86,9 @@ function Figures({ e }) {
     <ul className="mb-2 text-sm">
       {e.expected !== null && <li>{`${asked} ${money(e.expected, e.expectedCurrency)}`}</li>}
       {e.actual !== null && <li>{`The gateway reported ${money(e.actual, e.actualCurrency)}`}</li>}
+      {typeof e.refundable === 'number' && (
+        <li>{`Still refundable on this payment: ${money(e.refundable, e.refundableCurrency ?? 'INR')}`}</li>
+      )}
     </ul>
   );
 }
@@ -152,7 +159,7 @@ function ResolveDialog({ target, onClose, onDone }) {
   const resolve = useMutation({
     mutationFn: () => {
       const body = { note: note.trim(), ...(choices ? { outcome } : {}) };
-      return mutate(`/reconciliation/exceptions/${target.id}/resolve`, body, {
+      return mutate(route('/reconciliation/exceptions/{id}/resolve', { id: target.id }), body, {
         key: sub.keyFor({ id: target.id, ...body }),
       });
     },

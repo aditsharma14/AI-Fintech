@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useSubmission } from '../lib/submission.js';
-import { api, apiList, mutate } from '../api/client.js';
+import { apiList, mutate } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { formatPaise, rupeesToPaise } from '../lib/money.js';
 import { formatDateTime } from '../lib/format.js';
@@ -19,6 +19,7 @@ import {
   buttonClass,
   inputClass,
 } from '../components/ui.jsx';
+import { read } from '../api/routes.js';
 
 function CreateOrder() {
   const client = useQueryClient();
@@ -138,7 +139,10 @@ export function OrdersPage() {
 
 export function OrderDetailPage() {
   const { id } = useParams();
-  const order = useQuery({ queryKey: ['order', id], queryFn: () => api(`/orders/${id}`) });
+  const order = useQuery({
+    queryKey: ['order', id],
+    queryFn: () => read('GET /orders/{id}', { id }),
+  });
   const payments = useQuery({
     queryKey: ['order-payments', id],
     queryFn: () => apiList(`/payments?orderId=${id}&limit=20`),

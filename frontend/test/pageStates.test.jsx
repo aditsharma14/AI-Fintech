@@ -123,11 +123,11 @@ describe('Payment detail page', () => {
   });
   it('announces loading, and shows an error with retry', async () => {
     fetch.mockReturnValueOnce(new Promise(() => {}));
-    const { unmount } = renderPage(<PaymentDetailPage />, '/payments/abc');
+    const { unmount } = renderPage(<PaymentDetailPage />, '/payments/000000000000000000000abc');
     expect(screen.getByRole('status')).toBeInTheDocument();
     unmount();
     fetch.mockResolvedValue(failure);
-    renderPage(<PaymentDetailPage />, '/payments/abc');
+    renderPage(<PaymentDetailPage />, '/payments/000000000000000000000abc');
     expect(await screen.findByRole('alert')).toHaveTextContent('Server is unhappy');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });

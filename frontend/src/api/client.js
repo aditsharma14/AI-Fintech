@@ -33,7 +33,11 @@ function buildHeaders(init) {
   return headers;
 }
 
-/** After too many attempts the server says how long to wait (Retry-After); say it in words. @param {Response} res @returns {string | null} */
+/**
+ * After too many attempts the server says how long to wait (Retry-After); say it in words.
+ * @param {Response} res
+ * @returns {string | null}
+ */
 function waitMessage(res) {
   const seconds = Number(res.headers?.get('retry-after'));
   if (res.status !== 429 || !Number.isFinite(seconds) || seconds <= 0) return null;

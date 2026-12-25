@@ -18,7 +18,8 @@ export function Page({ title, actions, children }) {
 }
 
 /**
- * The error of a failed action. When the submit button was disabled while it ran, the browser dropped focus on the page; the error takes it,
+ * The error of a failed action. When the submit button was disabled while it ran, the browser dropped focus on the page; the error takes
+ * it,
  * so a keyboard or screen-reader user lands on what went wrong. Focus anywhere else is left alone.
  * @param {{ error?: { message?: string } | null }} props
  */
@@ -42,7 +43,10 @@ export const buttonClass =
 
 /**
  * A labelled control: the label is tied by id, hint and error by aria-describedby, and the error is announced.
- * @param {{ label: string, hint?: string, error?: string, children: (p: { id: string, 'aria-describedby'?: string, 'aria-invalid'?: true }) => import('react').ReactNode }} props
+ * @param
+ *   {{ label: string, hint?: string, error?: string,
+ *     children: (p: { id: string, 'aria-describedby'?: string, 'aria-invalid'?: true }) => import('react').ReactNode }}
+ *   props
  */
 export function Field({ label, hint, error, children }) {
   const id = useId();

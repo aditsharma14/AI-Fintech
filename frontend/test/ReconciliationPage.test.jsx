@@ -9,7 +9,7 @@ vi.mock('../src/auth/AuthContext.jsx', () => ({
 import { ReconciliationPage } from '../src/pages/ReconciliationPage.jsx';
 
 const ex = {
-  id: 'e1',
+  id: '0000000000000000000000e1',
   gateway: 'swiftpay',
   date: '2026-12-02',
   reason: 'amount_mismatch',
@@ -63,7 +63,7 @@ describe('ReconciliationPage', () => {
     await userEvent.click(submit);
     await waitFor(() => {
       const call = fetchMock.mock.calls.find((c) =>
-        String(c[0]).endsWith('/reconciliation/exceptions/e1/resolve'),
+        String(c[0]).endsWith('/reconciliation/exceptions/0000000000000000000000e1/resolve'),
       );
       expect(JSON.parse(call?.[1]?.body)).toEqual({ note: 'checked against the bank file' });
     });

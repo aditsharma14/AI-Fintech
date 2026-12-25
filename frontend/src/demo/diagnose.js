@@ -1,6 +1,11 @@
 // The demo's stand-in for the investigation agent: a fixed rule per situation, same report shape as the live one.
 
-/** @typedef {{ rootCause: string, summary: string, evidence: string[], proposal: { action: string, targetId: string | null, reason: string }, status: string }} Verdict */
+/**
+ * @typedef
+ * {{ rootCause: string, summary: string, evidence: string[], proposal: { action: string, targetId: string | null, reason: string },
+ *     status: string }}
+ * Verdict
+ */
 
 const NO_ACTION = { action: 'none', targetId: null, reason: '' };
 

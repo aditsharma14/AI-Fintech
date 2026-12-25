@@ -11,7 +11,7 @@ const reply = (data, meta = { nextCursor: null }) => ({
   json: async () => ({ success: true, data, error: null, meta }),
 });
 const dispute = {
-  id: 'd1',
+  id: '0000000000000000000000d1',
   paymentId: 'p1',
   gateway: 'swiftpay',
   gatewayDisputeId: 'dp_1',
@@ -68,7 +68,7 @@ describe('Dispute detail', () => {
         }),
       ),
     );
-    view(<DisputeDetailPage />, '/disputes/d1');
+    view(<DisputeDetailPage />, '/disputes/0000000000000000000000d1');
     expect(await screen.findByText(/held out of your balance/)).toBeInTheDocument();
     expect(screen.getByText('Still refundable').nextSibling).toHaveTextContent('₹600.00');
     expect(screen.queryByRole('button')).toBeNull();

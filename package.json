@@ -7,6 +7,7 @@
   },
   "type": "module",
   "scripts": {
+    "gen:api-types": "node scripts/gen-api-types.mjs",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.frontend.json",
     "format": "prettier --write .",

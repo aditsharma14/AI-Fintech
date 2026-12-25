@@ -1,4 +1,5 @@
-// Demo data (F6): one merchant with payments in every interesting state, postings that follow docs/ledger-postings.md, and a few incidents to explore.
+// Demo data (F6): one merchant with payments in every interesting state, postings that follow docs/ledger-postings.md, and a few incidents
+// to explore.
 // Demo-only module: it must never appear in a normal build (CI checks the bundle).
 
 let counter = 0;
@@ -23,7 +24,12 @@ const PAID = ['captured', 'partially_refunded', 'refunded'];
 
 /** @typedef {{ db: any, now: number }} Seed */
 
-/** A balanced posting, newest first. @param {Seed} s @param {{ reference: string, key: string, at: number }} head @param {[string,'debit'|'credit',number][]} lines */
+/**
+ * A balanced posting, newest first.
+ * @param {Seed} s
+ * @param {{ reference: string, key: string, at: number }} head
+ * @param {[string,'debit'|'credit',number][]} lines
+ */
 function entry({ db }, { reference, key, at }, lines) {
   db.entries.unshift({
     id: oid(),
@@ -105,7 +111,13 @@ function seedPayment(order, status, i, created) {
   };
 }
 
-/** Moves a seeded payment to its final state, with the postings a captured one has. @param {Seed} s @param {any} p @param {string} status @param {number} created */
+/**
+ * Moves a seeded payment to its final state, with the postings a captured one has.
+ * @param {Seed} s
+ * @param {any} p
+ * @param {string} status
+ * @param {number} created
+ */
 function settleSeeded(s, p, status, created) {
   const at = created + 2 * MIN;
   if (PAID.includes(status)) {
@@ -132,7 +144,12 @@ function seedPayments(s) {
   });
 }
 
-/** A refund with its reserve (and, once processed, settle) postings. @param {Seed} s @param {any} p @param {{ amount: number, status: string, reason: string | null }} spec */
+/**
+ * A refund with its reserve (and, once processed, settle) postings.
+ * @param {Seed} s
+ * @param {any} p
+ * @param {{ amount: number, status: string, reason: string | null }} spec
+ */
 function refundOn(s, p, { amount, status, reason }) {
   const r = {
     id: oid(),

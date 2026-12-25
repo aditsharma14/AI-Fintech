@@ -17,7 +17,7 @@ const reply = (data) => ({
   json: async () => ({ success: true, data, error: null, meta: {} }),
 });
 const exception = (reason) => ({
-  id: 'e1',
+  id: '0000000000000000000000e1',
   gateway: 'swiftpay',
   date: '2026-12-02',
   reason,

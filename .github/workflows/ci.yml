@@ -20,6 +20,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run format:check
+      - run: node scripts/gen-api-types.mjs --check
       - name: Every alert has a runbook (scripts/check-runbooks.mjs)
         run: node scripts/check-runbooks.mjs
       - name: Docs links resolve (scripts/check-doc-links.mjs)

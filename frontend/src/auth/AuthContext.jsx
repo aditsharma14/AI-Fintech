@@ -3,7 +3,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api, refreshSession, setAccessToken, setOnAuthLost } from '../api/client.js';
 
 const AuthContext = createContext(
-  /** @type {{ user: {id: string, email: string, role: string} | null, loading: boolean, expired: boolean, login: (body: object) => Promise<void>, register: (body: object) => Promise<void>, adopt: (data: { accessToken: string, user: any }) => void, logout: () => Promise<void>, canWrite: boolean } | null} */ (
+  /** @type {{ user: {id: string, email: string, role: string} | null, loading: boolean, expired: boolean,
+login: (body: object) => Promise<void>, register: (body: object) => Promise<void>,
+adopt: (data: { accessToken: string, user: any }) => void, logout: () => Promise<void>, canWrite: boolean } | null} */ (
     null
   ),
 );

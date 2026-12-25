@@ -1,4 +1,4 @@
-// What the screens say while a payment waits for a person, and what they do when a page cannot load (audit round 6, batch B: R1, R2, S1, R5, R3).
+// What the screens say while a payment waits for a person, and what they do when a page cannot load.
 import { lazy, Suspense } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';

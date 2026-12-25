@@ -7,7 +7,7 @@ import { RefundForm } from '../src/components/RefundForm.jsx';
 
 // The server says what is refundable; the form must not recompute it.
 const payment = {
-  id: 'pay1',
+  id: '000000000000000000000ea1',
   amount: 100000,
   refundedAmount: 20000,
   refundableAmount: 80000,
@@ -60,7 +60,7 @@ describe('RefundForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Refund' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const [url, init] = lastCall();
-    expect(url).toBe('/api/v1/payments/pay1/refunds');
+    expect(url).toBe('/api/v1/payments/000000000000000000000ea1/refunds');
     expect(JSON.parse(init.body)).toEqual({ amount: 25050, reason: 'damaged' });
     expect(new Headers(init.headers).get('idempotency-key')).toMatch(/^[0-9a-f-]{36}$/);
     expect(await screen.findByText(/Refund accepted/)).toBeInTheDocument();

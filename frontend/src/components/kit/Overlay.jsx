@@ -1,10 +1,16 @@
-// Shared modal behaviour for Dialog and Drawer (F1): named by its title, focus moves in and is trapped, Escape closes (unless the dialog holds something that cannot be shown again), focus returns to the opener.
+// Shared modal behaviour for Dialog and Drawer (F1): named by its title, focus moves in and is trapped, Escape closes (unless the dialog
+// holds something that cannot be shown again), focus returns to the opener.
 import { useEffect, useId, useRef } from 'react';
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-/** @param {{ open: boolean, title: string, onClose: () => void, children: import('react').ReactNode, wrapperClass: string, panelClass: string, dismissible?: boolean }} props */
+/**
+ * @param
+ * {{ open: boolean, title: string, onClose: () => void, children: import('react').ReactNode, wrapperClass: string, panelClass: string,
+ *     dismissible?: boolean }}
+ * props
+ */
 export function Overlay({
   open,
   title,

@@ -1,4 +1,4 @@
-// One request per form submission, secrets that cannot be lost by a stray key or click, a session that ends without losing the page, and actions a role cannot take (audit round 6, batch C: R4, R16, R6, R7, R8).
+// One request per form submission, secrets that cannot be lost by a stray key or click, a session that ends without losing the page, and actions a role cannot take.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

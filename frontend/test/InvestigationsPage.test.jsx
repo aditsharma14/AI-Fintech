@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { InvestigationsPage } from '../src/pages/InvestigationsPage.jsx';
 
 const inv = {
-  id: 'i1',
+  id: '0000000000000000000000a1',
   subjectType: 'payment',
   subjectId: 'p1',
   paymentId: 'p1',
@@ -82,7 +82,9 @@ describe('InvestigationsPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await waitFor(() =>
       expect(
-        fetchMock.mock.calls.some((c) => String(c[0]).endsWith('/investigations/i1/decision')),
+        fetchMock.mock.calls.some((c) =>
+          String(c[0]).endsWith('/investigations/0000000000000000000000a1/decision'),
+        ),
       ).toBe(true),
     );
     const call = fetchMock.mock.calls.find((c) => String(c[0]).endsWith('/decision'));

@@ -14,6 +14,7 @@ import {
   buttonClass,
   inputClass,
 } from '../components/ui.jsx';
+import { read, route } from '../api/routes.js';
 
 function EndpointForm() {
   const { canWrite } = useAuth();
@@ -72,7 +73,7 @@ function EndpointForm() {
 function Attempts({ id }) {
   const { data } = useQuery({
     queryKey: ['delivery', id],
-    queryFn: () => api(`/webhook-deliveries/${id}`),
+    queryFn: () => read('GET /webhook-deliveries/{id}', { id }),
   });
   if (!data) return null;
   return (
@@ -101,7 +102,8 @@ export function DeliveriesPage() {
     getNextPageParam: (last) => last.nextCursor,
   });
   const redeliver = useMutation({
-    mutationFn: (id) => mutate(`/webhook-deliveries/${id}/redeliver`),
+    mutationFn: (/** @type {string} */ id) =>
+      mutate(route('/webhook-deliveries/{id}/redeliver', { id })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['deliveries'] }),
   });
   return (

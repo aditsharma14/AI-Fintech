@@ -26,7 +26,10 @@ const STATUSES = [
 ];
 const GATEWAYS = ['swiftpay', 'flakypay', 'upislow'];
 
-/** What an empty list says: about the filters when some are set, otherwise where a first payment comes from. @param {{ filtered: boolean }} props */
+/**
+ * What an empty list says: about the filters when some are set, otherwise where a first payment comes from.
+ * @param {{ filtered: boolean }} props
+ */
 function NoPayments({ filtered }) {
   if (filtered)
     return (

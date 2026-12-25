@@ -1,9 +1,13 @@
-// Demo API (F6): an in-memory stand-in for /api/v1 that answers with the same envelopes as the real one. Pure (no MSW, no DOM), so it can be tested and checked against the OpenAPI spec.
+// Demo API (F6): an in-memory stand-in for /api/v1 that answers with the same envelopes as the real one. Pure (no MSW, no DOM), so it can
+// be tested and checked against the OpenAPI spec.
 import { createSeed } from './seed.js';
 import * as h from './handlers.js';
 import { fail, ok } from './http.js';
 
-/** Canned Copilot answers: real chunk ids from docs/, matched by keywords. The live service retrieves; the demo cannot run a model in the browser. */
+/**
+ * Canned Copilot answers: real chunk ids from docs/, matched by keywords. The live service retrieves; the demo cannot run a model in the
+ * browser.
+ */
 const FAQ = [
   {
     words: ['stuck', 'refund'],

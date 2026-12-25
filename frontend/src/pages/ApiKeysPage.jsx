@@ -16,6 +16,7 @@ import {
   buttonClass,
   inputClass,
 } from '../components/ui.jsx';
+import { route } from '../api/routes.js';
 
 /** What a key can be limited to; the backend's KEY_SCOPES (a test keeps the two equal). */
 export const KEY_SCOPES = [
@@ -34,7 +35,12 @@ const OVERLAPS = /** @type {const} */ ([
   [604800, 'Keep the old key for 7 days'],
 ]);
 
-/** @param {{ target: any, overlap: number, setOverlap: (n: number) => void, rotate: { mutate: () => void, isPending: boolean, error: any }, onClose: () => void }} props */
+/**
+ * @param
+ * {{ target: any, overlap: number, setOverlap: (n: number) => void, rotate: { mutate: () => void, isPending: boolean, error: any },
+ *     onClose: () => void }}
+ * props
+ */
 function RotateDialog({ target, overlap, setOverlap, rotate, onClose }) {
   return (
     <Dialog open={target !== null} title={`Rotate ${target?.name ?? ''}`} onClose={onClose}>
@@ -94,7 +100,8 @@ export function ApiKeysPage() {
     },
   });
   const rotate = useMutation({
-    mutationFn: () => mutate(`/api-keys/${rotating.id}/rotate`, { overlapSeconds: overlap }),
+    mutationFn: () =>
+      mutate(route('/api-keys/{id}/rotate', { id: rotating.id }), { overlapSeconds: overlap }),
     onSuccess: (k) => {
       setRotating(null);
       setSecret(k.secret);
@@ -102,7 +109,8 @@ export function ApiKeysPage() {
     },
   });
   const revoke = useMutation({
-    mutationFn: (id) => api(`/api-keys/${id}`, { method: 'DELETE' }),
+    mutationFn: (/** @type {string} */ id) =>
+      api(route('/api-keys/{id}', { id }), { method: 'DELETE' }),
     onSuccess: refresh,
   });
   const isOwner = user?.role === 'owner';

@@ -57,7 +57,7 @@ describe('TestCheckoutPage', () => {
       vi.fn(async (url, init) => {
         calls.push([String(url), JSON.parse(init.body)]);
         return String(url).endsWith('/orders')
-          ? reply({ id: 'o1' }, 201)
+          ? reply({ id: '0000000000000000000000b1' }, 201)
           : reply({ status: 'pending', checkoutUrl: 'http://gw.test/checkout/1' }, 201);
       }),
     );
@@ -66,7 +66,7 @@ describe('TestCheckoutPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /Create order/ }));
     expect(await screen.findByRole('status')).toHaveTextContent('Payment created: pending');
     expect(calls[0][1]).toEqual({ amount: 49900 });
-    expect(calls[1][0]).toContain('/orders/o1/payments');
+    expect(calls[1][0]).toContain('/orders/0000000000000000000000b1/payments');
     expect(calls[1][1]).toEqual({ gateway: 'flakypay' });
     expect(window.open).toHaveBeenCalledWith('http://gw.test/checkout/1', '_blank', 'noopener');
   });

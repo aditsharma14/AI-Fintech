@@ -1,4 +1,4 @@
-// The small things a person trips on: focus after a failed submit, focus rings, tap targets, the wait after too many attempts, a first-run hint, the skip link (audit round 6, batch D: R10 to R14, S2).
+// The small things a person trips on: focus after a failed submit, focus rings, tap targets, the wait after too many attempts, a first-run hint, the skip link.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

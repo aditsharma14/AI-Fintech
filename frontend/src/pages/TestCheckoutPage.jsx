@@ -7,6 +7,7 @@ import { mutate } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { rupeesToPaise } from '../lib/money.js';
 import { ErrorText, Field, Page, buttonClass, inputClass } from '../components/ui.jsx';
+import { route } from '../api/routes.js';
 
 const schema = z.object({
   amount: z
@@ -30,7 +31,7 @@ export function TestCheckoutPage() {
       /** @type {{ amount: string, gateway: 'swiftpay' | 'flakypay' | 'upislow' }} */ v,
     ) => {
       const order = await mutate('/orders', { amount: rupeesToPaise(v.amount) });
-      return mutate(`/orders/${order.id}/payments`, { gateway: v.gateway });
+      return mutate(route('/orders/{id}/payments', { id: order.id }), { gateway: v.gateway });
     },
     onSuccess: (payment) => window.open(payment.checkoutUrl, '_blank', 'noopener'),
   });
