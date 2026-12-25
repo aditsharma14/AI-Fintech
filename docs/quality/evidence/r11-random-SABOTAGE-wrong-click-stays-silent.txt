@@ -1,0 +1,50 @@
+﻿
+ RUN  v5.1.2 C:/MyCode/AI-Fintech/backend
+
+ ❯ test/randomHistories.test.js (1 test | 1 failed) 121587ms
+   ❯ random refund histories (seed 7000, 300 histories) (1)
+     × the books agree with the gateway, or a review is open for every difference 120797ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/randomHistories.test.js > random refund histories (seed 7000, 300 histories) > the books agree with the 
+gateway, or a review is open for every difference
+AssertionError: HISTORY_SEED=7027 HISTORIES=1
+payment 0: the gateway made gwx_7027_1 (5000 INR) and told us: not booked at those figures, and no review is open
+trace:
+  seed=7027
+  event payment.captured
+  event payment.captured
+  the gateway makes gwx_7027_1 5000 INR outside the app
+  event refund.processed gwx_7027_1 5000 INR ref=?
+  a person resolves refund_unknown rf_9e31f98e-2b71-4f97-bb0e-40af078d874a:gwx_7027_1:6b2e40035329e56c2f56de8e with 
+not_refunded
+    -> 200 
+  the gateway reports gwx_7027_1 again after the mistaken answer
+  event refund.processed gwx_7027_1 5000 INR ref=rf_9e31f98e-2b71-4f97-bb0e-40af078d874a
+  we ask a refund of 80000 (timeout_before_processing)
+  the gateway really refunds 77146 INR for 6b2e40035329e56c2f56dea9
+  the gateway makes gwx_7027_2 15000 INR outside the app
+  event refund.processed gwx_7027_2 15000 INR ref=?
+  the gateway makes gwx_7027_3 1000 INR outside the app
+  event refund.processed gwx_7027_3 1000 INR ref=?
+  we ask a refund of 20000 (ok)
+  the resolver runs
+  a person resolves refund_mismatch 6b2e40035329e56c2f56dea9 with book_gateway_amount
+    -> 200 
+  a person resolves refund_unknown rf_c29d7a8f-a961-4d8a-bcc8-1ca5c991b296:gwx_7027_3:6b2e40035329e56c2f56de8e with 
+book_external_refund
+    -> 200 
+  a person resolves refund_unknown rf_4a397184-c5a3-4411-aa34-1448c97b3b57:gwx_7027_2:6b2e40035329e56c2f56de8e with 
+book_external_refund
+    -> 409 REFUND_NO_CAPACITY
+  a person resolves refund_unknown rf_4a397184-c5a3-4411-aa34-1448c97b3b57:gwx_7027_2:6b2e40035329e56c2f56de8e with 
+recorded_elsewhere
+    -> 200 
+  the resolver runs
+  the resolver runs
+
+HISTORY_SEED=7056 HISTORIES=1
+payment 0: the gateway made gwx_7056_1 (1000 INR) and told us: not booked at those figures, and no review is open
+trace:
+  seed=7056

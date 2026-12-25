@@ -1,4 +1,4 @@
-// Seeded random histories of refunds against an independent record of the gateway: whatever the gateway moved and told us about must be booked at its own figures or have a review open (audit round 5, item 3; extended in round 6: two payments per merchant, disputes, outside events that carry the id of one of OUR refunds, and the resolver running after a person decides).
+// Seeded random histories of refunds against an independent record of the gateway: whatever the gateway moved and told us about must be booked at its own figures or have a review open.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -340,6 +340,24 @@ class History {
     }
   }
 
+  /**
+   * A person closes a review of a refund the gateway really made as "not refunded" by mistake, and the gateway reports it again (a new event id):
+   * a report that contradicts the answer must open a review again.
+   */
+  async wrongClick() {
+    const open = await ReconException.find({
+      merchantId: this.m.merchantId,
+      status: 'open',
+      reason: { $in: ['refund_unknown', 'refund_repeated', 'refund_after_release'] },
+    });
+    const ex = open.find((e) => this.made.some((g) => g.id === e.gatewayRef));
+    const g = this.made.find((x) => x.id === ex?.gatewayRef);
+    if (!ex || !g) return;
+    if ((await this.resolveWith(ex, 'not_refunded')) !== 200) return;
+    this.say(`the gateway reports ${g.id} again after the mistaken answer`);
+    await this.deliver(g, ex.reference.split(':')[0]);
+  }
+
   async noise() {
     this.say('event payment.failed (noise)');
     await this.hook('payment.failed');
@@ -354,6 +372,7 @@ class History {
       [3, () => this.resolver()],
       [3, () => this.human()],
       [1, () => this.noise()],
+      [2, () => this.wrongClick()],
       [2, () => this.ourIdUnknownRef()],
       [1, () => this.collide()],
       [1, () => this.dispute()],
@@ -442,7 +461,7 @@ class History {
   }
 
   /**
-   * Every refund the gateway made and we were told of is booked exactly, or has a review open, or a person recorded it as handled elsewhere.
+   * Every refund the gateway made and we were told of is booked exactly, or has a review open, or a person recorded it as handled elsewhere for those exact figures.
    * @param {any[]} refunds @param {any[]} exs
    */
   toldProblems(refunds, exs) {
@@ -455,7 +474,17 @@ class History {
       const names = (/** @type {any} */ e) =>
         e.gatewayRef === g.id || (g.ours && e.reference === g.ours);
       const open = exs.some((e) => e.status === 'open' && names(e));
-      if (!exact && !open && !g.decided)
+      const recorded = exs
+        .flatMap((e) => [e, ...(e.earlier ?? [])])
+        .some(
+          (e) =>
+            (e.status === undefined || e.status === 'resolved') &&
+            e.outcome === 'recorded_elsewhere' &&
+            e.gatewayRef === g.id &&
+            e.actual === g.amount &&
+            e.actualCurrency === g.currency,
+        );
+      if (!exact && !open && !recorded)
         out.push(
           `the gateway made ${g.id} (${g.amount} ${g.currency}) and told us: not booked at those figures, and no review is open`,
         );
