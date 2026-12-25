@@ -33,16 +33,28 @@ function buildHeaders(init) {
   return headers;
 }
 
+/** After too many attempts the server says how long to wait (Retry-After); say it in words. @param {Response} res @returns {string | null} */
+function waitMessage(res) {
+  const seconds = Number(res.headers?.get('retry-after'));
+  if (res.status !== 429 || !Number.isFinite(seconds) || seconds <= 0) return null;
+  const minutes = Math.round(seconds / 60);
+  const wait =
+    seconds < 60 ? `${Math.ceil(seconds)} seconds` : `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  return `Too many attempts. Try again in about ${wait}.`;
+}
+
+/** What a failed answer says: the wait when the server named one, else its own words. @param {Response} res @param {any} body */
+const failureOf = (res, body) =>
+  new ApiError(
+    res.status,
+    body?.error?.code ?? 'UNKNOWN',
+    waitMessage(res) ?? body?.error?.message ?? 'Request failed',
+  );
+
 /** @param {Response} res @returns {Promise<any>} */
 async function readEnvelope(res) {
   const body = await res.json().catch(() => null);
-  if (!res.ok || !body?.success) {
-    throw new ApiError(
-      res.status,
-      body?.error?.code ?? 'UNKNOWN',
-      body?.error?.message ?? 'Request failed',
-    );
-  }
+  if (!res.ok || !body?.success) throw failureOf(res, body);
   return body;
 }
 

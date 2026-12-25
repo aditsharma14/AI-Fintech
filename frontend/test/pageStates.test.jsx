@@ -39,7 +39,7 @@ const pages = [
     name: 'Payments',
     element: () => <PaymentsPage />,
     empty: () => ok([]),
-    text: /No payments found/,
+    text: /No payments yet/,
   },
   {
     name: 'Ledger',

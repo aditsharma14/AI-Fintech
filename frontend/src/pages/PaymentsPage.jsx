@@ -26,6 +26,33 @@ const STATUSES = [
 ];
 const GATEWAYS = ['swiftpay', 'flakypay', 'upislow'];
 
+/** What an empty list says: about the filters when some are set, otherwise where a first payment comes from. @param {{ filtered: boolean }} props */
+function NoPayments({ filtered }) {
+  if (filtered)
+    return (
+      <EmptyState
+        title="No payments found."
+        hint="Try clearing the filters, or create a payment from an order."
+      />
+    );
+  return (
+    <EmptyState
+      title="No payments yet."
+      hint="Make a test payment, or call the API with a key."
+      action={
+        <span className="flex justify-center gap-4">
+          <Link className="underline" to="/checkout">
+            Test checkout
+          </Link>
+          <Link className="underline" to="/api-keys">
+            API keys
+          </Link>
+        </span>
+      }
+    />
+  );
+}
+
 /** Builds the query string; empty filters are omitted because the API rejects unknown or empty params. */
 /** @param {Record<string, string>} filters @param {string | null} cursor */
 export function buildQuery(filters, cursor) {
@@ -89,7 +116,7 @@ export function PaymentsPage() {
           <input
             aria-label="From"
             type="date"
-            className={inputClass}
+            className={`${inputClass} focus-ring`}
             value={filters.from}
             onChange={set('from')}
           />
@@ -99,7 +126,7 @@ export function PaymentsPage() {
           <input
             aria-label="To"
             type="date"
-            className={inputClass}
+            className={`${inputClass} focus-ring`}
             value={filters.to}
             onChange={set('to')}
           />
@@ -110,10 +137,7 @@ export function PaymentsPage() {
       ) : query.isPending ? (
         <Loading label="Loading payments…" />
       ) : rows.length === 0 ? (
-        <EmptyState
-          title="No payments found."
-          hint="Try clearing the filters, or create a payment from an order."
-        />
+        <NoPayments filtered={Object.values(filters).some(Boolean)} />
       ) : (
         <ResponsiveTable
           caption="Payments"
@@ -124,7 +148,10 @@ export function PaymentsPage() {
               key: 'id',
               header: 'Payment',
               render: (p) => (
-                <Link className="underline" to={`/payments/${p.id}`}>
+                <Link
+                  className="inline-flex min-h-6 min-w-6 items-center underline"
+                  to={`/payments/${p.id}`}
+                >
                   {p.id.slice(-8)}
                 </Link>
               ),

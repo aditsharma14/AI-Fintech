@@ -37,6 +37,7 @@ export function Layout() {
       <SessionEnded />
       <a
         href="#main"
+        onClick={() => document.getElementById('main')?.focus()}
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-20 focus:rounded focus:bg-surface focus:p-2"
       >
         Skip to content
@@ -79,7 +80,7 @@ export function Layout() {
           </div>
           <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 lg:ml-auto lg:w-auto lg:flex-nowrap">
             <span className="break-all text-muted">
-              <NavLink to="/account" className="underline">
+              <NavLink to="/account" className="inline-flex min-h-6 items-center underline">
                 {user?.email}
               </NavLink>{' '}
               ({user?.role})
@@ -92,7 +93,7 @@ export function Layout() {
           </div>
         </nav>
       </header>
-      <main id="main" className="mx-auto max-w-5xl p-4">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-5xl p-4 focus:outline-none">
         {/* Keyed by the address, so leaving a page that failed gives the next one a fresh start; the header and menu stay. */}
         <RouteBoundary key={pathname}>
           <Suspense fallback={<Skeleton label="Loading page…" />}>

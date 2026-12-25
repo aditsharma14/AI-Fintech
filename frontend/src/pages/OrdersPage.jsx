@@ -108,7 +108,10 @@ export function OrdersPage() {
                 key: 'id',
                 header: 'Order',
                 render: (o) => (
-                  <Link className="font-mono text-xs text-info underline" to={`/orders/${o.id}`}>
+                  <Link
+                    className="inline-flex min-h-6 min-w-6 items-center font-mono text-xs text-info underline"
+                    to={`/orders/${o.id}`}
+                  >
                     {o.id.slice(-8)}
                   </Link>
                 ),

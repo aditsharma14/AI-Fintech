@@ -85,7 +85,7 @@ describe('PaymentsPage', () => {
   it('shows an empty state and an API error message', async () => {
     fetchMock.mockResolvedValueOnce(envelope([]));
     const { unmount } = renderPage();
-    expect(await screen.findByText('No payments found.')).toBeInTheDocument();
+    expect(await screen.findByText('No payments yet.')).toBeInTheDocument();
     unmount();
     fetchMock.mockResolvedValueOnce({
       ok: false,

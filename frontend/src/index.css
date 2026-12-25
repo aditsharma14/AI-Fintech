@@ -26,6 +26,12 @@ body {
   background: var(--bg);
   color: var(--fg);
 }
+/* Controls the browser draws its own way (date inputs) still show where the keyboard is. */
+.focus-ring:focus,
+.focus-ring:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;

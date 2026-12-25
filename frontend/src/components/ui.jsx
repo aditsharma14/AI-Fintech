@@ -1,5 +1,5 @@
 // Shared UI pieces (page frame, accessible field, states) plus the F1 component kit re-exported under the names the pages already use.
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 export { Badge, Dialog, EmptyState } from './kit/index.js';
 export { Table as ResponsiveTable } from './kit/index.js';
@@ -17,13 +17,24 @@ export function Page({ title, actions, children }) {
   );
 }
 
-/** @param {{ error?: { message?: string } | null }} props */
-export const ErrorText = ({ error }) =>
-  error ? (
-    <p role="alert" className="mt-2 text-sm text-danger">
+/**
+ * The error of a failed action. When the submit button was disabled while it ran, the browser dropped focus on the page; the error takes it,
+ * so a keyboard or screen-reader user lands on what went wrong. Focus anywhere else is left alone.
+ * @param {{ error?: { message?: string } | null }} props
+ */
+export function ErrorText({ error }) {
+  const ref = useRef(/** @type {HTMLParagraphElement | null} */ (null));
+  useEffect(() => {
+    const at = document.activeElement;
+    if (error && (at === null || at === document.body || /** @type {any} */ (at).disabled))
+      ref.current?.focus();
+  }, [error]);
+  return error ? (
+    <p ref={ref} tabIndex={-1} role="alert" className="mt-2 text-sm text-danger">
       {error.message}
     </p>
   ) : null;
+}
 
 export const inputClass = 'rounded border border-line bg-surface px-2 py-1.5 text-sm text-fg';
 export const buttonClass =

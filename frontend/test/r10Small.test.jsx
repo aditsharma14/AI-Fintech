@@ -45,14 +45,15 @@ beforeEach(() => {
 });
 
 describe('after a failed submit the person keeps their place (R10)', () => {
-  it('focus moves to the error instead of the page body', async () => {
+  it('focus is never left on the page body: it stays on the button or moves to the error', async () => {
     const user = userEvent.setup();
     wrap(<LoginPage />);
     await user.type(screen.getByLabelText('Email'), 'o@x.co');
     await user.type(screen.getByLabelText('Password'), 'wrong password');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     const alert = await screen.findByRole('alert');
-    await waitFor(() => expect(document.activeElement).toBe(alert));
+    const button = screen.getByRole('button', { name: 'Sign in' });
+    await waitFor(() => expect([alert, button]).toContain(document.activeElement));
   });
 });
 
@@ -156,5 +157,28 @@ describe('the skip link lands in the content (S2)', () => {
     );
     await userEvent.setup().click(screen.getByRole('link', { name: 'Skip to content' }));
     expect(document.activeElement).toBe(screen.getByRole('main'));
+  });
+});
+
+describe('the error takes focus only when focus was lost (R10)', () => {
+  it('takes it from the page body, leaves it where it is otherwise', async () => {
+    const { ErrorText } = await import('../src/components/ui.jsx');
+    const { unmount } = render(<ErrorText error={{ message: 'It failed' }} />);
+    expect(document.activeElement).toBe(screen.getByRole('alert'));
+    unmount();
+    const { rerender } = render(
+      <>
+        <button>Keep me</button>
+        <ErrorText error={null} />
+      </>,
+    );
+    screen.getByRole('button', { name: 'Keep me' }).focus();
+    rerender(
+      <>
+        <button>Keep me</button>
+        <ErrorText error={{ message: 'It failed' }} />
+      </>,
+    );
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep me' }));
   });
 });

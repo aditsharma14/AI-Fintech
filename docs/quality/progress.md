@@ -169,3 +169,16 @@ New: `docs/architecture.md` (diagrams, parts, guarantees), `docs/money-flows.md`
 - **R8:** a viewer sees no Resolve buttons, no API keys or Test checkout links, and a refusal for lack of permission has no "Try again".
 - Tests first: `evidence/r10-batch-c-FAILING.txt` (9 of 13 failed).
 - Local e2e (chromium) after the change: the access specs passed; the journey specs hit the per-IP register limit from repeated local runs ("Too many requests"), which CI lifts.
+
+## Audit round 6, batch D: small
+
+- Batch C closed on commit `8f3932b`: ci 51730921766, demo 51730921794, codeql 51730921773, slo 51731055047, mutation 51731066006, e2e-stability 51731060323 (all success).
+- **R9:** a short reset or invitation token gets the same "not valid" answer as an unknown one (the schema accepts 1 to 200 characters).
+- **R10:** after a failed submit, focus moves to the error alert instead of the page body.
+- **R11:** the date inputs share the focus ring.
+- **R12:** payment id, order and account links have a target of at least 24 px.
+- **R13:** a 429 says how long to wait, from Retry-After ("Try again in about 3 minutes").
+- **R14:** with no filters and no payments the page says "No payments yet." with links to Test checkout and API keys; with filters it still says "No payments found."
+- **S2:** the skip link moves focus to the main region.
+- Tests first: `evidence/r10-batch-d-FAILING.txt` (8 frontend and 2 backend failures). Two old tests that expected "No payments found." on an unfiltered empty list now expect the first-run text (the R14 contract).
+- **Left recorded, not fixed:** R15 (console 404/401 noise from logged-out probes; harmless), R17 (a reload clears drafts; needs draft persistence, a separate design decision), S3 (duplicate-email enumeration; a security versus usability trade-off for the owner), S4 (composite reference clipping; largely covered by the readable label in R5), S5 (blank time on a slow network; not reproducible without a real slow network).

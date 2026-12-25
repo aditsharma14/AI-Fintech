@@ -24,7 +24,8 @@ export const registerSchema = z.object({
   ...credentials,
 });
 export const loginSchema = z.object(credentials);
-const token = z.string().min(20).max(200);
+// Any length is accepted here: a truncated link is "not valid" like an unknown one, not a message about the token's size.
+const token = z.string().min(1).max(200);
 export const inviteTokenSchema = z.strictObject({ token });
 export const forgotSchema = z.strictObject({ email: credentials.email });
 export const resetSchema = z.strictObject({ token, password: credentials.password });
