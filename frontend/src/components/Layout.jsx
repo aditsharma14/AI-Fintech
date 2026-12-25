@@ -2,6 +2,7 @@
 import { Suspense, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { RouteBoundary } from './RouteBoundary.jsx';
+import { SessionEnded } from './SessionEnded.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Skeleton, ThemeToggle } from './kit/index.js';
 import { LiveIndicator, useLiveUpdates } from './LiveUpdates.jsx';
@@ -18,6 +19,8 @@ const links = [
   ['/copilot', 'Ops Copilot'],
   ['/checkout', 'Test checkout'],
 ];
+/** A viewer cannot use these (keys and test payments need write access), so a viewer is not shown them. */
+const WRITERS = ['/api-keys', '/checkout'];
 /** Only owners can use these, so only owners see them. */
 const ownerLinks = [
   ['/team', 'Team'],
@@ -31,6 +34,7 @@ export function Layout() {
   const { pathname } = useLocation();
   return (
     <div>
+      <SessionEnded />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-20 focus:rounded focus:bg-surface focus:p-2"
@@ -57,7 +61,10 @@ export function Layout() {
             id="primary-links"
             className={`${open ? 'flex' : 'hidden'} w-full flex-col gap-2 lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-5`}
           >
-            {[...links, ...(user?.role === 'owner' ? ownerLinks : [])].map(([to, label]) => (
+            {[
+              ...links.filter(([to]) => user?.role !== 'viewer' || !WRITERS.includes(to)),
+              ...(user?.role === 'owner' ? ownerLinks : []),
+            ].map(([to, label]) => (
               <NavLink
                 key={to}
                 to={to}

@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { ErrorText, Field, buttonClass, inputClass } from '../components/ui.jsx';
 
@@ -20,8 +20,13 @@ const registerSchema = z.object({
 /** @param {{ title: string, schema: import('zod').ZodType<any>, fields: [string, string, string][], onSubmit: (v: any) => Promise<unknown>, footer?: import('react').ReactNode }} props */
 function AuthForm({ title, schema, fields, onSubmit, footer }) {
   const navigate = useNavigate();
+  const from = useLocation().state?.from;
   const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(schema) });
-  const m = useMutation({ mutationFn: onSubmit, onSuccess: () => navigate('/payments') });
+  const m = useMutation({
+    mutationFn: onSubmit,
+    onSuccess: () =>
+      navigate(from?.pathname ? `${from.pathname}${from.search ?? ''}` : '/payments'),
+  });
   return (
     <main className="mx-auto mt-8 max-w-sm rounded bg-surface p-6 shadow sm:mt-24">
       <h1 className="mb-4 text-xl font-semibold">{title}</h1>

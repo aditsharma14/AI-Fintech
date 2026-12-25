@@ -68,11 +68,15 @@ export const Loading = ({ label = 'Loading…' }) => (
   </p>
 );
 
-/** @param {{ error?: { message?: string } | null, onRetry?: () => void }} props */
+/** @param {{ error?: { message?: string, status?: number } | null, onRetry?: () => void }} props */
 export const ErrorState = ({ error, onRetry }) => (
   <div role="alert" className="rounded border border-danger bg-danger-bg p-4 text-sm text-danger">
-    <p>{error?.message ?? 'Something went wrong.'}</p>
-    {onRetry && (
+    <p>
+      {error?.status === 403
+        ? 'You are not allowed to see this: your role does not include it. Ask an owner of the account.'
+        : (error?.message ?? 'Something went wrong.')}
+    </p>
+    {onRetry && error?.status !== 403 && (
       <button className="mt-2 rounded border border-danger px-3 py-1" onClick={onRetry}>
         Try again
       </button>

@@ -1,6 +1,7 @@
 // API keys: create (secret shown once), list and revoke. Only owners can manage keys.
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSubmission } from '../lib/submission.js';
 import { api, mutate } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import {
@@ -77,10 +78,15 @@ export function ApiKeysPage() {
   const [scopes, setScopes] = useState(/** @type {string[]} */ (['payments:read']));
   const [rotating, setRotating] = useState(/** @type {any} */ (null));
   const [overlap, setOverlap] = useState(86400);
+  const sub = useSubmission();
   const keys = useQuery({ queryKey: ['api-keys'], queryFn: () => api('/api-keys') });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['api-keys'] });
   const create = useMutation({
-    mutationFn: () => mutate('/api-keys', { name, scopes }),
+    mutationFn: () => {
+      const body = { name, scopes };
+      return mutate('/api-keys', body, { key: sub.keyFor(body) });
+    },
+    onSettled: (_d, err) => sub.finish(!err),
     onSuccess: (k) => {
       setSecret(k.secret);
       setName('');
@@ -106,7 +112,7 @@ export function ApiKeysPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (name.trim()) create.mutate();
+            if (name.trim() && sub.start()) create.mutate();
           }}
           className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end"
         >
@@ -146,7 +152,12 @@ export function ApiKeysPage() {
           </button>
         </form>
       )}
-      <Dialog open={secret !== null} title="Copy your API key" onClose={() => setSecret(null)}>
+      <Dialog
+        open={secret !== null}
+        title="Copy your API key"
+        onClose={() => setSecret(null)}
+        dismissible={false}
+      >
         <p className="mb-2 text-sm">This is the only time the full key is shown.</p>
         <p className="mb-4 break-all rounded bg-warn-bg p-3 text-sm">
           <code>{secret}</code>

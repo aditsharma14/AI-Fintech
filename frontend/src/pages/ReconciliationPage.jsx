@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { useSubmission } from '../lib/submission.js';
 import { api, mutate } from '../api/client.js';
 import { formatPaise } from '../lib/money.js';
 import {
@@ -143,12 +145,15 @@ function ResolveDialog({ target, onClose, onDone }) {
   const [note, setNote] = useState('');
   const [outcome, setOutcome] = useState('');
   const choices = target ? OUTCOMES[target.reason] : undefined;
+  const sub = useSubmission();
   const resolve = useMutation({
-    mutationFn: () =>
-      mutate(`/reconciliation/exceptions/${target.id}/resolve`, {
-        note: note.trim(),
-        ...(choices ? { outcome } : {}),
-      }),
+    mutationFn: () => {
+      const body = { note: note.trim(), ...(choices ? { outcome } : {}) };
+      return mutate(`/reconciliation/exceptions/${target.id}/resolve`, body, {
+        key: sub.keyFor({ id: target.id, ...body }),
+      });
+    },
+    onSettled: (_d, err) => sub.finish(!err),
     onSuccess: () => {
       setNote('');
       setOutcome('');
@@ -169,7 +174,7 @@ function ResolveDialog({ target, onClose, onDone }) {
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ready) resolve.mutate();
+          if (ready && sub.start()) resolve.mutate();
         }}
       >
         {choices && (
@@ -213,6 +218,7 @@ function ResolveDialog({ target, onClose, onDone }) {
 }
 
 export function ReconciliationPage() {
+  const { canWrite } = useAuth();
   const client = useQueryClient();
   const list = useQuery({
     queryKey: ['recon-exceptions'],
@@ -267,19 +273,23 @@ export function ReconciliationPage() {
               render: (e) => money(e.expected, e.expectedCurrency),
             },
             { key: 'actual', header: 'Actual', render: (e) => money(e.actual, e.actualCurrency) },
-            {
-              key: 'action',
-              header: 'Action',
-              render: (e) => (
-                <button
-                  className="min-h-6 min-w-6 px-1 text-info underline"
-                  aria-label={`Resolve ${labelOf(e)}${e.paymentId ? ` on payment ${e.paymentId.slice(-8)}` : ''}`}
-                  onClick={() => setTarget(e)}
-                >
-                  Resolve
-                </button>
-              ),
-            },
+            ...(!canWrite
+              ? []
+              : [
+                  {
+                    key: 'action',
+                    header: 'Action',
+                    render: (/** @type {any} */ e) => (
+                      <button
+                        className="min-h-6 min-w-6 px-1 text-info underline"
+                        aria-label={`Resolve ${labelOf(e)}${e.paymentId ? ` on payment ${e.paymentId.slice(-8)}` : ''}`}
+                        onClick={() => setTarget(e)}
+                      >
+                        Resolve
+                      </button>
+                    ),
+                  },
+                ]),
           ]}
         />
       )}

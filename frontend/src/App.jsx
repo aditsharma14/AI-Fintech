@@ -1,6 +1,6 @@
 // Routes: public auth pages, everything else behind a session check. Each signed-in page is its own chunk, loaded when first visited (F4).
 import { lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext.jsx';
 import { Layout } from './components/Layout.jsx';
 import { LoginPage, RegisterPage } from './pages/AuthPages.jsx';
@@ -38,8 +38,10 @@ const TestCheckoutPage = page(() => import('./pages/TestCheckoutPage.jsx'), 'Tes
 /** @param {{ children: import('react').ReactElement }} props */
 function Protected({ children }) {
   const { user, loading } = useAuth();
+  const here = useLocation();
   if (loading) return <p className="p-6">Loading…</p>;
-  return user ? children : <Navigate to="/login" replace />;
+  // Remember the page that was asked for, so signing in returns to it.
+  return user ? children : <Navigate to="/login" replace state={{ from: here }} />;
 }
 
 export function App() {

@@ -1,6 +1,7 @@
 // Team (owner only): invite a developer or viewer, change roles, remove members. Invitation links are shown once.
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSubmission } from '../lib/submission.js';
 import { api, mutate } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { formatDateTime } from '../lib/format.js';
@@ -26,8 +27,13 @@ function InviteForm({ onInvited }) {
   const client = useQueryClient();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('developer');
+  const sub = useSubmission();
   const invite = useMutation({
-    mutationFn: () => mutate('/team/invites', { email: email.trim(), role }),
+    mutationFn: () => {
+      const body = { email: email.trim(), role };
+      return mutate('/team/invites', body, { key: sub.keyFor(body) });
+    },
+    onSettled: (_d, err) => sub.finish(!err),
     onSuccess: (i) => {
       setEmail('');
       client.invalidateQueries({ queryKey: ['team'] });
@@ -38,7 +44,7 @@ function InviteForm({ onInvited }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (email.trim()) invite.mutate();
+        if (email.trim() && sub.start()) invite.mutate();
       }}
       className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end"
     >
@@ -176,7 +182,12 @@ function TeamBody() {
   return (
     <>
       <InviteForm onInvited={setLink} />
-      <Dialog open={link !== null} title="Send this link" onClose={() => setLink(null)}>
+      <Dialog
+        open={link !== null}
+        title="Send this link"
+        onClose={() => setLink(null)}
+        dismissible={false}
+      >
         <p className="mb-2 text-sm">
           This is the only time the link is shown. It works once and expires in 7 days.
         </p>

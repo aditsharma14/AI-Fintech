@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api, refreshSession, setAccessToken, setOnAuthLost } from '../api/client.js';
 
 const AuthContext = createContext(
-  /** @type {{ user: {id: string, email: string, role: string} | null, loading: boolean, login: (body: object) => Promise<void>, register: (body: object) => Promise<void>, adopt: (data: { accessToken: string, user: any }) => void, logout: () => Promise<void>, canWrite: boolean } | null} */ (
+  /** @type {{ user: {id: string, email: string, role: string} | null, loading: boolean, expired: boolean, login: (body: object) => Promise<void>, register: (body: object) => Promise<void>, adopt: (data: { accessToken: string, user: any }) => void, logout: () => Promise<void>, canWrite: boolean } | null} */ (
     null
   ),
 );
@@ -14,9 +14,11 @@ export function AuthProvider({ children }) {
     /** @type {{ id: string, email: string, role: string, merchantId?: string } | null} */ (null),
   );
   const [loading, setLoading] = useState(true);
+  // The session lapsed while someone was signed in: the page stays, and signing in again happens on top of it.
+  const [expired, setExpired] = useState(false);
 
   useEffect(() => {
-    setOnAuthLost(() => setUser(null));
+    setOnAuthLost(() => setExpired(true));
     refreshSession().then((s) => {
       setUser(s?.user ?? null);
       setLoading(false);
@@ -26,12 +28,14 @@ export function AuthProvider({ children }) {
   const start = useCallback((/** @type {{ accessToken: string, user: any }} */ data) => {
     setAccessToken(data.accessToken);
     setUser(data.user);
+    setExpired(false);
   }, []);
 
   const value = useMemo(
     () => ({
       user,
       loading,
+      expired: expired && user !== null,
       // Owner and developer may create payments and refunds; viewers are read-only (mirrors the API's permission table).
       canWrite: user?.role === 'owner' || user?.role === 'developer',
       login: async (/** @type {object} */ body) =>
@@ -43,10 +47,11 @@ export function AuthProvider({ children }) {
       logout: async () => {
         await api('/auth/logout', { method: 'POST' }).catch(() => {});
         setAccessToken(null);
+        setExpired(false);
         setUser(null);
       },
     }),
-    [user, loading, start],
+    [user, loading, expired, start],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

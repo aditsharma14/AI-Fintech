@@ -159,3 +159,13 @@ New: `docs/architecture.md` (diagrams, parts, guarantees), `docs/money-flows.md`
 - **R5:** each review carries `paymentId`; the row has a readable label and a link to the payment, each Resolve button names its row, and the dialog title names the item.
 - **R3:** `RouteBoundary` keeps the header and menu when a page cannot load and offers Reload; the root has one too, and a failed chunk preload no longer ends in a blank page.
 - Tests written first: `evidence/r10-batch-b-FAILING.txt` (8 backend and 6 frontend failures). Old tests that pinned paise in notes were updated to rupees, the contract R2 asked for.
+
+## Audit round 6, batch C: duplicates and lost work
+
+- Batch B closed on commit `5c1ffac`: ci 51666320218, demo 51666319928, codeql 51666320005, slo 51666354992, mutation 51666363904, e2e-stability 51666359368 (all success). Its first push (`b7d3bf4`) failed ci: the e2e test filled the field by a loose label that now also matched a Resolve button whose name carries the reference; the locator is exact now (run 51664272702).
+- **R4 and R16:** the cause was not a missing disabled button. TanStack's `mutate` sets its pending state a moment later, so two quick clicks both passed. `useSubmission` refuses a second start synchronously and keeps one Idempotency-Key per submission: the same key for a retry of the same payload, a new one after a success or when the payload changes. Applied to orders, API keys, invitations and the resolve dialog.
+- **R6:** the one-time API key and invitation link dialogs ignore Escape and the backdrop; only "I have copied it" closes them.
+- **R7:** a lapsed session no longer throws the page away: a "Your session ended" dialog signs in again on top of it (the draft stays). A deep link asked for while signed out is returned to after sign-in.
+- **R8:** a viewer sees no Resolve buttons, no API keys or Test checkout links, and a refusal for lack of permission has no "Try again".
+- Tests first: `evidence/r10-batch-c-FAILING.txt` (9 of 13 failed).
+- Local e2e (chromium) after the change: the access specs passed; the journey specs hit the per-IP register limit from repeated local runs ("Too many requests"), which CI lifts.

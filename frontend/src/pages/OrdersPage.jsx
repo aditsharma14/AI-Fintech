@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useSubmission } from '../lib/submission.js';
 import { api, apiList, mutate } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { formatPaise, rupeesToPaise } from '../lib/money.js';
@@ -24,9 +25,13 @@ function CreateOrder() {
   const [amount, setAmount] = useState('');
   const [receipt, setReceipt] = useState('');
   const paise = rupeesToPaise(amount);
+  const sub = useSubmission();
   const create = useMutation({
-    mutationFn: () =>
-      mutate('/orders', { amount: paise, ...(receipt.trim() ? { receipt: receipt.trim() } : {}) }),
+    mutationFn: () => {
+      const body = { amount: paise, ...(receipt.trim() ? { receipt: receipt.trim() } : {}) };
+      return mutate('/orders', body, { key: sub.keyFor(body) });
+    },
+    onSettled: (_d, err) => sub.finish(!err),
     onSuccess: () => {
       setAmount('');
       setReceipt('');
@@ -37,7 +42,7 @@ function CreateOrder() {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (paise) create.mutate();
+        if (paise && sub.start()) create.mutate();
       }}
       className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end"
     >

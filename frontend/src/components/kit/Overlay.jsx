@@ -1,11 +1,19 @@
-// Shared modal behaviour for Dialog and Drawer (F1): named by its title, focus moves in and is trapped, Escape closes, focus returns to the opener.
+// Shared modal behaviour for Dialog and Drawer (F1): named by its title, focus moves in and is trapped, Escape closes (unless the dialog holds something that cannot be shown again), focus returns to the opener.
 import { useEffect, useId, useRef } from 'react';
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-/** @param {{ open: boolean, title: string, onClose: () => void, children: import('react').ReactNode, wrapperClass: string, panelClass: string }} props */
-export function Overlay({ open, title, onClose, children, wrapperClass, panelClass }) {
+/** @param {{ open: boolean, title: string, onClose: () => void, children: import('react').ReactNode, wrapperClass: string, panelClass: string, dismissible?: boolean }} props */
+export function Overlay({
+  open,
+  title,
+  onClose,
+  children,
+  wrapperClass,
+  panelClass,
+  dismissible = true,
+}) {
   const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
   const titleId = useId();
   useEffect(() => {
@@ -22,7 +30,7 @@ export function Overlay({ open, title, onClose, children, wrapperClass, panelCla
   const onKeyDown = (e) => {
     if (e.key === 'Escape') {
       e.stopPropagation();
-      onClose();
+      if (dismissible) onClose();
       return;
     }
     if (e.key !== 'Tab' || !ref.current) return;
@@ -39,7 +47,10 @@ export function Overlay({ open, title, onClose, children, wrapperClass, panelCla
     }
   };
   return (
-    <div className={wrapperClass} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className={wrapperClass}
+      onMouseDown={(e) => dismissible && e.target === e.currentTarget && onClose()}
+    >
       <div
         ref={ref}
         role="dialog"
