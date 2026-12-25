@@ -75,6 +75,7 @@ describe('reconciliation shared parts', () => {
     expect(run.exceptions).toEqual({ missing_in_settlement: 1 });
     const row = await ReconException.findOne({ reference }).lean();
     expect(row?.reason).toBe('missing_in_settlement');
+    expect([row?.gateway, row?.date]).toEqual(['swiftpay', '2026-02-03']);
   });
 
   it('a chargeback is owned by the merchant of its payment, and by nobody when the payment is unknown', async () => {

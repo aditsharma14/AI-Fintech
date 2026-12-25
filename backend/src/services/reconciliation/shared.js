@@ -2,9 +2,12 @@
 import { Payment } from '../../models/payment.js';
 import { ReconException } from '../../models/reconException.js';
 
+// Stryker disable ArithmeticOperator,ArrayDeclaration,StringLiteral: static: evaluated at module load, which the Stryker vitest runner does
+// not reload per mutant; pinned by r11MutantPins.test.js (the day in ms and the three statuses as literals)
 export const DAY_MS = 24 * 3600 * 1000;
 
 export const SETTLEABLE = ['captured', 'partially_refunded', 'refunded'];
+// Stryker restore ArithmeticOperator,ArrayDeclaration,StringLiteral
 
 /**
  * @typedef {import('../../../mockgw/settlement.js').SettlementRow} Row
@@ -35,17 +38,18 @@ async function raise(counts, ex) {
 }
 
 /** Raises one exception for this run. @param {Run} run @param {Problem} problem */
-export const flag = (run, problem) =>
-  raise(run.exceptions, { gateway: run.gateway, date: run.date, ...problem });
+export function flag(run, problem) {
+  return raise(run.exceptions, { gateway: run.gateway, date: run.date, ...problem });
+}
 
 /** The merchant who owns this chargeback's payment, if we know it. @param {Run} run @param {Row} row */
-export const chargebackOwner = async (run, row) =>
-  (
-    await Payment.findOne({
-      gateway: /** @type {never} */ (run.gateway),
-      gatewayPaymentId: row.gatewayPaymentId,
-    })
-  )?.merchantId;
+export async function chargebackOwner(run, row) {
+  const payment = await Payment.findOne({
+    gateway: /** @type {never} */ (run.gateway),
+    gatewayPaymentId: row.gatewayPaymentId,
+  });
+  return payment?.merchantId;
+}
 
 /**
  * @typedef
