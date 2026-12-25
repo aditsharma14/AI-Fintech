@@ -199,6 +199,7 @@ describe('what a role cannot do is not offered (R8)', () => {
           reference: 'row-1',
           expected: 100,
           actual: 200,
+          reports: [{ amount: 200, currency: null }],
           status: 'open',
         },
       ]),

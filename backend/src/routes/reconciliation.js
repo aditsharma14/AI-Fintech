@@ -8,6 +8,7 @@ import { authenticate, requirePermission } from '../middleware/auth.js';
 import { idempotent } from '../middleware/idempotency.js';
 import { validate } from '../middleware/validate.js';
 import * as service from '../services/reconciliationService.js';
+import { reportsOf } from '../lib/reviewReports.js';
 import * as resolution from '../services/exceptionResolutionService.js';
 
 export const listSchema = z
@@ -31,6 +32,12 @@ export const resolveSchema = z
         'book_gateway_amount',
       ])
       .optional(),
+    // With several reports on one review: the figures chosen to book, and how many reports the person had seen.
+    figures: z
+      .object({ amount: z.number().int().positive(), currency: z.string().trim().min(1).max(8) })
+      .strict()
+      .optional(),
+    seen: z.number().int().min(1).optional(),
   })
   .strict();
 
@@ -47,7 +54,7 @@ const paymentOf = (e) =>
  * {{ _id: unknown, paymentId?: unknown, gateway: string, date: string, reason: string, reference: string, expected?: number | null,
  *     actual?: number | null, expectedCurrency?: string | null, actualCurrency?: string | null, gatewayRef?: string | null,
  *     status: string, note?: string | null, outcome?: string | null, createdAt?: Date, refundable?: number | null,
- *     refundableCurrency?: string | null }}
+ *     refundableCurrency?: string | null, reports?: Array<{ amount?: number | null, currency?: string | null, at?: Date | null }> | null }}
  * e
  */
 const view = (e) => ({
@@ -63,6 +70,8 @@ const view = (e) => ({
   expectedCurrency: e.expectedCurrency ?? null,
   actualCurrency: e.actualCurrency ?? null,
   gatewayRef: e.gatewayRef ?? null,
+  // Every distinct figure the gateway reported while this was open: a person books one of them.
+  reports: reportsOf(e).map((r) => ({ amount: r.amount, currency: r.currency })),
   status: e.status,
   note: e.note ?? null,
   outcome: e.outcome ?? null,

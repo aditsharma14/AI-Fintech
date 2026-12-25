@@ -2,7 +2,8 @@
 import mongoose from 'mongoose';
 import { ReconException } from '../models/reconException.js';
 import { Payment } from '../models/payment.js';
-import { fitsRefund } from '../lib/money.js';
+import { fitsRefund, formatAmount } from '../lib/money.js';
+import { reportsOf, sameFigures } from '../lib/reviewReports.js';
 
 /**
  * @typedef
@@ -32,7 +33,8 @@ async function answerOf(key, session) {
 
 /**
  * @param {{ gatewayRef?: string | null, actual?: number | null, actualCurrency?: string | null, outcome?: string | null,
- *   resolvedAt?: Date | null, resolvedBy?: string | null }} was
+ *   reports?: Array<{ amount?: number | null, currency?: string | null }> | null, resolvedAt?: Date | null,
+ *   resolvedBy?: string | null }} was
  */
 function answerSnapshot(was) {
   if (!was.outcome || !OUTSIDE.includes(was.outcome)) return null;
@@ -40,6 +42,7 @@ function answerSnapshot(was) {
     gatewayRef: was.gatewayRef,
     actual: was.actual,
     actualCurrency: was.actualCurrency,
+    reports: reportsOf(was).map(({ amount, currency }) => ({ amount, currency })),
     outcome: was.outcome,
     resolvedAt: was.resolvedAt,
     resolvedBy: was.resolvedBy,
@@ -58,10 +61,14 @@ function answerSnapshot(was) {
 export async function openOnce(spec, session) {
   const { gateway, reason, reference } = spec;
   const merchantId = new mongoose.Types.ObjectId(String(spec.merchantId));
-  if (
-    await ReconException.exists({ merchantId, reason, reference, status: 'open' }).session(session)
-  )
-    return;
+  const figures = { amount: spec.actual ?? null, currency: spec.actualCurrency ?? null };
+  const open = await ReconException.findOne({
+    merchantId,
+    reason,
+    reference,
+    status: 'open',
+  }).session(session);
+  if (open) return addReport(open, figures, spec, session);
   const date = new Date().toISOString().slice(0, 10);
   const answered = await answerOf({ gateway, date, reason, reference }, session);
   await ReconException.updateOne(
@@ -71,6 +78,7 @@ export async function openOnce(spec, session) {
       $set: {
         status: 'open',
         note: spec.note,
+        reports: [{ ...figures, at: new Date() }],
         ...(spec.gatewayRef ? { gatewayRef: spec.gatewayRef } : {}),
         // A reopened review shows what the latest event said, not the figures of the one a person already closed.
         ...(spec.actual === undefined ? {} : { actual: spec.actual }),
@@ -88,9 +96,44 @@ export async function openOnce(spec, session) {
     },
     { upsert: true, session },
   );
-  // Written on the payment itself, so a refund reservation (which also writes it) and this exception conflict instead of both passing.
-  if (spec.paymentId)
-    await Payment.updateOne({ _id: spec.paymentId }, { $inc: { reviewVersion: 1 } }, { session });
+  await touchPayment(spec.paymentId, session);
+}
+
+/**
+ * Written on the payment itself, so a refund reservation or a person's answer (which also write it) and this exception conflict instead of
+ * both passing.
+ * @param {unknown} paymentId @param {import('mongoose').ClientSession} session
+ */
+async function touchPayment(paymentId, session) {
+  if (paymentId)
+    await Payment.updateOne({ _id: paymentId }, { $inc: { reviewVersion: 1 } }, { session });
+}
+
+/**
+ * A report arrived for a review that is already open. The same figures change nothing; other figures (another amount, or another currency)
+ * are kept beside the earlier ones, so a person sees all of them and chooses which to book.
+ * @param {InstanceType<typeof ReconException>} open
+ * @param {{ amount: number | null, currency: string | null }} figures
+ * @param {{ paymentId?: unknown, actual?: number, actualCurrency?: string }} spec
+ * @param {import('mongoose').ClientSession} session
+ */
+async function addReport(open, figures, spec, session) {
+  const known = reportsOf(open);
+  if (known.some((r) => sameFigures(r, figures))) return;
+  const note = `${open.note ?? ''}; the gateway then reported ${figures.amount === null ? 'no amount' : formatAmount(figures.amount, figures.currency)}`;
+  await ReconException.updateOne(
+    { _id: open._id, status: 'open' },
+    {
+      $set: {
+        reports: [...known, { ...figures, at: new Date() }],
+        note,
+        ...(spec.actual === undefined ? {} : { actual: spec.actual }),
+        ...(spec.actualCurrency ? { actualCurrency: spec.actualCurrency } : {}),
+      },
+    },
+    { session },
+  );
+  await touchPayment(spec.paymentId ?? open.paymentId, session);
 }
 
 /**
@@ -206,7 +249,8 @@ export async function reopenFitting(merchantId, paymentId, session) {
   }).session(session);
   let reopened = 0;
   for (const was of answered) {
-    if (!fitsRefund(payment, was.actual, was.actualCurrency)) continue;
+    const fits = reportsOf(was).find((r) => fitsRefund(payment, r.amount, r.currency));
+    if (!fits) continue;
     const left =
       payment.amount -
       (payment.refundedAmount ?? 0) -
@@ -218,7 +262,7 @@ export async function reopenFitting(merchantId, paymentId, session) {
         $push: { earlier: answerSnapshot(was) },
         $set: {
           status: 'open',
-          note: `reopened: the payment can take this refund again (${was.actual} of ${left} paise is refundable), so "recorded elsewhere" no longer holds; ${was.note ?? ''}`,
+          note: `reopened: the payment can take this refund again (${fits.amount} of ${left} paise is refundable), so "recorded elsewhere" no longer holds; ${was.note ?? ''}`,
         },
         $unset: { resolvedAt: '', outcome: '', resolvedBy: '' },
       },

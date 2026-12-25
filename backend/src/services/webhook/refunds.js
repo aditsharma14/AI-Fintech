@@ -1,5 +1,6 @@
 // Refund events: settle our own refund, or open a review for money the gateway moved that our books cannot explain.
 import { fitsRefund, formatAmount } from '../../lib/money.js';
+import { reportsOf, sameFigures } from '../../lib/reviewReports.js';
 import * as refundRepo from '../../repositories/refundRepo.js';
 import * as settlement from '../settlementService.js';
 import * as exceptions from '../../repositories/reconExceptionRepo.js';
@@ -103,10 +104,12 @@ export async function earlierAnswer(payment, data, session) {
     session,
   );
   if (!last) return none;
-  const sameFigures = last.actual === data.amount && last.actualCurrency === data.currency;
+  const answeredThese = reportsOf(last).some((r) =>
+    sameFigures(r, { amount: data.amount, currency: data.currency }),
+  );
   // The answer holds only while the refund still cannot be booked: if the payment can take it now, the person must see it again.
   const stillTrue = !fitsRefund(payment, data.amount, data.currency);
-  if (last.outcome === 'recorded_elsewhere' && sameFigures && stillTrue)
+  if (last.outcome === 'recorded_elsewhere' && answeredThese && stillTrue)
     return { quiet: true, reminder: '' };
   const day = last.resolvedAt ? last.resolvedAt.toISOString().slice(0, 10) : 'an earlier day';
   const now =

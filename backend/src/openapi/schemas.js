@@ -200,6 +200,8 @@ export const reconException = z.object({
   expectedCurrency: z.string().nullable(),
   actualCurrency: z.string().nullable(),
   gatewayRef: z.string().nullable(),
+  // Every distinct figure the gateway reported while the review was open; a person books one of them.
+  reports: z.array(z.object({ amount: z.number().nullable(), currency: z.string().nullable() })),
   // What the payment can still refund, in its own currency, on a refund review.
   refundable: z.number().nullable(),
   refundableCurrency: z.string().nullable(),

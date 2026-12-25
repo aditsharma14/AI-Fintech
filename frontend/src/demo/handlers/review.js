@@ -21,6 +21,7 @@ const exceptionView = (e) => ({
   gatewayRef: null,
   refundable: null,
   refundableCurrency: null,
+  reports: [{ amount: e.actual ?? null, currency: e.actualCurrency ?? null }],
   ...e,
 });
 

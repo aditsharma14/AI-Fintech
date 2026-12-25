@@ -194,6 +194,7 @@ export interface Answers {
     expectedCurrency: string | null;
     actualCurrency: string | null;
     gatewayRef: string | null;
+    reports: Array<{ amount: number | null; currency: string | null }>;
     refundable: number | null;
     refundableCurrency: string | null;
     status: 'open' | 'resolved';
@@ -419,6 +420,7 @@ export interface Answers {
     expectedCurrency: string | null;
     actualCurrency: string | null;
     gatewayRef: string | null;
+    reports: Array<{ amount: number | null; currency: string | null }>;
     refundable: number | null;
     refundableCurrency: string | null;
     status: 'open' | 'resolved';

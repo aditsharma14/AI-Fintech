@@ -4,6 +4,7 @@
 import mongoose from 'mongoose';
 import { badRequest, conflict } from '../lib/errors.js';
 import { fitsRefund, formatAmount, refundableLeft } from '../lib/money.js';
+import { reportsOf, sameFigures } from '../lib/reviewReports.js';
 import { User } from '../models/user.js';
 import { Payment } from '../models/payment.js';
 import { ReconException } from '../models/reconException.js';
@@ -39,6 +40,40 @@ function checkOutcome(reason, outcome) {
   }
   if (!outcome || !allowed.includes(outcome))
     throw badRequest(`Choose an outcome: ${allowed.join(' or ')}`, 'OUTCOME_REQUIRED');
+}
+
+/**
+ * A person answers what is on the review now: with several reports, they must say how many they saw, and it must be all of them.
+ * @param {InstanceType<typeof ReconException>} ex @param {number | undefined} seen
+ */
+function assertSeenAll(ex, seen) {
+  const n = reportsOf(ex).length;
+  if (seen === undefined ? n > 1 : seen !== n)
+    throw conflict(
+      `This review has ${n} reports${seen === undefined ? '' : ` and you saw ${seen}`}: reload it, read them all, and answer again`,
+      'REVIEW_CHANGED',
+    );
+}
+
+/**
+ * The figures a booking uses: the only report, or the one the person chose among several (it must be one of them).
+ * @param {InstanceType<typeof ReconException>} ex @param {string} outcome @param {{ amount: number, currency: string } | undefined} figures
+ */
+function chosenFigures(ex, outcome, figures) {
+  if (!outcome.startsWith('book')) return undefined;
+  const reports = reportsOf(ex);
+  if (!figures) {
+    if (reports.length > 1)
+      throw badRequest(
+        'Several figures were reported: choose which ones to book',
+        'FIGURES_REQUIRED',
+      );
+    return reports[0];
+  }
+  const hit = reports.find((r) => sameFigures(r, figures));
+  if (!hit)
+    throw badRequest('Those figures are not among the reports on this review', 'FIGURES_UNKNOWN');
+  return hit;
 }
 
 /** @param {InstanceType<typeof ReconException>} ex @param {string} outcome @param {Session} session */
@@ -221,21 +256,49 @@ async function paymentWithoutOwnReservation(ex, session) {
 async function assertNotBookable(ex, outcome, session) {
   if (outcome !== 'recorded_elsewhere' || !ex.reason.startsWith('refund_')) return;
   const payment = await paymentWithoutOwnReservation(ex, session);
-  if (!payment || !fitsRefund(payment, ex.actual, ex.actualCurrency)) return;
+  const fits = payment && reportsOf(ex).find((r) => fitsRefund(payment, r.amount, r.currency));
+  if (!payment || !fits) return;
   const book = OUTCOMES[/** @type {'refund_unknown'} */ (ex.reason)].find((o) =>
     o.startsWith('book'),
   );
   throw conflict(
-    `The gateway's refund of ${formatAmount(Number(ex.actual), ex.actualCurrency)} fits this payment (${formatAmount(refundableLeft(payment), ex.actualCurrency)} is still refundable), so it can be booked here: choose ${book ?? 'a booking outcome'} instead`,
+    `The gateway's refund of ${formatAmount(Number(fits.amount), fits.currency)} fits this payment (${formatAmount(refundableLeft(payment), fits.currency)} is still refundable), so it can be booked here: choose ${book ?? 'a booking outcome'} instead`,
     'REFUND_COULD_BE_BOOKED',
   );
 }
 
 /**
- * @param {Actor} actor @param {string} id @param {{ note: string, outcome?: string }} input
+ * Everything a person's answer must satisfy before it acts: an allowed outcome, every report seen, figures that are among the reports, and
+ * "recorded elsewhere" only for money that cannot be booked here. The booking then reads the figures the person chose.
+ * @param {InstanceType<typeof ReconException>} ex
+ * @param {{ outcome?: string, figures?: { amount: number, currency: string }, seen?: number }} answer
+ * @param {Session} session
+ */
+async function checkAnswer(ex, { outcome, figures, seen }, session) {
+  checkOutcome(ex.reason, outcome);
+  assertSeenAll(ex, seen);
+  /** @type {{ amount: number | null, currency: string | null } | undefined} */
+  const chosen = chosenFigures(ex, String(outcome), figures);
+  await assertNotBookable(ex, outcome, session);
+  return chosen;
+}
+
+/**
+ * Resolving a hold writes the payment too, so it conflicts with a refund reservation instead of racing it.
+ * @param {InstanceType<typeof ReconException>} ex @param {Session} session
+ */
+async function touchHeldPayment(ex, session) {
+  const heldPayment = ex.paymentId ?? (ex.reason === 'dispute_anomaly' ? ex.reference : null);
+  if (heldPayment)
+    await Payment.updateOne({ _id: heldPayment }, { $inc: { reviewVersion: 1 } }, { session });
+}
+
+/**
+ * @param {Actor} actor @param {string} id
+ * @param {{ note: string, outcome?: string, figures?: { amount: number, currency: string }, seen?: number }} input
  * @returns {Promise<InstanceType<typeof ReconException> | null>} null when there is no such open exception for this merchant
  */
-export async function resolveException(actor, id, { note, outcome }) {
+export async function resolveException(actor, id, { note, outcome, figures, seen }) {
   if (!mongoose.isValidObjectId(id)) return null;
   /** @type {string | null} */
   let released = null;
@@ -246,13 +309,12 @@ export async function resolveException(actor, id, { note, outcome }) {
       status: 'open',
     }).session(session);
     if (!ex) return null;
-    checkOutcome(ex.reason, outcome);
-    await assertNotBookable(ex, outcome, session);
+    const chosen = await checkAnswer(ex, { outcome, figures, seen }, session);
+    // The booking reads the gateway's figures from the review: they are the ones the person chose.
+    if (typeof chosen?.amount === 'number')
+      ex.set({ actual: chosen.amount, actualCurrency: chosen.currency ?? undefined });
     released = (await ENDERS[ex.reason]?.(ex, String(outcome), session)) ?? null;
-    // Resolving a hold writes the payment too, so it conflicts with a refund reservation instead of racing it.
-    const heldPayment = ex.paymentId ?? (ex.reason === 'dispute_anomaly' ? ex.reference : null);
-    if (heldPayment)
-      await Payment.updateOne({ _id: heldPayment }, { $inc: { reviewVersion: 1 } }, { session });
+    await touchHeldPayment(ex, session);
     ex.set({
       status: 'resolved',
       note,

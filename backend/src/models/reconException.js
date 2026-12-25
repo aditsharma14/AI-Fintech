@@ -46,6 +46,11 @@ const schema = new mongoose.Schema(
     resolvedAt: { type: Date },
     // Who closed it (an e-mail address, or the API key), so a later report that contradicts the answer can say whose answer it was.
     resolvedBy: { type: String },
+    // Every distinct amount and currency the gateway reported for this item while it was open, oldest first: a person books one of them.
+    reports: {
+      type: [new mongoose.Schema({ amount: Number, currency: String, at: Date }, { _id: false })],
+      default: undefined,
+    },
     // Answers a person gave to this item before it was opened again for another report, so a later report is judged against all of them.
     earlier: {
       type: [
@@ -54,6 +59,10 @@ const schema = new mongoose.Schema(
             gatewayRef: String,
             actual: Number,
             actualCurrency: String,
+            reports: {
+              type: [new mongoose.Schema({ amount: Number, currency: String }, { _id: false })],
+              default: undefined,
+            },
             outcome: String,
             resolvedAt: Date,
             resolvedBy: String,

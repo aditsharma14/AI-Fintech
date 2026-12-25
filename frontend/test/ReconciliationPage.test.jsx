@@ -16,6 +16,7 @@ const ex = {
   reference: 'pay_123',
   expected: 40000,
   actual: 40500,
+  reports: [{ amount: 40500, currency: null }],
   status: 'open',
 };
 const reply = (data) => ({
@@ -65,7 +66,10 @@ describe('ReconciliationPage', () => {
       const call = fetchMock.mock.calls.find((c) =>
         String(c[0]).endsWith('/reconciliation/exceptions/0000000000000000000000e1/resolve'),
       );
-      expect(JSON.parse(call?.[1]?.body)).toEqual({ note: 'checked against the bank file' });
+      expect(JSON.parse(call?.[1]?.body)).toEqual({
+        note: 'checked against the bank file',
+        seen: 1,
+      });
     });
   });
 });

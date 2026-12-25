@@ -31,6 +31,7 @@ const review = (over = {}) => ({
   actual: 500,
   expectedCurrency: 'INR',
   actualCurrency: 'INR',
+  reports: [{ amount: 500, currency: 'INR' }],
   note: 'the gateway confirmed a refund we had released or seen rejected: we asked for ₹200.00, the gateway made ₹5.00; it can be booked',
   status: 'open',
   ...over,

@@ -24,6 +24,7 @@ const exception = (reason) => ({
   reference: 'a'.repeat(24),
   expected: 50000,
   actual: 100,
+  reports: [{ amount: 100, currency: null }],
   status: 'open',
 });
 const show = (el, path = '/') =>
@@ -80,6 +81,7 @@ describe('resolving a hold', () => {
         expect(JSON.parse(call[1].body)).toEqual({
           note: 'checked at the gateway',
           outcome: value,
+          seen: 1,
         });
       });
     });
@@ -95,6 +97,7 @@ describe('resolving a hold', () => {
           actual: 500,
           expectedCurrency: 'INR',
           actualCurrency: 'USD',
+          reports: [{ amount: 500, currency: 'USD' }],
           note: 'we asked for 20000 INR, the gateway made 500 USD; the figures differ',
         },
       ]),
