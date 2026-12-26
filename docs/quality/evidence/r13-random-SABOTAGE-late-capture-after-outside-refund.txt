@@ -1,0 +1,8 @@
+Sabotage: late-capture-after-outside-refund-not-held
+File: backend/src/services/webhook/payments.js (the line 'if (outside.length > 0) return holdLateCaptureAfterOutsideRefund' made 'if (false)'; restored after the run)
+Command: HISTORY_SEED=7000 HISTORIES=60 npx vitest run test/randomHistories.test.js
+Date: 2026-12-26
+Result: FAILED, as it must; histories that broke the invariant: 8 of 60
+an automatic refund was reserved on 6b2f74d9e473e49441aede1c, which already had a gateway refund of 20000
+an automatic refund was reserved on 6b2f74f2e473e49441aee1a4, which already had a gateway refund of 20000
+an automatic refund was reserved on 6b2f74f8e473e49441aee29d, which already had a gateway refund of 20000

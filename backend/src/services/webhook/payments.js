@@ -3,6 +3,7 @@ import * as orderRepo from '../../repositories/orderRepo.js';
 import { reserveOrphanRefundIn } from '../refundService.js';
 import * as settlement from '../settlementService.js';
 import * as exceptions from '../../repositories/reconExceptionRepo.js';
+import { formatAmount } from '../../lib/money.js';
 import { ALREADY } from './shared.js';
 
 /** @typedef {import('./shared.js').Session} Session */
@@ -44,11 +45,41 @@ async function holdLateCaptureForPerson(payment, session) {
   };
 }
 
+/**
+ * The gateway already refunded part of this payment outside our books, and now reports the capture: the automatic full refund could pay
+ * the same money twice, so nothing is booked or sent and one review shows both figures.
+ * @param {PaymentDoc} payment @param {Array<{ amount: number, currency: string | null }>} outside @param {Session} session
+ * @returns {Promise<Outcome>}
+ */
+async function holdLateCaptureAfterOutsideRefund(payment, outside, session) {
+  const made = outside.map((r) => formatAmount(r.amount, r.currency ?? undefined)).join(' and ');
+  await exceptions.openOnce(
+    {
+      merchantId: payment.merchantId,
+      gateway: payment.gateway,
+      reason: 'capture_after_manual_refund',
+      reference: String(payment._id),
+      paymentId: payment._id,
+      expected: payment.amount,
+      actual: payment.amount,
+      note: `the gateway reports a correct capture of ${formatAmount(payment.amount, payment.currency)}, but it had already refunded ${made} on this payment outside our books; an automatic full refund could pay the same money twice, so nothing was booked or refunded`,
+    },
+    session,
+  );
+  return {
+    status: 'processed',
+    note: 'anomaly:capture_after_manual_refund',
+    merchantId: payment.merchantId,
+  };
+}
+
 /** @param {PaymentDoc} payment @param {Session} session @returns {Promise<Outcome>} */
 async function onLateCapture(payment, session) {
   const merchantId = payment.merchantId;
   if (payment.captureOutcome === 'customer_refunded_at_gateway')
     return holdLateCaptureForPerson(payment, session);
+  const outside = await exceptions.outsideRefunds(merchantId, payment._id, session);
+  if (outside.length > 0) return holdLateCaptureAfterOutsideRefund(payment, outside, session);
   // Late capture (ADR D69): the customer was charged for an attempt we gave up on. Whether or not another payment
   // paid the order, the defined end is book-and-refund, atomically; the payment keeps its terminal status.
   const order = await orderRepo.findById(String(merchantId), String(payment.orderId), session);

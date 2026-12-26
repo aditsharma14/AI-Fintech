@@ -274,3 +274,24 @@ export async function reopenFitting(merchantId, paymentId, session) {
     await Payment.updateOne({ _id: paymentId }, { $inc: { reviewVersion: 1 } }, { session });
   return reopened;
 }
+
+/**
+ * What the gateway reported refunding on this payment that no refund of ours carries: each review still open about a refund it made, or
+ * answered "recorded elsewhere", with its latest figures. "Not refunded" answers are left out (the person said nothing moved).
+ * @param {unknown} merchantId @param {unknown} paymentId @param {import('mongoose').ClientSession} session
+ * @returns {Promise<Array<{ amount: number, currency: string | null }>>}
+ */
+export async function outsideRefunds(merchantId, paymentId, session) {
+  const docs = await ReconException.find({
+    merchantId: new mongoose.Types.ObjectId(String(merchantId)),
+    paymentId: new mongoose.Types.ObjectId(String(paymentId)),
+    reason: { $in: ['refund_unknown', 'refund_repeated', 'refund_after_release'] },
+    $or: [{ status: 'open' }, { status: 'resolved', outcome: 'recorded_elsewhere' }],
+  }).session(session);
+  return docs.flatMap((d) => {
+    const latest = reportsOf(d).at(-1);
+    return typeof latest?.amount === 'number'
+      ? [{ amount: latest.amount, currency: latest.currency }]
+      : [];
+  });
+}

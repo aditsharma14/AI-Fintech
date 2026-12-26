@@ -589,6 +589,36 @@ class History {
     }
   }
 
+  /** A payment the gateway failed, a refund it made on it that we cannot book (answered or not), then a late capture: no automatic refund may be reserved. */
+  async lateAfterOutside() {
+    const p = await pendingPayment(app, this.m.token, 50000);
+    this.say('a payment fails, the gateway refunds 20000 outside, then a late capture arrives');
+    await postWebhook(
+      app,
+      'swiftpay',
+      event('payment.failed', { gatewayPaymentId: p.gatewayPaymentId }),
+    );
+    const refundId = `gwr_late_${this.seed}_${(this.n += 1)}`;
+    await postWebhook(
+      app,
+      'swiftpay',
+      event('refund.processed', {
+        gatewayPaymentId: p.gatewayPaymentId,
+        refundId,
+        reference: 'not_ours',
+        amount: 20000,
+        currency: 'INR',
+      }),
+    );
+    if (this.chance(0.5))
+      await this.answerWith('recorded_elsewhere', (e) => e.gatewayRef === refundId);
+    await postWebhook(app, 'swiftpay', capturedEvent(p));
+    if (await Refund.exists({ paymentId: p.id, orphan: true }))
+      this.broken.push(
+        `an automatic refund was reserved on ${p.id}, which already had a gateway refund of 20000`,
+      );
+  }
+
   async noise() {
     this.say('event payment.failed (noise)');
     await this.hook('payment.failed');
@@ -605,6 +635,7 @@ class History {
       [1, () => this.noise()],
       [2, () => this.changedFigures()],
       [4, () => this.capacityDance()],
+      [1, () => this.lateAfterOutside()],
       [1, () => this.staleAnswer()],
       [2, () => this.wrongClick()],
       [2, () => this.ourIdUnknownRef()],

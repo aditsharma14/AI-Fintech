@@ -733,4 +733,6 @@ Decision:
 
 How "not_refunded" fits: it says the gateway did not move this money. The books cannot check that, so it is accepted and recorded with who and when, and it never counts as covering a refund in the invariant. If the gateway reports the refund again, the report contradicts the answer and opens a review (D91 amendment, round 7). So a gateway refund that was told to us is either booked, or covered by an open review that blocks refunds, or dismissed with `recorded_elsewhere` by a person who read its latest figures while it could not be booked and still cannot; "not_refunded" is none of these and only ever stays quiet until the next report.
 
+Amendment (round 9): a late capture on a failed or expired payment that already has a gateway refund reported (open, or answered "recorded elsewhere") no longer reserves the automatic full refund, which would pay the same money twice. Nothing is booked or refunded and one `capture_after_manual_refund` review shows the capture and every refund the gateway made (`r13LateCapture.test.js`, `evidence/r13-*`).
+
 Evidence: `evidence/r12-*`; the histories in `randomHistories.test.js` check the invariant and were run with each fix removed once.
