@@ -29,58 +29,49 @@ export const listSchema = z
   })
   .strict();
 
+/** @typedef {import('express').Request} Req @typedef {import('express').Response} Res */
+
+/** @param {boolean} allowPrivate */
+const setEndpoint = (allowPrivate) => async (/** @type {Req} */ req, /** @type {Res} */ res) => {
+  const body = /** @type {z.infer<typeof endpointSchema>} */ (getValidated(req, 'body'));
+  res.json(ok(await service.setEndpoint(actorOf(getPrincipal(req)), body, allowPrivate)));
+};
+
+/** @param {Req} req @param {Res} res */
+const getEndpoint = async (req, res) => {
+  res.json(ok(await service.getEndpoint(getPrincipal(req).merchantId)));
+};
+
+/** @param {Req} req @param {Res} res */
+const listDeliveries = async (req, res) => {
+  const q = /** @type {z.infer<typeof listSchema>} */ (getValidated(req, 'query'));
+  const { items, nextCursor } = await service.listDeliveries(getPrincipal(req).merchantId, q);
+  res.json(ok(items, { nextCursor, limit: q.limit }));
+};
+
+/** @param {Req} req @param {Res} res */
+const getDelivery = async (req, res) => {
+  res.json(ok(await service.getDelivery(getPrincipal(req).merchantId, String(req.params.id))));
+};
+
+/** @param {Req} req @param {Res} res */
+const redeliver = async (req, res) => {
+  res.json(ok(await service.redeliver(getPrincipal(req).merchantId, String(req.params.id))));
+};
+
 /** @param {import('../config.js').Config} config */
 export function createMerchantWebhooksRouter(config) {
   const router = Router();
   // Auth is per-route (not router.use) because this router is mounted at /api/v1 and must not capture other paths.
   const auth = authenticate(config);
   const allowPrivate = config.ALLOW_PRIVATE_WEBHOOK_URLS === 'true';
-
-  router.put(
-    '/webhook-endpoint',
-    auth,
-    requirePermission('webhooks:manage'),
-    idempotent({ secret: true }),
-    validate('body', endpointSchema),
-    async (req, res) => {
-      const body = /** @type {z.infer<typeof endpointSchema>} */ (getValidated(req, 'body'));
-      res.json(ok(await service.setEndpoint(actorOf(getPrincipal(req)), body, allowPrivate)));
-    },
-  );
-
-  router.get('/webhook-endpoint', auth, requirePermission('webhooks:read'), async (req, res) => {
-    res.json(ok(await service.getEndpoint(getPrincipal(req).merchantId)));
-  });
-
-  router.get(
-    '/webhook-deliveries',
-    auth,
-    requirePermission('webhooks:read'),
-    validate('query', listSchema),
-    async (req, res) => {
-      const q = /** @type {z.infer<typeof listSchema>} */ (getValidated(req, 'query'));
-      const { items, nextCursor } = await service.listDeliveries(getPrincipal(req).merchantId, q);
-      res.json(ok(items, { nextCursor, limit: q.limit }));
-    },
-  );
-
-  router.get(
-    '/webhook-deliveries/:id',
-    auth,
-    requirePermission('webhooks:read'),
-    async (req, res) => {
-      res.json(ok(await service.getDelivery(getPrincipal(req).merchantId, String(req.params.id))));
-    },
-  );
-
-  router.post(
-    '/webhook-deliveries/:id/redeliver',
-    auth,
-    requirePermission('webhooks:manage'),
-    idempotent(),
-    async (req, res) => {
-      res.json(ok(await service.redeliver(getPrincipal(req).merchantId, String(req.params.id))));
-    },
-  );
+  const manage = requirePermission('webhooks:manage');
+  const read = requirePermission('webhooks:read');
+  const put = [auth, manage, idempotent({ secret: true }), validate('body', endpointSchema)];
+  router.put('/webhook-endpoint', ...put, setEndpoint(allowPrivate));
+  router.get('/webhook-endpoint', auth, read, getEndpoint);
+  router.get('/webhook-deliveries', auth, read, validate('query', listSchema), listDeliveries);
+  router.get('/webhook-deliveries/:id', auth, read, getDelivery);
+  router.post('/webhook-deliveries/:id/redeliver', auth, manage, idempotent(), redeliver);
   return router;
 }

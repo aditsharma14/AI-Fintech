@@ -15,7 +15,6 @@ const LONG_FUNCTIONS = {
   'backend/src/lib/aiClient.js': 45,
   'backend/src/routes/evidencePacks.js': 47,
   'backend/src/routes/investigations.js': 41,
-  'backend/src/routes/merchantWebhooks.js': 48,
   'frontend/src/components/Layout.jsx': 77,
   'frontend/src/components/SessionEnded.jsx': 49,
   'frontend/src/components/kit/Overlay.jsx': 62,
