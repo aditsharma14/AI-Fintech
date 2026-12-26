@@ -42,43 +42,50 @@ async function stepDownPrimary(mongoose) {
   throw new Error('Replica set did not elect a new primary');
 }
 
+/** Creates payments of slightly different amounts, each answered 201; returns the payments. */
+async function createPayments(stack, token, count) {
+  const items = [];
+  for (let i = 0; i < count; i++) {
+    const { paymentRes } = await createOrderAndPayment(stack, token, 'swiftpay', 12000 + i * 100);
+    assert.equal(paymentRes.status, 201);
+    items.push(paymentRes.data);
+  }
+  return items;
+}
+
+/** Issues refunds while the driver reconnects and retries any transient election errors. */
+async function refundAll(stack, token, items) {
+  const refundResponses = await Promise.all(
+    items.map((p) =>
+      retryApi(stack.apiUrl, `/payments/${p.id}/refunds`, {
+        method: 'POST',
+        token,
+        body: { amount: 4000 },
+        idem: randomUUID(),
+      }),
+    ),
+  );
+  assert.ok(refundResponses.every((r) => r.status === 201 || r.status === 202));
+}
+
 /** Runs Scenario 1: Kill Mongo primary during concurrent payments and refunds. */
 export async function run() {
   const stack = await startLocalStack();
   const startedAt = Date.now();
   try {
     const { token } = await registerAndHook(stack, 'GD-Primary-Co');
-    const items = [];
-    for (let i = 0; i < 6; i++) {
-      const { paymentRes } = await createOrderAndPayment(stack, token, 'swiftpay', 12000 + i * 100);
-      assert.equal(paymentRes.status, 201);
-      items.push(paymentRes.data);
-    }
-    const mid = items.slice(0, 3);
-    const tail = items.slice(3);
+    const items = await createPayments(stack, token, 6);
     const electionPromise = stepDownPrimary(stack.mongoose);
-    const payResults = await Promise.all([
-      ...mid.map((p) => payAtMockgw(stack.gwUrl, p.gatewayPaymentId)),
-      ...tail.map((p) => payAtMockgw(stack.gwUrl, p.gatewayPaymentId)),
-    ]);
+    const payResults = await Promise.all(
+      items.map((p) => payAtMockgw(stack.gwUrl, p.gatewayPaymentId)),
+    );
     assert.equal(payResults.length, 6);
     const election = await electionPromise;
     await Promise.all(
       items.map((p) => waitForPaymentStatus(stack.apiUrl, token, p.id, ['captured'])),
     );
 
-    // Issue refunds while driver reconnects and retries any transient election errors.
-    const refundResponses = await Promise.all(
-      items.map((p) =>
-        retryApi(stack.apiUrl, `/payments/${p.id}/refunds`, {
-          method: 'POST',
-          token,
-          body: { amount: 4000 },
-          idem: randomUUID(),
-        }),
-      ),
-    );
-    assert.ok(refundResponses.every((r) => r.status === 201 || r.status === 202));
+    await refundAll(stack, token, items);
     await drainWorker(stack, { passes: 6, staleAfterMs: 0, olderThanMs: 0 });
     await assertPostConditions();
     const snap = await snapshotMetricsAndAlerts();

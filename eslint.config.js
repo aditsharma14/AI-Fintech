@@ -11,7 +11,6 @@ import importPlugin from 'eslint-plugin-import';
 const SIZE = { skipBlankLines: true, skipComments: true };
 /** @type {Record<string, number>} the longest function each file is still allowed (lines without blanks and comments) */
 const LONG_FUNCTIONS = {
-  'scripts/gameday/01-kill-mongo-primary.mjs': 54,
   'scripts/gameday/02-gateway-latency-blackhole.mjs': 47,
   'scripts/gameday/03-webhook-flood-dup-ooo.mjs': 41,
   'scripts/gameday/04-ai-service-down.mjs': 44,
