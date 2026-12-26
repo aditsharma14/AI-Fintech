@@ -29,6 +29,41 @@ export const paymentSchema = z
   .strict();
 export const listSchema = z.object(paginationShape).strict();
 
+/** @typedef {import('express').Request} Req @typedef {import('express').Response} Res */
+/** @param {Req} req @param {Res} res */
+const createOrder = async (req, res) => {
+  const body = /** @type {z.infer<typeof createSchema>} */ (getValidated(req, 'body'));
+  res.status(201).json(ok(await orderService.createOrder(getPrincipal(req).merchantId, body)));
+};
+
+/** @param {Req} req @param {Res} res */
+const listOrders = async (req, res) => {
+  const q = /** @type {z.infer<typeof listSchema>} */ (getValidated(req, 'query'));
+  const { items, nextCursor } = await orderService.listOrders(getPrincipal(req).merchantId, q);
+  res.json(ok(items, { nextCursor, limit: q.limit }));
+};
+
+/** @param {Req} req @param {Res} res */
+const getOrder = async (req, res) => {
+  res.json(ok(await orderService.getOrder(getPrincipal(req).merchantId, String(req.params.id))));
+};
+
+/**
+ * Starting a payment on an order; Razorpay only when the owner has switched it on.
+ * @param {import('../config.js').Config} config
+ * @param {Parameters<typeof paymentService.createPayment>[0]} deps
+ * @returns {import('express').RequestHandler}
+ */
+const createOrderPayment = (config, deps) => async (req, res) => {
+  const body = /** @type {z.infer<typeof paymentSchema>} */ (getValidated(req, 'body'));
+  if (body.gateway === 'razorpay' && config.RAZORPAY_ENABLED !== 'true')
+    throw badRequest('This gateway is not enabled', 'GATEWAY_DISABLED');
+  const merchantId = getPrincipal(req).merchantId;
+  res
+    .status(201)
+    .json(ok(await paymentService.createPayment(deps, merchantId, String(req.params.id), body)));
+};
+
 /**
  * @param {import('../config.js').Config} config
  * @param {{ gatewayClient: import('../lib/gatewayClient.js').GatewayClient, aiClient: import('../lib/aiClient.js').AiClient }} deps
@@ -36,50 +71,15 @@ export const listSchema = z.object(paginationShape).strict();
 export function createOrdersRouter(config, deps) {
   const router = Router();
   router.use(authenticate(config));
-
-  router.post(
-    '/',
-    requirePermission('payments:create'),
-    idempotent(),
-    validate('body', createSchema),
-    async (req, res) => {
-      const body = /** @type {z.infer<typeof createSchema>} */ (getValidated(req, 'body'));
-      res.status(201).json(ok(await orderService.createOrder(getPrincipal(req).merchantId, body)));
-    },
-  );
-
-  router.get(
-    '/',
-    requirePermission('payments:read'),
-    validate('query', listSchema),
-    async (req, res) => {
-      const q = /** @type {z.infer<typeof listSchema>} */ (getValidated(req, 'query'));
-      const { items, nextCursor } = await orderService.listOrders(getPrincipal(req).merchantId, q);
-      res.json(ok(items, { nextCursor, limit: q.limit }));
-    },
-  );
-
-  router.get('/:id', requirePermission('payments:read'), async (req, res) => {
-    res.json(ok(await orderService.getOrder(getPrincipal(req).merchantId, String(req.params.id))));
-  });
-
+  const create = [requirePermission('payments:create'), idempotent()];
+  router.post('/', ...create, validate('body', createSchema), createOrder);
+  router.get('/', requirePermission('payments:read'), validate('query', listSchema), listOrders);
+  router.get('/:id', requirePermission('payments:read'), getOrder);
   router.post(
     '/:id/payments',
-    requirePermission('payments:create'),
-    idempotent(),
+    ...create,
     validate('body', paymentSchema),
-    async (req, res) => {
-      const body = /** @type {z.infer<typeof paymentSchema>} */ (getValidated(req, 'body'));
-      if (body.gateway === 'razorpay' && config.RAZORPAY_ENABLED !== 'true')
-        throw badRequest('This gateway is not enabled', 'GATEWAY_DISABLED');
-      const payment = await paymentService.createPayment(
-        deps,
-        getPrincipal(req).merchantId,
-        String(req.params.id),
-        body,
-      );
-      res.status(201).json(ok(payment));
-    },
+    createOrderPayment(config, deps),
   );
   return router;
 }
