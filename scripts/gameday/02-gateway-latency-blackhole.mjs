@@ -32,6 +32,27 @@ async function backdateAndCheckAlerts() {
   return duringOutage;
 }
 
+/** A healthy payment, paid at the mock gateway and captured; returns its id. */
+async function capturePayment(stack, token, amount) {
+  const healthy = await createOrderAndPayment(stack, token, 'swiftpay', amount);
+  assert.equal(healthy.paymentRes.status, 201);
+  await payAtMockgw(stack.gwUrl, healthy.paymentRes.data.gatewayPaymentId);
+  await waitForPaymentStatus(stack.apiUrl, token, healthy.paymentRes.data.id, ['captured']);
+  return healthy.paymentRes.data.id;
+}
+
+/** Latency beyond the timeout on the refund call: the API answers 202 and the refund enters `unknown`. */
+async function refundUnderLatency(stack, token, paymentId) {
+  stack.gwProxy.setFault('latency', 600);
+  const refundRes = await apiCall(stack.apiUrl, `/payments/${paymentId}/refunds`, {
+    method: 'POST',
+    token,
+    body: { amount: 5000 },
+    idem: randomUUID(),
+  });
+  assert.equal(refundRes.status, 202);
+}
+
 /** Runs Scenario 2: Gateway latency (> timeout) and blackhole during payment create + refund. */
 export async function run() {
   const stack = await startLocalStack({ gatewayTimeoutMs: 250 });
@@ -46,23 +67,8 @@ export async function run() {
 
     // Phase B: healthy capture, then inject latency > 250ms on refund -> refund enters `unknown`.
     stack.gwProxy.setFault('normal');
-    const healthy = await createOrderAndPayment(stack, token, 'swiftpay', 20000);
-    assert.equal(healthy.paymentRes.status, 201);
-    await payAtMockgw(stack.gwUrl, healthy.paymentRes.data.gatewayPaymentId);
-    await waitForPaymentStatus(stack.apiUrl, token, healthy.paymentRes.data.id, ['captured']);
-
-    stack.gwProxy.setFault('latency', 600);
-    const refundRes = await apiCall(
-      stack.apiUrl,
-      `/payments/${healthy.paymentRes.data.id}/refunds`,
-      {
-        method: 'POST',
-        token,
-        body: { amount: 5000 },
-        idem: randomUUID(),
-      },
-    );
-    assert.equal(refundRes.status, 202);
+    const healthyId = await capturePayment(stack, token, 20000);
+    await refundUnderLatency(stack, token, healthyId);
     const duringOutage = await backdateAndCheckAlerts();
 
     // Phase C: restore gateway and run sweeper + refund resolver; verify full recovery.
