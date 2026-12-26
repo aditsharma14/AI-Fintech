@@ -49,55 +49,42 @@ export const view = (d) => ({
   createdAt: d.createdAt,
 });
 
+/** @typedef {import('express').Request} Req @typedef {import('express').Response} Res */
+
+/** @param {import('../lib/aiClient.js').AiClient} aiClient */
+const draft = (aiClient) => async (/** @type {Req} */ req, /** @type {Res} */ res) => {
+  const b = /** @type {z.infer<typeof createSchema>} */ (getValidated(req, 'body'));
+  const doc = await service.draft(aiClient, getPrincipal(req).merchantId, b.paymentId, b.reason);
+  res.status(201).json(ok(view(doc)));
+};
+
+/** @param {Req} req @param {Res} res */
+const getPack = async (req, res) => {
+  res.json(ok(view(await service.get(getPrincipal(req).merchantId, String(req.params.id)))));
+};
+
+/** @param {Req} req @param {Res} res */
+const editPack = async (req, res) => {
+  const b = /** @type {z.infer<typeof editSchema>} */ (getValidated(req, 'body'));
+  const doc = await service.edit(getPrincipal(req).merchantId, String(req.params.id), b.claims);
+  res.json(ok(view(doc)));
+};
+
+/** @param {Req} req @param {Res} res */
+const exportPack = async (req, res) => {
+  const merchantId = getPrincipal(req).merchantId;
+  const { doc, markdown } = await service.exportPack(merchantId, String(req.params.id));
+  res.json(ok({ ...view(doc), markdown }));
+};
+
 /** @param {import('../config.js').Config} config @param {import('../lib/aiClient.js').AiClient} aiClient */
 export function createEvidencePacksRouter(config, aiClient) {
   const router = Router();
   router.use(authenticate(config));
-
-  router.post(
-    '/',
-    requirePermission('refunds:create'),
-    idempotent(),
-    validate('body', createSchema),
-    async (req, res) => {
-      const b = /** @type {z.infer<typeof createSchema>} */ (getValidated(req, 'body'));
-      const doc = await service.draft(
-        aiClient,
-        getPrincipal(req).merchantId,
-        b.paymentId,
-        b.reason,
-      );
-      res.status(201).json(ok(view(doc)));
-    },
-  );
-
-  router.get('/:id', requirePermission('ledger:read'), async (req, res) => {
-    res.json(ok(view(await service.get(getPrincipal(req).merchantId, String(req.params.id)))));
-  });
-
-  router.patch(
-    '/:id',
-    requirePermission('refunds:create'),
-    idempotent(),
-    validate('body', editSchema),
-    async (req, res) => {
-      const b = /** @type {z.infer<typeof editSchema>} */ (getValidated(req, 'body'));
-      const doc = await service.edit(getPrincipal(req).merchantId, String(req.params.id), b.claims);
-      res.json(ok(view(doc)));
-    },
-  );
-
-  router.post(
-    '/:id/export',
-    requirePermission('refunds:create'),
-    idempotent(),
-    async (req, res) => {
-      const { doc, markdown } = await service.exportPack(
-        getPrincipal(req).merchantId,
-        String(req.params.id),
-      );
-      res.json(ok({ ...view(doc), markdown }));
-    },
-  );
+  const write = [requirePermission('refunds:create'), idempotent()];
+  router.post('/', ...write, validate('body', createSchema), draft(aiClient));
+  router.get('/:id', requirePermission('ledger:read'), getPack);
+  router.patch('/:id', ...write, validate('body', editSchema), editPack);
+  router.post('/:id/export', ...write, exportPack);
   return router;
 }
