@@ -1,0 +1,8 @@
+# 2,000 random histories in ONE vitest process, seed 10000 (round 9, item 2)
+# Command: HISTORY_SEED=10000 HISTORIES=2000 npx vitest run test/randomHistories.test.js (backend, Windows, Node 24)
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  14:09:08
+   Duration  1454.71s (tests 100%)
+# No 'failed:' line, no MongooseError, no connection error in the 75k-line output.
+# The null-body failure did NOT reproduce. See docs/quality/progress.md (round 9).

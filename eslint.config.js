@@ -6,12 +6,11 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import importPlugin from 'eslint-plugin-import';
 
 // Size limits (readable code): a file under 300 lines, a function under 40, a line under 140 characters. Generated files and declared data
-// (the OpenAPI operations table) are exempt. The functions listed in LONG_FUNCTIONS are over the limit today: each file may not grow past its
-// current longest function, and the list only shrinks.
+// (the OpenAPI operations table) are exempt. LONG_FUNCTIONS lists any function still over the limit (file -> its longest
+// allowed length); it is empty now, and an entry may only be removed or lowered, never added or raised.
 const SIZE = { skipBlankLines: true, skipComments: true };
 /** @type {Record<string, number>} the longest function each file is still allowed (lines without blanks and comments) */
-const LONG_FUNCTIONS = {
-};
+const LONG_FUNCTIONS = {};
 const SIZED = ['backend/src/**/*.js', 'frontend/src/**/*.{js,jsx}', 'scripts/**/*.mjs'];
 const sizeLimits = [
   {
