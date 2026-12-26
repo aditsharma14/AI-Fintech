@@ -69,6 +69,90 @@ export function buildQuery(filters, cursor) {
   return params.toString();
 }
 
+/**
+ * One select above the table, with "All" first.
+ * @param {{ label: string, value: string, options: string[], onChange: (e: import('react').ChangeEvent<HTMLSelectElement>) => void }} props
+ */
+function SelectFilter({ label, value, options, onChange }) {
+  return (
+    <label className="text-sm">
+      {label}{' '}
+      <select aria-label={label} className={inputClass} value={value} onChange={onChange}>
+        <option value="">All</option>
+        {options.map((o) => (
+          <option key={o}>{o}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * One date input above the table.
+ * @param {{ label: string, value: string, onChange: (e: import('react').ChangeEvent<HTMLInputElement>) => void }} props
+ */
+function DateFilter({ label, value, onChange }) {
+  return (
+    <label className="text-sm">
+      {label}{' '}
+      <input
+        aria-label={label}
+        type="date"
+        className={`${inputClass} focus-ring`}
+        value={value}
+        onChange={onChange}
+      />
+    </label>
+  );
+}
+
+/**
+ * The four filters above the table.
+ * @param {{ filters: Record<string, string>,
+ *   set: (key: string) => (e: import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void }} props
+ */
+function Filters({ filters, set }) {
+  return (
+    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <SelectFilter
+        label="Status"
+        value={filters.status}
+        options={STATUSES}
+        onChange={set('status')}
+      />
+      <SelectFilter
+        label="Gateway"
+        value={filters.gateway}
+        options={GATEWAYS}
+        onChange={set('gateway')}
+      />
+      <DateFilter label="From" value={filters.from} onChange={set('from')} />
+      <DateFilter label="To" value={filters.to} onChange={set('to')} />
+    </div>
+  );
+}
+
+/** What the payments table shows about each payment. */
+const COLUMNS = [
+  {
+    key: 'id',
+    header: 'Payment',
+    render: (/** @type {any} */ p) => (
+      <Link className="inline-flex min-h-6 min-w-6 items-center underline" to={`/payments/${p.id}`}>
+        {p.id.slice(-8)}
+      </Link>
+    ),
+  },
+  { key: 'gateway', header: 'Gateway' },
+  { key: 'amount', header: 'Amount', render: (/** @type {any} */ p) => formatPaise(p.amount) },
+  { key: 'status', header: 'Status', render: (/** @type {any} */ p) => <Badge value={p.status} /> },
+  {
+    key: 'createdAt',
+    header: 'Created',
+    render: (/** @type {any} */ p) => formatDateTime(p.createdAt),
+  },
+];
+
 export function PaymentsPage() {
   const [filters, setFilters] = useState({ status: '', gateway: '', from: '', to: '' });
   const query = useInfiniteQuery({
@@ -85,56 +169,7 @@ export function PaymentsPage() {
 
   return (
     <Page title="Payments">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        <label className="text-sm">
-          Status{' '}
-          <select
-            aria-label="Status"
-            className={inputClass}
-            value={filters.status}
-            onChange={set('status')}
-          >
-            <option value="">All</option>
-            {STATUSES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          Gateway{' '}
-          <select
-            aria-label="Gateway"
-            className={inputClass}
-            value={filters.gateway}
-            onChange={set('gateway')}
-          >
-            <option value="">All</option>
-            {GATEWAYS.map((g) => (
-              <option key={g}>{g}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          From{' '}
-          <input
-            aria-label="From"
-            type="date"
-            className={`${inputClass} focus-ring`}
-            value={filters.from}
-            onChange={set('from')}
-          />
-        </label>
-        <label className="text-sm">
-          To{' '}
-          <input
-            aria-label="To"
-            type="date"
-            className={`${inputClass} focus-ring`}
-            value={filters.to}
-            onChange={set('to')}
-          />
-        </label>
-      </div>
+      <Filters filters={filters} set={set} />
       {query.error ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : query.isPending ? (
@@ -142,29 +177,7 @@ export function PaymentsPage() {
       ) : rows.length === 0 ? (
         <NoPayments filtered={Object.values(filters).some(Boolean)} />
       ) : (
-        <ResponsiveTable
-          caption="Payments"
-          rows={rows}
-          rowKey={(p) => p.id}
-          columns={[
-            {
-              key: 'id',
-              header: 'Payment',
-              render: (p) => (
-                <Link
-                  className="inline-flex min-h-6 min-w-6 items-center underline"
-                  to={`/payments/${p.id}`}
-                >
-                  {p.id.slice(-8)}
-                </Link>
-              ),
-            },
-            { key: 'gateway', header: 'Gateway' },
-            { key: 'amount', header: 'Amount', render: (p) => formatPaise(p.amount) },
-            { key: 'status', header: 'Status', render: (p) => <Badge value={p.status} /> },
-            { key: 'createdAt', header: 'Created', render: (p) => formatDateTime(p.createdAt) },
-          ]}
-        />
+        <ResponsiveTable caption="Payments" rows={rows} rowKey={(p) => p.id} columns={COLUMNS} />
       )}
       {query.hasNextPage && (
         <button

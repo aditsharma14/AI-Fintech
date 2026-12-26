@@ -34,7 +34,6 @@ const LONG_FUNCTIONS = {
   'frontend/src/pages/InvestigationsPage.jsx': 55,
   'frontend/src/pages/LedgerPage.jsx': 48,
   'frontend/src/pages/OrdersPage.jsx': 60,
-  'frontend/src/pages/PaymentsPage.jsx': 108,
   'frontend/src/pages/TeamPage.jsx': 78,
   'frontend/src/pages/TestCheckoutPage.jsx': 54,
   'scripts/gameday/01-kill-mongo-primary.mjs': 54,
