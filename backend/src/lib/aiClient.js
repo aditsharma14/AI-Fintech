@@ -187,43 +187,42 @@ function guardScore(body) {
   };
 }
 
+/** @typedef {{ AI_URL?: string, AI_INTERNAL_TOKEN: string, AI_TIMEOUT_MS: number, COPILOT_TIMEOUT_MS?: number }} AiConfig */
+
 /**
- * @param {{ AI_URL?: string, AI_INTERNAL_TOKEN: string, AI_TIMEOUT_MS: number, COPILOT_TIMEOUT_MS?: number }} config
- * @param {typeof fetch} [fetchImpl]
- * @returns {AiClient}
+ * POSTs JSON to the AI service. Any failure (timeout, refused, non-2xx, bad JSON) is null.
+ * @param {AiConfig} config
+ * @param {typeof fetch} fetchImpl
+ * @returns {(path: string, payload: unknown, timeoutMs: number) => Promise<unknown>}
  */
-export function createAiClient(config, fetchImpl = fetch) {
-  /**
-   * POSTs JSON to the AI service. Any failure (timeout, refused, non-2xx, bad JSON) is null.
-   * @param {string} path
-   * @param {unknown} payload
-   * @param {number} timeoutMs
-   * @returns {Promise<unknown>}
-   */
-  async function post(path, payload, timeoutMs) {
-    try {
-      const res = await fetchImpl(`${config.AI_URL}${path}`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-internal-token': config.AI_INTERNAL_TOKEN,
-          ...traceHeaders(),
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      return res.ok ? await res.json() : null;
-    } catch {
-      return null;
-    }
+const poster = (config, fetchImpl) => async (path, payload, timeoutMs) => {
+  try {
+    const res = await fetchImpl(`${config.AI_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-internal-token': config.AI_INTERNAL_TOKEN,
+        ...traceHeaders(),
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
   }
+};
+
+/**
+ * Calls, then validates against a schema; a mismatch is null too.
+ * @param {AiConfig} config
+ * @param {ReturnType<typeof poster>} post
+ */
+const parsedPoster = (config, post) => {
   const slowMs = Math.max(config.AI_TIMEOUT_MS, config.COPILOT_TIMEOUT_MS ?? 0);
   /**
-   * Calls, then validates against a schema; a mismatch is null too.
    * @template T
-   * @param {string} path
-   * @param {unknown} payload
-   * @param {z.ZodType<T>} schema
+   * @param {string} path @param {unknown} payload @param {z.ZodType<T>} schema
    * @returns {Promise<T | null>}
    */
   async function postParsed(path, payload, schema) {
@@ -232,6 +231,17 @@ export function createAiClient(config, fetchImpl = fetch) {
     const parsed = json === null ? null : schema.safeParse(json);
     return parsed?.success ? parsed.data : null;
   }
+  return postParsed;
+};
+
+/**
+ * @param {AiConfig} config
+ * @param {typeof fetch} [fetchImpl]
+ * @returns {AiClient}
+ */
+export function createAiClient(config, fetchImpl = fetch) {
+  const post = poster(config, fetchImpl);
+  const postParsed = parsedPoster(config, post);
   return {
     async evidencePack(bundle, reason, knownIds) {
       const body = await postParsed('/evidence-pack', { bundle, reason }, evidenceBody);
