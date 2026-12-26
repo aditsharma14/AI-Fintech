@@ -37,60 +37,112 @@ const ACTIONS = {
   review_recon_exception: 'Review the reconciliation exception',
 };
 
+/** The ids the report relied on. @param {{ ids: string[] }} props */
+function Evidence({ ids }) {
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted">
+      Evidence:
+      {ids.length === 0 ? ' none' : null}
+      {ids.map((e) => (
+        <code key={e} className="rounded bg-subtle px-1.5 py-0.5">
+          {e}
+        </code>
+      ))}
+    </p>
+  );
+}
+
+/** What the agent proposes. @param {{ proposal: Record<string, any> }} props */
+function Proposal({ proposal }) {
+  return (
+    <p className="mt-2">
+      Proposed: <strong>{ACTIONS[proposal.action] ?? proposal.action}</strong>
+      {proposal.targetId ? (
+        <>
+          {' '}
+          on <code>{proposal.targetId}</code>
+        </>
+      ) : null}
+      . {proposal.reason}
+    </p>
+  );
+}
+
+/** Approve or reject: records the decision, runs nothing. @param {{ deciding: boolean, onDecide: (decision: string) => void }} props */
+function DecisionRow({ deciding, onDecide }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <span className="text-xs text-muted">
+        Awaiting your approval. Approving records your decision; it does not run anything.
+      </span>
+      <button
+        type="button"
+        className={buttonClass}
+        disabled={deciding}
+        onClick={() => onDecide('approved')}
+      >
+        Approve
+      </button>
+      <button
+        type="button"
+        className={buttonClass}
+        disabled={deciding}
+        onClick={() => onDecide('rejected')}
+      >
+        Reject
+      </button>
+    </div>
+  );
+}
+
 /** @param {{ item: Record<string, any>, onDecide: (id: string, decision: string) => void, deciding: boolean }} props */
 function Card({ item, onDecide, deciding }) {
   return (
     <li className="rounded border border-line bg-surface p-3 text-sm">
       <p className="font-medium">{CAUSES[item.rootCause] ?? item.rootCause}</p>
       <p className="mt-1">{item.summary}</p>
-      <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted">
-        Evidence:
-        {item.evidence.length === 0 ? ' none' : null}
-        {item.evidence.map((/** @type {string} */ e) => (
-          <code key={e} className="rounded bg-subtle px-1.5 py-0.5">
-            {e}
-          </code>
-        ))}
-      </p>
-      <p className="mt-2">
-        Proposed: <strong>{ACTIONS[item.proposal.action] ?? item.proposal.action}</strong>
-        {item.proposal.targetId ? (
-          <>
-            {' '}
-            on <code>{item.proposal.targetId}</code>
-          </>
-        ) : null}
-        . {item.proposal.reason}
-      </p>
+      <Evidence ids={item.evidence} />
+      <Proposal proposal={item.proposal} />
       <p className="mt-1 text-xs text-muted">
         {item.subjectType} {item.subjectId} · {item.steps} steps · {formatDateTime(item.createdAt)}
       </p>
       {item.status === 'proposed' ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted">
-            Awaiting your approval. Approving records your decision; it does not run anything.
-          </span>
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={deciding}
-            onClick={() => onDecide(item.id, 'approved')}
-          >
-            Approve
-          </button>
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={deciding}
-            onClick={() => onDecide(item.id, 'rejected')}
-          >
-            Reject
-          </button>
-        </div>
+        <DecisionRow deciding={deciding} onDecide={(d) => onDecide(item.id, d)} />
       ) : (
         <p className="mt-2 text-xs font-medium">Status: {item.status}</p>
       )}
     </li>
+  );
+}
+
+/** @param {{ type: string, onType: (v: string) => void, id: string, onId: (v: string) => void }} props */
+function SubjectFields({ type, onType, id, onId }) {
+  return (
+    <>
+      <Field label="Type">
+        {(props) => (
+          <select
+            {...props}
+            className={inputClass}
+            value={type}
+            onChange={(e) => onType(e.target.value)}
+          >
+            <option value="payment">Payment</option>
+            <option value="refund">Refund</option>
+          </select>
+        )}
+      </Field>
+      <Field label="Payment or refund id">
+        {(props) => (
+          <input
+            {...props}
+            className={inputClass}
+            value={id}
+            onChange={(e) => onId(e.target.value)}
+          />
+        )}
+      </Field>
+    </>
   );
 }
 
@@ -107,29 +159,12 @@ function InvestigateForm({ run, decideError }) {
         if (id) run.mutate({ subjectType, subjectId: id });
       }}
     >
-      <Field label="Type">
-        {(props) => (
-          <select
-            {...props}
-            className={inputClass}
-            value={subjectType}
-            onChange={(e) => setSubjectType(e.target.value)}
-          >
-            <option value="payment">Payment</option>
-            <option value="refund">Refund</option>
-          </select>
-        )}
-      </Field>
-      <Field label="Payment or refund id">
-        {(props) => (
-          <input
-            {...props}
-            className={inputClass}
-            value={subjectId}
-            onChange={(e) => setSubjectId(e.target.value)}
-          />
-        )}
-      </Field>
+      <SubjectFields
+        type={subjectType}
+        onType={setSubjectType}
+        id={subjectId}
+        onId={setSubjectId}
+      />
       <button type="submit" className={buttonClass} disabled={run.isPending || !id}>
         {run.isPending ? 'Investigating…' : 'Investigate'}
       </button>
@@ -138,7 +173,8 @@ function InvestigateForm({ run, decideError }) {
   );
 }
 
-export function InvestigationsPage() {
+/** The list, the run call and the decision call; every change reloads the list. */
+function useInvestigations() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ['investigations'], queryFn: () => api('/investigations') });
   const refresh = () => qc.invalidateQueries({ queryKey: ['investigations'] });
@@ -152,6 +188,11 @@ export function InvestigationsPage() {
       mutate(route('/investigations/{id}/decision', { id }), { decision }),
     onSuccess: refresh,
   });
+  return { list, run, decide };
+}
+
+export function InvestigationsPage() {
+  const { list, run, decide } = useInvestigations();
   const items = list.data ?? [];
   const shown =
     run.data && !items.some((/** @type {Record<string, any>} */ i) => i.id === run.data.id)
