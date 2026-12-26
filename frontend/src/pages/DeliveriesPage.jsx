@@ -16,8 +16,8 @@ import {
 } from '../components/ui.jsx';
 import { read, route } from '../api/routes.js';
 
-function EndpointForm() {
-  const { canWrite } = useAuth();
+/** The saved endpoint, the URL being typed, and the save call (it returns the signing secret once). */
+function useEndpoint() {
   const queryClient = useQueryClient();
   const [url, setUrl] = useState('');
   const [secret, setSecret] = useState(null);
@@ -32,33 +32,44 @@ function EndpointForm() {
       queryClient.invalidateQueries({ queryKey: ['endpoint'] });
     },
   });
+  return { url, setUrl, secret, current, save };
+}
+
+/** @param {{ url: string, setUrl: (v: string) => void, onSave: () => void }} props */
+function EndpointUrlForm({ url, setUrl, onSave }) {
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave();
+      }}
+      className="flex flex-col gap-2 sm:flex-row sm:items-end"
+    >
+      <div className="flex-1">
+        <Field label="Endpoint URL" hint="Must be a public https address">
+          {(p) => (
+            <input
+              {...p}
+              className={`${inputClass} w-full`}
+              placeholder="https://shop.example/hooks"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          )}
+        </Field>
+      </div>
+      <button className={buttonClass}>Save</button>
+    </form>
+  );
+}
+
+function EndpointForm() {
+  const { canWrite } = useAuth();
+  const { url, setUrl, secret, current, save } = useEndpoint();
   return (
     <div className="mb-6 rounded bg-surface p-4 shadow">
       <p className="mb-2 text-sm">Endpoint: {current.data?.url ?? 'not configured'}</p>
-      {canWrite && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
-          className="flex flex-col gap-2 sm:flex-row sm:items-end"
-        >
-          <div className="flex-1">
-            <Field label="Endpoint URL" hint="Must be a public https address">
-              {(p) => (
-                <input
-                  {...p}
-                  className={`${inputClass} w-full`}
-                  placeholder="https://shop.example/hooks"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                />
-              )}
-            </Field>
-          </div>
-          <button className={buttonClass}>Save</button>
-        </form>
-      )}
+      {canWrite && <EndpointUrlForm url={url} setUrl={setUrl} onSave={() => save.mutate()} />}
       <ErrorText error={save.error} />
       {secret && (
         <p className="mt-2 break-all text-sm">
@@ -87,11 +98,55 @@ function Attempts({ id }) {
   );
 }
 
-export function DeliveriesPage() {
-  const { canWrite } = useAuth();
+/** @param {{ value: string, onChange: (v: string) => void }} props */
+function StatusFilter({ value, onChange }) {
+  return (
+    <div className="mb-3">
+      <Field label="Delivery status">
+        {(p) => (
+          <select
+            {...p}
+            className={inputClass}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          >
+            <option value="">All</option>
+            {['pending', 'delivered', 'dead', 'skipped'].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        )}
+      </Field>
+    </div>
+  );
+}
+
+/** @param {{ d: any, open: boolean, onToggle: () => void, onRedeliver: (() => void) | null }} props */
+function DeliveryRow({ d, open, onToggle, onRedeliver }) {
+  return (
+    <li className="rounded bg-surface p-3 shadow">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="font-medium">{d.type}</span>
+        <Badge value={d.status} />
+        <span className="text-muted">attempts {d.attempts}</span>
+        <button className="min-h-6 min-w-6 px-1 underline" aria-expanded={open} onClick={onToggle}>
+          attempts
+        </button>
+        {onRedeliver && (
+          <button className="min-h-6 min-w-6 px-1 underline" onClick={onRedeliver}>
+            Redeliver
+          </button>
+        )}
+      </div>
+      {d.lastError && <p className="text-xs text-danger">{d.lastError}</p>}
+      {open && <Attempts id={d.id} />}
+    </li>
+  );
+}
+
+/** The delivery pages for one status filter, and the redeliver call. @param {string} status */
+function useDeliveries(status) {
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState('');
-  const [open, setOpen] = useState(null);
   const list = useInfiniteQuery({
     queryKey: ['deliveries', status],
     queryFn: ({ pageParam }) =>
@@ -106,65 +161,45 @@ export function DeliveriesPage() {
       mutate(route('/webhook-deliveries/{id}/redeliver', { id })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['deliveries'] }),
   });
+  return { list, redeliver };
+}
+
+/** What stands in for the list while it loads, fails or is empty; nothing once there are rows. @param {{ list: any }} props */
+function ListState({ list }) {
+  if (list.error) return <ErrorState error={list.error} onRetry={() => list.refetch()} />;
+  if (list.isPending) return <Loading label="Loading deliveries…" />;
+  if (list.data.pages.every((/** @type {any} */ p) => p.items.length === 0))
+    return (
+      <EmptyState
+        title="No deliveries yet."
+        hint="Events appear here when a payment changes state."
+      />
+    );
+  return null;
+}
+
+export function DeliveriesPage() {
+  const { canWrite } = useAuth();
+  const [status, setStatus] = useState('');
+  const [open, setOpen] = useState(null);
+  const { list, redeliver } = useDeliveries(status);
   return (
     <Page title="Webhook deliveries">
       <EndpointForm />
-      <div className="mb-3">
-        <Field label="Delivery status">
-          {(p) => (
-            <select
-              {...p}
-              className={inputClass}
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="">All</option>
-              {['pending', 'delivered', 'dead', 'skipped'].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          )}
-        </Field>
-      </div>
+      <StatusFilter value={status} onChange={setStatus} />
       <ErrorText error={redeliver.error} />
-      {list.error ? (
-        <ErrorState error={list.error} onRetry={() => list.refetch()} />
-      ) : list.isPending ? (
-        <Loading label="Loading deliveries…" />
-      ) : list.data.pages.every((p) => p.items.length === 0) ? (
-        <EmptyState
-          title="No deliveries yet."
-          hint="Events appear here when a payment changes state."
-        />
-      ) : null}
+      <ListState list={list} />
       <ul className="space-y-2 text-sm">
         {list.data?.pages
           .flatMap((p) => p.items)
           .map((d) => (
-            <li key={d.id} className="rounded bg-surface p-3 shadow">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="font-medium">{d.type}</span>
-                <Badge value={d.status} />
-                <span className="text-muted">attempts {d.attempts}</span>
-                <button
-                  className="min-h-6 min-w-6 px-1 underline"
-                  aria-expanded={open === d.id}
-                  onClick={() => setOpen(open === d.id ? null : d.id)}
-                >
-                  attempts
-                </button>
-                {canWrite && d.status === 'dead' && (
-                  <button
-                    className="min-h-6 min-w-6 px-1 underline"
-                    onClick={() => redeliver.mutate(d.id)}
-                  >
-                    Redeliver
-                  </button>
-                )}
-              </div>
-              {d.lastError && <p className="text-xs text-danger">{d.lastError}</p>}
-              {open === d.id && <Attempts id={d.id} />}
-            </li>
+            <DeliveryRow
+              key={d.id}
+              d={d}
+              open={open === d.id}
+              onToggle={() => setOpen(open === d.id ? null : d.id)}
+              onRedeliver={canWrite && d.status === 'dead' ? () => redeliver.mutate(d.id) : null}
+            />
           ))}
       </ul>
       {list.hasNextPage && (
