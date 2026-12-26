@@ -17,6 +17,30 @@ const registerSchema = z.object({
   ...credentials,
 });
 
+/** What each field autofills as. @param {string} name @param {string} type */
+const autoCompleteFor = (name, type) => {
+  if (type === 'password') return 'current-password';
+  return name === 'email' ? 'email' : 'organization';
+};
+
+/** @param {{ spec: { name: string, label: string, type: string }, register: any, error: string | undefined }} props */
+function AuthField({ spec, register, error }) {
+  const { name, label, type } = spec;
+  return (
+    <Field label={label} error={error}>
+      {(p) => (
+        <input
+          {...p}
+          type={type}
+          autoComplete={autoCompleteFor(name, type)}
+          className={`${inputClass} w-full`}
+          {...register(name)}
+        />
+      )}
+    </Field>
+  );
+}
+
 /**
  * @param
  * {{ title: string, schema: import('zod').ZodType<any>, fields: [string, string, string][], onSubmit: (v: any) => Promise<unknown>,
@@ -37,27 +61,12 @@ function AuthForm({ title, schema, fields, onSubmit, footer }) {
       <h1 className="mb-4 text-xl font-semibold">{title}</h1>
       <form onSubmit={handleSubmit((v) => m.mutate(v))} className="space-y-3">
         {fields.map(([name, label, type]) => (
-          <Field
+          <AuthField
             key={name}
-            label={label}
+            spec={{ name, label, type }}
+            register={register}
             error={/** @type {string | undefined} */ (formState.errors[name]?.message)}
-          >
-            {(p) => (
-              <input
-                {...p}
-                type={type}
-                autoComplete={
-                  type === 'password'
-                    ? 'current-password'
-                    : name === 'email'
-                      ? 'email'
-                      : 'organization'
-                }
-                className={`${inputClass} w-full`}
-                {...register(name)}
-              />
-            )}
-          </Field>
+          />
         ))}
         <button className={`${buttonClass} w-full`} disabled={m.isPending}>
           {title}
