@@ -6,6 +6,55 @@ const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /**
+ * Focus moves in when it opens and back to the opener when it closes.
+ * @param {boolean} open @param {{ current: HTMLDivElement | null }} ref
+ */
+function useFocusWhileOpen(open, ref) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    const box = ref.current;
+    /** @type {HTMLElement | null} */ (box?.querySelector(FOCUSABLE) ?? box)?.focus();
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [open, ref]);
+}
+
+/**
+ * Tab wraps from the last control to the first, and Shift+Tab the other way.
+ * @param {import('react').KeyboardEvent} e @param {HTMLElement} box
+ */
+function keepTabInside(e, box) {
+  const items = [...box.querySelectorAll(FOCUSABLE)];
+  if (items.length === 0) return e.preventDefault();
+  const first = /** @type {HTMLElement} */ (items[0]);
+  const last = /** @type {HTMLElement} */ (items[items.length - 1]);
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+/**
+ * Escape closes (when allowed) and stays inside the dialog; Tab is kept inside it.
+ * @param {{ current: HTMLDivElement | null }} ref @param {boolean} dismissible @param {() => void} onClose
+ */
+function keyHandler(ref, dismissible, onClose) {
+  return (/** @type {import('react').KeyboardEvent} */ e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      if (dismissible) onClose();
+      return;
+    }
+    if (e.key === 'Tab' && ref.current) keepTabInside(e, ref.current);
+  };
+}
+
+/**
  * @param
  * {{ open: boolean, title: string, onClose: () => void, children: import('react').ReactNode, wrapperClass: string, panelClass: string,
  *     dismissible?: boolean }}
@@ -22,36 +71,9 @@ export function Overlay({
 }) {
   const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
   const titleId = useId();
-  useEffect(() => {
-    if (!open) return undefined;
-    const opener = document.activeElement;
-    const box = ref.current;
-    /** @type {HTMLElement | null} */ (box?.querySelector(FOCUSABLE) ?? box)?.focus();
-    return () => {
-      if (opener instanceof HTMLElement) opener.focus();
-    };
-  }, [open]);
+  useFocusWhileOpen(open, ref);
   if (!open) return null;
-  /** @param {import('react').KeyboardEvent} e */
-  const onKeyDown = (e) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      if (dismissible) onClose();
-      return;
-    }
-    if (e.key !== 'Tab' || !ref.current) return;
-    const items = [...ref.current.querySelectorAll(FOCUSABLE)];
-    if (items.length === 0) return e.preventDefault();
-    const first = /** @type {HTMLElement} */ (items[0]);
-    const last = /** @type {HTMLElement} */ (items[items.length - 1]);
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
+  const onKeyDown = keyHandler(ref, dismissible, onClose);
   return (
     <div
       className={wrapperClass}
