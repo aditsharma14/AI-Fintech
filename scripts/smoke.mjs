@@ -11,6 +11,7 @@ const SECRET = process.env.WEBHOOK_SECRET_SWIFTPAY ?? 'whsec_dev_swiftpay';
 const METRICS_BASE = (process.env.SMOKE_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 const METRICS_TOKEN = process.env.METRICS_TOKEN ?? 'dev-metrics-token';
 const PROMETHEUS = (process.env.SMOKE_PROMETHEUS_URL ?? 'http://localhost:9090').replace(/\/$/, '');
+const AMOUNT = 49900;
 const ALLOW_AI_DOWN = process.env.SMOKE_ALLOW_AI_DOWN === 'true';
 
 /** @type {string} */
@@ -65,6 +66,81 @@ async function waitFor(check, what, ms = 30000) {
   throw new Error(`timed out after ${ms}ms waiting for ${what}`);
 }
 
+/** An order and a pending swiftpay payment on it. @param {string} token */
+async function placePayment(token) {
+  const order = await api('/orders', {
+    method: 'POST',
+    token,
+    idem: `order-${randomUUID()}`,
+    body: { amount: AMOUNT },
+  });
+  assert.equal(order.status, 201, `order returned ${order.status}`);
+  const pay = await api(`/orders/${order.data.id}/payments`, {
+    method: 'POST',
+    token,
+    idem: `pay-${randomUUID()}`,
+    body: { gateway: 'swiftpay' },
+  });
+  assert.equal(pay.status, 201, `payment returned ${pay.status}: ${JSON.stringify(pay.body)}`);
+  assert.equal(pay.data.status, 'pending');
+  return pay.data;
+}
+
+/**
+ * A forged capture is refused, the real one is processed, and sending it again changes nothing.
+ * @param {any} payment @param {string} gatewayPaymentId
+ */
+async function deliverCaptureWebhooks(payment, gatewayPaymentId) {
+  const raw = JSON.stringify({
+    id: `evt_smoke_${randomUUID()}`,
+    type: 'payment.captured',
+    gateway: 'swiftpay',
+    createdAt: new Date().toISOString(),
+    data: { gatewayPaymentId, reference: payment.id, amount: AMOUNT, currency: 'INR' },
+  });
+  const forged = await postWebhook(raw, 'not-the-secret');
+  assert.equal(forged.status, 401, 'a webhook with the wrong secret must be rejected');
+  const first = await postWebhook(raw);
+  assert.equal(first.status, 200);
+  assert.equal(first.data.duplicate, false);
+  assert.equal(first.data.status, 'processed', `first delivery: ${JSON.stringify(first.data)}`);
+  const second = await postWebhook(raw);
+  assert.equal(second.status, 200);
+  assert.equal(second.data.duplicate, true, 'second delivery must be flagged duplicate');
+  assert.equal(
+    second.data.status,
+    'noop',
+    `duplicate must change nothing: ${JSON.stringify(second.data)}`,
+  );
+}
+
+/** @param {string} token @param {string} paymentId */
+async function assertCapturedWithTwoEntries(token, paymentId) {
+  const detail = await api(`/payments/${paymentId}`, { token });
+  assert.equal(detail.data.status, 'captured');
+  assert.equal(detail.data.ledgerEntries.length, 2, 'capture must post exactly two ledger entries');
+}
+
+/**
+ * Makes the mock gateway agree the payment is captured so it will accept a refund.
+ * @param {string} gatewayPaymentId @param {number} attempt
+ */
+async function captureAtMock(gatewayPaymentId, attempt) {
+  const pageRes = await fetch(`${MOCKGW}/checkout/${gatewayPaymentId}/action`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'action=pay',
+    redirect: 'manual',
+  });
+  assert.ok(pageRes.status === 303, `mock checkout returned ${pageRes.status}`);
+  const mock = await (await fetch(`${MOCKGW}/status/${gatewayPaymentId}`)).json();
+  if (mock.status === 'captured') return true;
+  console.log(
+    `     mock gateway declined attempt ${attempt} (${mock.status}); retrying on a new order`,
+  );
+  return false;
+}
+
 /** Runs inside the api container, so it uses the exact credentials the app runs with. */
 const TAMPER_CHECK = `
 import { MongoClient } from 'mongodb';
@@ -90,7 +166,6 @@ let token = '';
 let payment;
 /** @type {string} */
 let gatewayPaymentId = '';
-const AMOUNT = 49900;
 
 try {
   await step('nginx serves the SPA entry document', async () => {
@@ -119,68 +194,11 @@ try {
    * @param {number} attempt
    */
   async function captureOnce(attempt) {
-    const order = await api('/orders', {
-      method: 'POST',
-      token,
-      idem: `order-${randomUUID()}`,
-      body: { amount: AMOUNT },
-    });
-    assert.equal(order.status, 201, `order returned ${order.status}`);
-    const pay = await api(`/orders/${order.data.id}/payments`, {
-      method: 'POST',
-      token,
-      idem: `pay-${randomUUID()}`,
-      body: { gateway: 'swiftpay' },
-    });
-    assert.equal(pay.status, 201, `payment returned ${pay.status}: ${JSON.stringify(pay.body)}`);
-    assert.equal(pay.data.status, 'pending');
-    payment = pay.data;
+    payment = await placePayment(token);
     gatewayPaymentId = String(payment.gatewayPaymentId);
-
-    const raw = JSON.stringify({
-      id: `evt_smoke_${randomUUID()}`,
-      type: 'payment.captured',
-      gateway: 'swiftpay',
-      createdAt: new Date().toISOString(),
-      data: { gatewayPaymentId, reference: payment.id, amount: AMOUNT, currency: 'INR' },
-    });
-    const forged = await postWebhook(raw, 'not-the-secret');
-    assert.equal(forged.status, 401, 'a webhook with the wrong secret must be rejected');
-    const first = await postWebhook(raw);
-    assert.equal(first.status, 200);
-    assert.equal(first.data.duplicate, false);
-    assert.equal(first.data.status, 'processed', `first delivery: ${JSON.stringify(first.data)}`);
-    const second = await postWebhook(raw);
-    assert.equal(second.status, 200);
-    assert.equal(second.data.duplicate, true, 'second delivery must be flagged duplicate');
-    assert.equal(
-      second.data.status,
-      'noop',
-      `duplicate must change nothing: ${JSON.stringify(second.data)}`,
-    );
-
-    const detail = await api(`/payments/${payment.id}`, { token });
-    assert.equal(detail.data.status, 'captured');
-    assert.equal(
-      detail.data.ledgerEntries.length,
-      2,
-      'capture must post exactly two ledger entries',
-    );
-
-    // Make the mock gateway agree the payment is captured so it will accept a refund.
-    const pageRes = await fetch(`${MOCKGW}/checkout/${gatewayPaymentId}/action`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: 'action=pay',
-      redirect: 'manual',
-    });
-    assert.ok(pageRes.status === 303, `mock checkout returned ${pageRes.status}`);
-    const mock = await (await fetch(`${MOCKGW}/status/${gatewayPaymentId}`)).json();
-    if (mock.status === 'captured') return true;
-    console.log(
-      `     mock gateway declined attempt ${attempt} (${mock.status}); retrying on a new order`,
-    );
-    return false;
+    await deliverCaptureWebhooks(payment, gatewayPaymentId);
+    await assertCapturedWithTwoEntries(token, payment.id);
+    return captureAtMock(gatewayPaymentId, attempt);
   }
 
   // swiftpay succeeds 97% of the time. The capture the API sees comes from our signed webhook, but the mock

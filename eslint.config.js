@@ -17,7 +17,6 @@ const LONG_FUNCTIONS = {
   'scripts/gameday/04-ai-service-down.mjs': 44,
   'scripts/gameday/05-outbox-backlog.mjs': 54,
   'scripts/gameday/lib/harness.mjs': 56,
-  'scripts/smoke.mjs': 60,
 };
 const SIZED = ['backend/src/**/*.js', 'frontend/src/**/*.{js,jsx}', 'scripts/**/*.mjs'];
 const sizeLimits = [
