@@ -37,48 +37,51 @@ export const view = (d) => ({
   createdAt: d.createdAt,
 });
 
+/** @typedef {import('express').Request} Req @typedef {import('express').Response} Res */
+
+/** @param {Req} req @param {Res} res */
+const listInvestigations = async (req, res) => {
+  res.json(ok((await service.list(getPrincipal(req).merchantId)).map(view)));
+};
+
+/** @param {import('../lib/aiClient.js').AiClient} aiClient */
+const investigate = (aiClient) => async (/** @type {Req} */ req, /** @type {Res} */ res) => {
+  const b = /** @type {z.infer<typeof createSchema>} */ (getValidated(req, 'body'));
+  const merchantId = getPrincipal(req).merchantId;
+  const doc = await service.investigate(aiClient, merchantId, b.subjectType, b.subjectId);
+  res.status(201).json(ok(view(doc)));
+};
+
+/** A human's decision on the proposed action. @param {Req} req @param {Res} res */
+const decide = async (req, res) => {
+  const b = /** @type {z.infer<typeof decisionSchema>} */ (getValidated(req, 'body'));
+  const p = getPrincipal(req);
+  const doc = await service.decide(p.merchantId, String(req.params.id), {
+    decision: b.decision,
+    userId: String(p.userId ?? ''),
+    note: b.note,
+  });
+  if (!doc) throw notFound('No open proposal with that id');
+  res.json(ok(view(doc)));
+};
+
 /** @param {import('../config.js').Config} config @param {import('../lib/aiClient.js').AiClient} aiClient */
 export function createInvestigationsRouter(config, aiClient) {
   const router = Router();
   router.use(authenticate(config));
-
-  router.get('/', requirePermission('ledger:read'), async (req, res) => {
-    res.json(ok((await service.list(getPrincipal(req).merchantId)).map(view)));
-  });
-
+  router.get('/', requirePermission('ledger:read'), listInvestigations);
   router.post(
     '/',
     requirePermission('ledger:read'),
     idempotent(),
     validate('body', createSchema),
-    async (req, res) => {
-      const b = /** @type {z.infer<typeof createSchema>} */ (getValidated(req, 'body'));
-      const doc = await service.investigate(
-        aiClient,
-        getPrincipal(req).merchantId,
-        b.subjectType,
-        b.subjectId,
-      );
-      res.status(201).json(ok(view(doc)));
-    },
+    investigate(aiClient),
   );
-
-  router.post(
-    '/:id/decision',
+  const decision = [
     requirePermission('refunds:create'),
     idempotent(),
     validate('body', decisionSchema),
-    async (req, res) => {
-      const b = /** @type {z.infer<typeof decisionSchema>} */ (getValidated(req, 'body'));
-      const p = getPrincipal(req);
-      const doc = await service.decide(p.merchantId, String(req.params.id), {
-        decision: b.decision,
-        userId: String(p.userId ?? ''),
-        note: b.note,
-      });
-      if (!doc) throw notFound('No open proposal with that id');
-      res.json(ok(view(doc)));
-    },
-  );
+  ];
+  router.post('/:id/decision', ...decision, decide);
   return router;
 }
