@@ -154,13 +154,44 @@ function Holds({ p }) {
   );
 }
 
+/**
+ * The refund form. Once a refund was accepted it stays mounted: live updates can flip the payment to "refunded" within a second, and the
+ * confirmation must not vanish with it.
+ * @param {{ p: any }} props
+ */
+function RefundSection({ p }) {
+  const [accepted, setAccepted] = useState(false);
+  const refundable = p.status === 'captured' || p.status === 'partially_refunded';
+  if (!refundable && !accepted) return null;
+  return (
+    <>
+      <h2 className="mb-2 font-medium">Refund</h2>
+      <RefundForm payment={p} onDone={() => setAccepted(true)} />
+    </>
+  );
+}
+
+/** The button that opens the chargeback evidence pack. @param {{ paymentId: string }} props */
+function EvidenceSection({ paymentId }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-6">
+      <button
+        className={buttonClass}
+        aria-expanded={open}
+        aria-controls="evidence-panel"
+        onClick={() => setOpen(!open)}
+      >
+        Prepare chargeback evidence
+      </button>
+      <div id="evidence-panel">{open && <EvidencePack paymentId={paymentId} />}</div>
+    </div>
+  );
+}
+
 export function PaymentDetailPage() {
   const { id } = useParams();
   const { canWrite } = useAuth();
-  // Once a refund was accepted the form stays mounted: live updates can flip the payment to "refunded" within a second,
-  // and the confirmation must not vanish with it.
-  const [refundAccepted, setRefundAccepted] = useState(false);
-  const [evidenceOpen, setEvidenceOpen] = useState(false);
   const {
     data: p,
     error,
@@ -169,7 +200,6 @@ export function PaymentDetailPage() {
   } = useQuery({ queryKey: ['payment', id], queryFn: () => read('GET /payments/{id}', { id }) });
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (isPending) return <Loading label="Loading payment…" />;
-  const refundable = p.status === 'captured' || p.status === 'partially_refunded';
 
   return (
     <Page title={`Payment ${p.id.slice(-8)}`} actions={<Badge value={p.status} />}>
@@ -183,25 +213,8 @@ export function PaymentDetailPage() {
 
       <Refunds p={p} />
 
-      {canWrite && (refundable || refundAccepted) && (
-        <>
-          <h2 className="mb-2 font-medium">Refund</h2>
-          <RefundForm payment={p} onDone={() => setRefundAccepted(true)} />
-        </>
-      )}
-      {canWrite && (
-        <div className="mt-6">
-          <button
-            className={buttonClass}
-            aria-expanded={evidenceOpen}
-            aria-controls="evidence-panel"
-            onClick={() => setEvidenceOpen(!evidenceOpen)}
-          >
-            Prepare chargeback evidence
-          </button>
-          <div id="evidence-panel">{evidenceOpen && <EvidencePack paymentId={p.id} />}</div>
-        </div>
-      )}
+      {canWrite && <RefundSection p={p} />}
+      {canWrite && <EvidenceSection paymentId={p.id} />}
     </Page>
   );
 }
