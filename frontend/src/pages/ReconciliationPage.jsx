@@ -34,11 +34,8 @@ const REASONS = {
   chargeback_unbooked: 'Chargeback taken by the gateway, not booked in our ledger',
 };
 
-/**
- * The table's columns; the action column only for a person who can write.
- * @param {boolean} canWrite @param {(e: any) => void} pick
- */
-const columnsFor = (/** @type {boolean} */ canWrite, /** @type {(e: any) => void} */ pick) => [
+/** What the table always shows about a review. */
+const READ_COLUMNS = [
   { key: 'date', header: 'Date' },
   { key: 'gateway', header: 'Gateway' },
   {
@@ -66,24 +63,26 @@ const columnsFor = (/** @type {boolean} */ canWrite, /** @type {(e: any) => void
     header: 'Actual',
     render: (/** @type {any} */ e) => money(e.actual, e.actualCurrency),
   },
-  ...(!canWrite
-    ? []
-    : [
-        {
-          key: 'action',
-          header: 'Action',
-          render: (/** @type {any} */ e) => (
-            <button
-              className="min-h-6 min-w-6 px-1 text-info underline"
-              aria-label={`Resolve ${labelOf(e)}${e.paymentId ? ` on payment ${e.paymentId.slice(-8)}` : ''}`}
-              onClick={() => pick(e)}
-            >
-              Resolve
-            </button>
-          ),
-        },
-      ]),
 ];
+
+/** The button that opens the answer dialog, for a person who can write. @param {(e: any) => void} pick */
+const actionColumn = (pick) => ({
+  key: 'action',
+  header: 'Action',
+  render: (/** @type {any} */ e) => (
+    <button
+      className="min-h-6 min-w-6 px-1 text-info underline"
+      aria-label={`Resolve ${labelOf(e)}${e.paymentId ? ` on payment ${e.paymentId.slice(-8)}` : ''}`}
+      onClick={() => pick(e)}
+    >
+      Resolve
+    </button>
+  ),
+});
+
+/** @param {boolean} canWrite @param {(e: any) => void} pick */
+const columnsFor = (canWrite, pick) =>
+  canWrite ? [...READ_COLUMNS, actionColumn(pick)] : READ_COLUMNS;
 
 export function ReconciliationPage() {
   const { canWrite } = useAuth();
