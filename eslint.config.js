@@ -11,7 +11,6 @@ import importPlugin from 'eslint-plugin-import';
 const SIZE = { skipBlankLines: true, skipComments: true };
 /** @type {Record<string, number>} the longest function each file is still allowed (lines without blanks and comments) */
 const LONG_FUNCTIONS = {
-  'scripts/gameday/05-outbox-backlog.mjs': 54,
 };
 const SIZED = ['backend/src/**/*.js', 'frontend/src/**/*.{js,jsx}', 'scripts/**/*.mjs'];
 const sizeLimits = [

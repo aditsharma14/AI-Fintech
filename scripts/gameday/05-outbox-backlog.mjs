@@ -15,6 +15,31 @@ import {
 } from './lib/harness.mjs';
 import { OutboxEvent } from '../../backend/src/models/outboxEvent.js';
 
+/** Four payments, each paid at the mock gateway and captured while the sink fails. */
+async function captureFour(stack, token) {
+  for (let i = 0; i < 4; i++) {
+    const { paymentRes } = await createOrderAndPayment(stack, token, 'swiftpay', 8000 + i * 100);
+    assert.equal(paymentRes.status, 201);
+    await payAtMockgw(stack.gwUrl, paymentRes.data.gatewayPaymentId);
+    await waitForPaymentStatus(stack.apiUrl, token, paymentRes.data.id, ['captured']);
+  }
+}
+
+/** Lists the dead deliveries and redelivers each one through the API; returns the list answer. */
+async function redeliverDead(stack, token) {
+  const deadList = await apiCall(stack.apiUrl, '/webhook-deliveries?status=dead', { token });
+  assert.equal(deadList.status, 200);
+  for (const evt of deadList.data) {
+    const redeliver = await apiCall(stack.apiUrl, `/webhook-deliveries/${evt.id}/redeliver`, {
+      method: 'POST',
+      token,
+      idem: randomUUID(),
+    });
+    assert.equal(redeliver.status, 200);
+  }
+  return deadList;
+}
+
 /** Runs Scenario 5: Merchant sink fails 500 -> OutboxBacklog + OutboxDeadLetters -> restore & redeliver. */
 export async function run() {
   const stack = await startLocalStack({ outboxMaxAttempts: 2 });
@@ -23,12 +48,7 @@ export async function run() {
     const { token } = await registerAndHook(stack, 'GD-Outbox-Co');
     stack.sink.status = 500;
 
-    for (let i = 0; i < 4; i++) {
-      const { paymentRes } = await createOrderAndPayment(stack, token, 'swiftpay', 8000 + i * 100);
-      assert.equal(paymentRes.status, 201);
-      await payAtMockgw(stack.gwUrl, paymentRes.data.gatewayPaymentId);
-      await waitForPaymentStatus(stack.apiUrl, token, paymentRes.data.id, ['captured']);
-    }
+    await captureFour(stack, token);
 
     // Backdate pending outbox age directly on collection to assert OutboxBacklog alert condition before dead-lettering.
     await OutboxEvent.collection.updateMany(
@@ -48,16 +68,7 @@ export async function run() {
 
     // Restore merchant sink and redeliver via API.
     stack.sink.status = 200;
-    const deadList = await apiCall(stack.apiUrl, '/webhook-deliveries?status=dead', { token });
-    assert.equal(deadList.status, 200);
-    for (const evt of deadList.data) {
-      const redeliver = await apiCall(stack.apiUrl, `/webhook-deliveries/${evt.id}/redeliver`, {
-        method: 'POST',
-        token,
-        idem: randomUUID(),
-      });
-      assert.equal(redeliver.status, 200);
-    }
+    const deadList = await redeliverDead(stack, token);
     await drainWorker(stack, { passes: 4, staleAfterMs: 60_000, olderThanMs: 60_000 });
     await assertPostConditions();
     const afterSnap = await snapshotMetricsAndAlerts();
