@@ -27,6 +27,69 @@ const ownerLinks = [
   ['/audit-log', 'Audit log'],
 ];
 
+/** The links this role may see. @param {string | undefined} role */
+const linksFor = (role) => [
+  ...links.filter(([to]) => role !== 'viewer' || !WRITERS.includes(to)),
+  ...(role === 'owner' ? ownerLinks : []),
+];
+
+/**
+ * The page links, collapsed behind the menu button on small screens.
+ * @param {{ role: string | undefined, open: boolean, close: () => void }} props
+ */
+function PrimaryLinks({ role, open, close }) {
+  return (
+    <div
+      id="primary-links"
+      className={`${open ? 'flex' : 'hidden'} w-full flex-col gap-2 lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-5`}
+    >
+      {linksFor(role).map(([to, label]) => (
+        <NavLink
+          key={to}
+          to={to}
+          onClick={close}
+          className={({ isActive }) =>
+            `py-1 ${isActive ? 'font-semibold underline' : 'text-muted'}`
+          }
+        >
+          {label}
+        </NavLink>
+      ))}
+    </div>
+  );
+}
+
+/** Who is signed in, the live indicator, the theme and log out. @param {{ user: any, live: any, logout: () => void }} props */
+function AccountBar({ user, live, logout }) {
+  return (
+    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 lg:ml-auto lg:w-auto lg:flex-nowrap">
+      <span className="break-all text-muted">
+        <NavLink to="/account" className="inline-flex min-h-6 items-center underline">
+          {user?.email}
+        </NavLink>{' '}
+        ({user?.role})
+      </span>
+      <LiveIndicator state={live} />
+      <ThemeToggle />
+      <button className="min-h-6 min-w-6 px-1 underline" onClick={logout}>
+        Log out
+      </button>
+    </div>
+  );
+}
+
+function SkipLink() {
+  return (
+    <a
+      href="#main"
+      onClick={() => document.getElementById('main')?.focus()}
+      className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-20 focus:rounded focus:bg-surface focus:p-2"
+    >
+      Skip to content
+    </a>
+  );
+}
+
 export function Layout() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
@@ -35,13 +98,7 @@ export function Layout() {
   return (
     <div>
       <SessionEnded />
-      <a
-        href="#main"
-        onClick={() => document.getElementById('main')?.focus()}
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-20 focus:rounded focus:bg-surface focus:p-2"
-      >
-        Skip to content
-      </a>
+      <SkipLink />
       <header className="border-b border-line bg-surface">
         <nav
           aria-label="Main"
@@ -58,39 +115,8 @@ export function Layout() {
           >
             Menu
           </button>
-          <div
-            id="primary-links"
-            className={`${open ? 'flex' : 'hidden'} w-full flex-col gap-2 lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-5`}
-          >
-            {[
-              ...links.filter(([to]) => user?.role !== 'viewer' || !WRITERS.includes(to)),
-              ...(user?.role === 'owner' ? ownerLinks : []),
-            ].map(([to, label]) => (
-              <NavLink
-                key={to}
-                to={to}
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `py-1 ${isActive ? 'font-semibold underline' : 'text-muted'}`
-                }
-              >
-                {label}
-              </NavLink>
-            ))}
-          </div>
-          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 lg:ml-auto lg:w-auto lg:flex-nowrap">
-            <span className="break-all text-muted">
-              <NavLink to="/account" className="inline-flex min-h-6 items-center underline">
-                {user?.email}
-              </NavLink>{' '}
-              ({user?.role})
-            </span>
-            <LiveIndicator state={live} />
-            <ThemeToggle />
-            <button className="min-h-6 min-w-6 px-1 underline" onClick={logout}>
-              Log out
-            </button>
-          </div>
+          <PrimaryLinks role={user?.role} open={open} close={() => setOpen(false)} />
+          <AccountBar user={user} live={live} logout={logout} />
         </nav>
       </header>
       <main id="main" tabIndex={-1} className="mx-auto max-w-5xl p-4 focus:outline-none">
