@@ -8,6 +8,33 @@ import { EmptyState, ErrorState, Loading, Page, ResponsiveTable } from '../compo
 /** @param {unknown} v */
 const show = (v) => (v === null || v === undefined ? '-' : JSON.stringify(v));
 
+/** What the audit table shows about each change. */
+const AUDIT_COLUMNS = [
+  { key: 'at', header: 'When', render: (/** @type {any} */ e) => formatDateTime(e.createdAt) },
+  { key: 'action', header: 'Action' },
+  {
+    key: 'actor',
+    header: 'By',
+    render: (/** @type {any} */ e) =>
+      `${e.actor?.kind ?? ''} ${String(e.actor?.id ?? '').slice(-6)}`,
+  },
+  {
+    key: 'target',
+    header: 'Target',
+    render: (/** @type {any} */ e) => `${e.target?.type} ${String(e.target?.id ?? '').slice(-6)}`,
+  },
+  {
+    key: 'before',
+    header: 'Before',
+    render: (/** @type {any} */ e) => <code className="break-all text-xs">{show(e.before)}</code>,
+  },
+  {
+    key: 'after',
+    header: 'After',
+    render: (/** @type {any} */ e) => <code className="break-all text-xs">{show(e.after)}</code>,
+  },
+];
+
 function AuditBody() {
   const list = useInfiniteQuery({
     queryKey: ['audit-log'],
@@ -32,30 +59,7 @@ function AuditBody() {
         caption="Administrative changes"
         rows={rows}
         rowKey={(e) => e.id}
-        columns={[
-          { key: 'at', header: 'When', render: (e) => formatDateTime(e.createdAt) },
-          { key: 'action', header: 'Action' },
-          {
-            key: 'actor',
-            header: 'By',
-            render: (e) => `${e.actor?.kind ?? ''} ${String(e.actor?.id ?? '').slice(-6)}`,
-          },
-          {
-            key: 'target',
-            header: 'Target',
-            render: (e) => `${e.target?.type} ${String(e.target?.id ?? '').slice(-6)}`,
-          },
-          {
-            key: 'before',
-            header: 'Before',
-            render: (e) => <code className="break-all text-xs">{show(e.before)}</code>,
-          },
-          {
-            key: 'after',
-            header: 'After',
-            render: (e) => <code className="break-all text-xs">{show(e.after)}</code>,
-          },
-        ]}
+        columns={AUDIT_COLUMNS}
       />
       {list.hasNextPage && (
         <button
