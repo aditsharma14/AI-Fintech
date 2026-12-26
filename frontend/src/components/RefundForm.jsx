@@ -26,20 +26,23 @@ const makeSchema = (refundablePaise) =>
     reason: z.string().max(200, 'Max 200 characters'),
   });
 
+/** The confirmation that stays after the form is gone. */
+function Accepted() {
+  return (
+    <p role="status" className="text-sm text-ok">
+      Refund accepted, waiting for the gateway.
+    </p>
+  );
+}
+
 /**
- * @param {{ payment: { id: string, refundableAmount: number }, onDone?: () => void }} props `refundableAmount` is the server's figure:
- * refunds in flight and disputes are already taken out.
+ * The refund request: one key per logical refund (a double click or network retry reuses it, so the API refunds only once).
+ * @param {{ id: string }} payment @param {(() => void) | undefined} onDone
  */
-export function RefundForm({ payment, onDone }) {
-  const refundable = payment.refundableAmount;
+function useRefundRequest(payment, onDone) {
   const queryClient = useQueryClient();
-  // One key per logical refund: a double click or network retry reuses it, so the API refunds only once.
   const keyRef = useRef(crypto.randomUUID());
-  const { register, handleSubmit, formState } = useForm({
-    resolver: zodResolver(makeSchema(refundable)),
-    defaultValues: { amount: '', reason: '' },
-  });
-  const refund = useMutation({
+  return useMutation({
     mutationFn: (/** @type {{ amount: string, reason: string }} */ values) =>
       mutate(
         route('/payments/{id}/refunds', { id: payment.id }),
@@ -55,16 +58,25 @@ export function RefundForm({ payment, onDone }) {
       onDone?.();
     },
   });
+}
+
+/**
+ * @param {{ payment: { id: string, refundableAmount: number }, onDone?: () => void }} props `refundableAmount` is the server's figure:
+ * refunds in flight and disputes are already taken out.
+ */
+export function RefundForm({ payment, onDone }) {
+  const refundable = payment.refundableAmount;
+  const { register, handleSubmit, formState } = useForm({
+    resolver: zodResolver(makeSchema(refundable)),
+    defaultValues: { amount: '', reason: '' },
+  });
+  const refund = useRefundRequest(payment, onDone);
 
   // After an accepted refund the reservation can use up everything that was left; the confirmation must not vanish with the form.
   if (refundable <= 0)
     return (
       <div className="space-y-2">
-        {refund.isSuccess && (
-          <p role="status" className="text-sm text-ok">
-            Refund accepted, waiting for the gateway.
-          </p>
-        )}
+        {refund.isSuccess && <Accepted />}
         <p className="text-sm text-muted">Nothing left to refund.</p>
       </div>
     );
@@ -87,11 +99,7 @@ export function RefundForm({ payment, onDone }) {
         {refund.isPending ? 'Refunding…' : 'Refund'}
       </button>
       <ErrorText error={refund.error} />
-      {refund.isSuccess && (
-        <p role="status" className="text-sm text-ok">
-          Refund accepted, waiting for the gateway.
-        </p>
-      )}
+      {refund.isSuccess && <Accepted />}
     </form>
   );
 }
