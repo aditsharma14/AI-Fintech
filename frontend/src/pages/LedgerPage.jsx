@@ -61,6 +61,36 @@ function EntryList({ entries }) {
   );
 }
 
+/** Every account, then the trial balance as the last row. @param {{ b: any }} props */
+function BalanceTable({ b }) {
+  const trial = {
+    account: 'Trial balance',
+    debit: b.totalDebit,
+    credit: b.totalCredit,
+    balance: null,
+    status: b.balanced ? 'balanced' : 'OUT OF BALANCE',
+  };
+  return (
+    <div className="mb-8">
+      <ResponsiveTable
+        caption="Account balances"
+        rows={[...b.accounts, trial]}
+        rowKey={(a) => a.account}
+        columns={[
+          { key: 'account', header: 'Account' },
+          { key: 'debit', header: 'Debit', render: (a) => formatPaise(a.debit) },
+          { key: 'credit', header: 'Credit', render: (a) => formatPaise(a.credit) },
+          {
+            key: 'balance',
+            header: 'Balance',
+            render: (a) => (a.status ? a.status : formatPaise(a.balance)),
+          },
+        ]}
+      />
+    </div>
+  );
+}
+
 export function LedgerPage() {
   const balances = useQuery({
     queryKey: ['ledger-balances'],
@@ -77,34 +107,7 @@ export function LedgerPage() {
   return (
     <Page title="Ledger">
       <LedgerStatus balances={balances} entries={entries} />
-      {b && (
-        <div className="mb-8">
-          <ResponsiveTable
-            caption="Account balances"
-            rows={[
-              ...b.accounts,
-              {
-                account: 'Trial balance',
-                debit: b.totalDebit,
-                credit: b.totalCredit,
-                balance: null,
-                status: b.balanced ? 'balanced' : 'OUT OF BALANCE',
-              },
-            ]}
-            rowKey={(a) => a.account}
-            columns={[
-              { key: 'account', header: 'Account' },
-              { key: 'debit', header: 'Debit', render: (a) => formatPaise(a.debit) },
-              { key: 'credit', header: 'Credit', render: (a) => formatPaise(a.credit) },
-              {
-                key: 'balance',
-                header: 'Balance',
-                render: (a) => (a.status ? a.status : formatPaise(a.balance)),
-              },
-            ]}
-          />
-        </div>
-      )}
+      {b && <BalanceTable b={b} />}
       <EntryList entries={entries} />
     </Page>
   );

@@ -19,7 +19,6 @@ const LONG_FUNCTIONS = {
   'frontend/src/pages/AuditLogPage.jsx': 60,
   'frontend/src/pages/AuthPages.jsx': 45,
   'frontend/src/pages/CopilotPage.jsx': 66,
-  'frontend/src/pages/LedgerPage.jsx': 48,
   'frontend/src/pages/TestCheckoutPage.jsx': 54,
   'scripts/gameday/01-kill-mongo-primary.mjs': 54,
   'scripts/gameday/02-gateway-latency-blackhole.mjs': 47,
