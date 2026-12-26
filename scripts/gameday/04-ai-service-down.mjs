@@ -12,6 +12,27 @@ import {
   startLocalStack,
 } from './lib/harness.mjs';
 
+/** The payment as the API shows it. */
+const readPayment = (stack, token, created) =>
+  apiCall(stack.apiUrl, `/payments/${created.paymentRes.data.id}`, { token });
+
+/** Captured anyway, with the "review" fallback. */
+function assertDegraded(detail) {
+  assert.equal(detail.data.status, 'captured');
+  assert.equal(detail.data.riskDecision, 'review');
+}
+
+/** Recovers the AI service and ensures the next payment receives a real score ("allow"). */
+async function payAfterRecovery(stack, token) {
+  stack.aiProxy.setFault('normal');
+  const p3 = await createOrderAndPayment(stack, token, 'swiftpay', 13000);
+  await payAtMockgw(stack.gwUrl, p3.paymentRes.data.gatewayPaymentId);
+  await drainWorker(stack, { passes: 4, staleAfterMs: 0, olderThanMs: 60_000 });
+  const d3 = await readPayment(stack, token, p3);
+  assert.equal(d3.data.riskDecision, 'allow');
+  return d3;
+}
+
 /** Runs Scenario 4: AI service returns 503 then blackholes; payments and ledger remain unaffected. */
 export async function run() {
   const stack = await startLocalStack();
@@ -29,21 +50,13 @@ export async function run() {
     await payAtMockgw(stack.gwUrl, p2.paymentRes.data.gatewayPaymentId);
 
     await drainWorker(stack, { passes: 4, staleAfterMs: 0, olderThanMs: 60_000 });
-    const d1 = await apiCall(stack.apiUrl, `/payments/${p1.paymentRes.data.id}`, { token });
-    const d2 = await apiCall(stack.apiUrl, `/payments/${p2.paymentRes.data.id}`, { token });
-    assert.equal(d1.data.status, 'captured');
-    assert.equal(d2.data.status, 'captured');
-    assert.equal(d1.data.riskDecision, 'review');
-    assert.equal(d2.data.riskDecision, 'review');
+    const d1 = await readPayment(stack, token, p1);
+    const d2 = await readPayment(stack, token, p2);
+    assertDegraded(d1);
+    assertDegraded(d2);
     assert.deepEqual(d1.data.riskReasons, ['ai_unavailable']);
 
-    // Recover AI and ensure subsequent payments receive real scores.
-    stack.aiProxy.setFault('normal');
-    const p3 = await createOrderAndPayment(stack, token, 'swiftpay', 13000);
-    await payAtMockgw(stack.gwUrl, p3.paymentRes.data.gatewayPaymentId);
-    await drainWorker(stack, { passes: 4, staleAfterMs: 0, olderThanMs: 60_000 });
-    const d3 = await apiCall(stack.apiUrl, `/payments/${p3.paymentRes.data.id}`, { token });
-    assert.equal(d3.data.riskDecision, 'allow');
+    const d3 = await payAfterRecovery(stack, token);
 
     await assertPostConditions();
     const snap = await snapshotMetricsAndAlerts();
