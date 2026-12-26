@@ -23,8 +23,8 @@ import { route } from '../api/routes.js';
 const inviteLink = (token) =>
   new URL(`${import.meta.env.BASE_URL}accept-invite?token=${token}`, window.location.origin).href;
 
-/** @param {{ onInvited: (link: string) => void }} props */
-function InviteForm({ onInvited }) {
+/** The two form fields and the invite call, with one Idempotency-Key per distinct body. @param {(link: string) => void} onInvited */
+function useInvite(onInvited) {
   const client = useQueryClient();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('developer');
@@ -41,6 +41,31 @@ function InviteForm({ onInvited }) {
       onInvited(inviteLink(i.token));
     },
   });
+  return { email, setEmail, role, setRole, sub, invite };
+}
+
+/** What the invitee may be: never an owner. @param {{ value: string, onChange: (role: string) => void }} props */
+function InviteRole({ value, onChange }) {
+  return (
+    <Field label="Role">
+      {(p) => (
+        <select
+          {...p}
+          className={inputClass}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="developer">Developer</option>
+          <option value="viewer">Viewer</option>
+        </select>
+      )}
+    </Field>
+  );
+}
+
+/** @param {{ onInvited: (link: string) => void }} props */
+function InviteForm({ onInvited }) {
+  const { email, setEmail, role, setRole, sub, invite } = useInvite(onInvited);
   return (
     <form
       onSubmit={(e) => {
@@ -61,24 +86,87 @@ function InviteForm({ onInvited }) {
           />
         )}
       </Field>
-      <Field label="Role">
-        {(p) => (
-          <select
-            {...p}
-            className={inputClass}
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-          >
-            <option value="developer">Developer</option>
-            <option value="viewer">Viewer</option>
-          </select>
-        )}
-      </Field>
+      <InviteRole value={role} onChange={setRole} />
       <button className={buttonClass} disabled={invite.isPending}>
         Send invitation
       </button>
       <ErrorText error={invite.error} />
     </form>
+  );
+}
+
+/** A member's role, changed in place. @param {{ member: any, onRole: (id: string, role: string) => void }} props */
+function MemberRole({ member, onRole }) {
+  return (
+    <select
+      aria-label={`Role for ${member.email}`}
+      className={inputClass}
+      value={member.role}
+      onChange={(e) => onRole(member.id, e.target.value)}
+    >
+      <option value="owner">Owner</option>
+      <option value="developer">Developer</option>
+      <option value="viewer">Viewer</option>
+    </select>
+  );
+}
+
+/** @param {{ members: any[], me: string | undefined, onRemove: (m: any) => void, onRole: (id: string, role: string) => void }} props */
+function MembersTable({ members, me, onRemove, onRole }) {
+  return (
+    <ResponsiveTable
+      caption="Members"
+      rows={members}
+      rowKey={(m) => m.id}
+      columns={[
+        { key: 'email', header: 'Email' },
+        { key: 'role', header: 'Role', render: (m) => <MemberRole member={m} onRole={onRole} /> },
+        {
+          key: 'action',
+          header: 'Action',
+          render: (m) => (
+            <button
+              className="min-h-6 min-w-6 px-1 underline"
+              aria-label={`${m.id === me ? 'Leave' : 'Remove'} ${m.email}`}
+              onClick={() => onRemove(m)}
+            >
+              {m.id === me ? 'Leave' : 'Remove'}
+            </button>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+/** @param {{ invites: any[], onRevoke: (id: string) => void }} props */
+function InvitesTable({ invites, onRevoke }) {
+  if (invites.length === 0)
+    return <EmptyState title="No pending invitations." hint="Invite someone above." />;
+  return (
+    <ResponsiveTable
+      caption="Pending invitations"
+      rows={invites}
+      rowKey={(i) => i.id}
+      columns={[
+        { key: 'email', header: 'Email' },
+        { key: 'role', header: 'Role' },
+        { key: 'expires', header: 'Expires', render: (i) => formatDateTime(i.expiresAt) },
+        {
+          key: 'action',
+          header: 'Action',
+          render: (i) => (
+            <button
+              className="min-h-6 min-w-6 px-1 underline"
+              aria-label={`Revoke invitation for ${i.email}`}
+              onClick={() => onRevoke(i.id)}
+            >
+              Revoke
+            </button>
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -91,81 +179,53 @@ function InviteForm({ onInvited }) {
 function Lists({ team, me, onRemove, onRole, onRevoke }) {
   return (
     <>
-      <ResponsiveTable
-        caption="Members"
-        rows={team.members}
-        rowKey={(m) => m.id}
-        columns={[
-          { key: 'email', header: 'Email' },
-          {
-            key: 'role',
-            header: 'Role',
-            render: (m) => (
-              <select
-                aria-label={`Role for ${m.email}`}
-                className={inputClass}
-                value={m.role}
-                onChange={(e) => onRole(m.id, e.target.value)}
-              >
-                <option value="owner">Owner</option>
-                <option value="developer">Developer</option>
-                <option value="viewer">Viewer</option>
-              </select>
-            ),
-          },
-          {
-            key: 'action',
-            header: 'Action',
-            render: (m) => (
-              <button
-                className="min-h-6 min-w-6 px-1 underline"
-                aria-label={`${m.id === me ? 'Leave' : 'Remove'} ${m.email}`}
-                onClick={() => onRemove(m)}
-              >
-                {m.id === me ? 'Leave' : 'Remove'}
-              </button>
-            ),
-          },
-        ]}
-      />
+      <MembersTable members={team.members} me={me} onRemove={onRemove} onRole={onRole} />
       <h2 className="mb-2 mt-6 font-medium">Pending invitations</h2>
-      {team.invites.length === 0 ? (
-        <EmptyState title="No pending invitations." hint="Invite someone above." />
-      ) : (
-        <ResponsiveTable
-          caption="Pending invitations"
-          rows={team.invites}
-          rowKey={(i) => i.id}
-          columns={[
-            { key: 'email', header: 'Email' },
-            { key: 'role', header: 'Role' },
-            { key: 'expires', header: 'Expires', render: (i) => formatDateTime(i.expiresAt) },
-            {
-              key: 'action',
-              header: 'Action',
-              render: (i) => (
-                <button
-                  className="min-h-6 min-w-6 px-1 underline"
-                  aria-label={`Revoke invitation for ${i.email}`}
-                  onClick={() => onRevoke(i.id)}
-                >
-                  Revoke
-                </button>
-              ),
-            },
-          ]}
-        />
-      )}
+      <InvitesTable invites={team.invites} onRevoke={onRevoke} />
     </>
   );
 }
 
-function TeamBody() {
-  const { user } = useAuth();
+/** The one-time invitation link. @param {{ link: string | null, onClose: () => void }} props */
+function LinkDialog({ link, onClose }) {
+  return (
+    <Dialog open={link !== null} title="Send this link" onClose={onClose} dismissible={false}>
+      <p className="mb-2 text-sm">
+        This is the only time the link is shown. It works once and expires in 7 days.
+      </p>
+      <p className="mb-4 break-all rounded bg-warn-bg p-3 text-sm">
+        <code>{link}</code>
+      </p>
+      <button className={buttonClass} onClick={onClose}>
+        I have copied it
+      </button>
+    </Dialog>
+  );
+}
+
+/** Asks before a member is removed. @param {{ member: any, onRemove: (id: string) => void, onClose: () => void, error: any }} props */
+function RemoveDialog({ member, onRemove, onClose, error }) {
+  return (
+    <Dialog open={member !== null} title={`Remove ${member?.email ?? ''}?`} onClose={onClose}>
+      <p className="mb-4 text-sm">
+        Their account is deleted and every session of theirs ends at once.
+      </p>
+      <div className="flex gap-2">
+        <button className={buttonClass} onClick={() => onRemove(member.id)}>
+          Remove member
+        </button>
+        <button className="rounded border border-line px-3 py-1.5 text-sm" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+      <ErrorText error={error} />
+    </Dialog>
+  );
+}
+
+/** The three calls on the team and what each one refreshes. @param {() => void} done after a removal */
+function useTeamActions(done) {
   const client = useQueryClient();
-  const [link, setLink] = useState(/** @type {string | null} */ (null));
-  const [removing, setRemoving] = useState(/** @type {any} */ (null));
-  const team = useQuery({ queryKey: ['team'], queryFn: () => api('/team') });
   const refresh = () => client.invalidateQueries({ queryKey: ['team'] });
   const role = useMutation({
     mutationFn: (/** @type {{ id: string, role: string }} */ v) =>
@@ -176,7 +236,7 @@ function TeamBody() {
     mutationFn: (/** @type {string} */ id) =>
       api(route('/team/members/{id}', { id }), { method: 'DELETE' }),
     onSuccess: () => {
-      setRemoving(null);
+      done();
       refresh();
     },
   });
@@ -185,48 +245,27 @@ function TeamBody() {
       api(route('/team/invites/{id}', { id }), { method: 'DELETE' }),
     onSuccess: refresh,
   });
+  return { role, remove, revoke };
+}
+
+function TeamBody() {
+  const { user } = useAuth();
+  const [link, setLink] = useState(/** @type {string | null} */ (null));
+  const [removing, setRemoving] = useState(/** @type {any} */ (null));
+  const team = useQuery({ queryKey: ['team'], queryFn: () => api('/team') });
+  const { role, remove, revoke } = useTeamActions(() => setRemoving(null));
   if (team.error) return <ErrorState error={team.error} onRetry={() => team.refetch()} />;
   if (team.isPending) return <Loading label="Loading team…" />;
   return (
     <>
       <InviteForm onInvited={setLink} />
-      <Dialog
-        open={link !== null}
-        title="Send this link"
-        onClose={() => setLink(null)}
-        dismissible={false}
-      >
-        <p className="mb-2 text-sm">
-          This is the only time the link is shown. It works once and expires in 7 days.
-        </p>
-        <p className="mb-4 break-all rounded bg-warn-bg p-3 text-sm">
-          <code>{link}</code>
-        </p>
-        <button className={buttonClass} onClick={() => setLink(null)}>
-          I have copied it
-        </button>
-      </Dialog>
-      <Dialog
-        open={removing !== null}
-        title={`Remove ${removing?.email ?? ''}?`}
+      <LinkDialog link={link} onClose={() => setLink(null)} />
+      <RemoveDialog
+        member={removing}
+        onRemove={(id) => remove.mutate(id)}
         onClose={() => setRemoving(null)}
-      >
-        <p className="mb-4 text-sm">
-          Their account is deleted and every session of theirs ends at once.
-        </p>
-        <div className="flex gap-2">
-          <button className={buttonClass} onClick={() => remove.mutate(removing.id)}>
-            Remove member
-          </button>
-          <button
-            className="rounded border border-line px-3 py-1.5 text-sm"
-            onClick={() => setRemoving(null)}
-          >
-            Cancel
-          </button>
-        </div>
-        <ErrorText error={remove.error} />
-      </Dialog>
+        error={remove.error}
+      />
       <ErrorText error={role.error ?? revoke.error} />
       <Lists
         team={team.data}

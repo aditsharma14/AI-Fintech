@@ -23,7 +23,6 @@ const LONG_FUNCTIONS = {
   'frontend/src/pages/DeliveriesPage.jsx': 91,
   'frontend/src/pages/InvestigationsPage.jsx': 55,
   'frontend/src/pages/LedgerPage.jsx': 48,
-  'frontend/src/pages/TeamPage.jsx': 78,
   'frontend/src/pages/TestCheckoutPage.jsx': 54,
   'scripts/gameday/01-kill-mongo-primary.mjs': 54,
   'scripts/gameday/02-gateway-latency-blackhole.mjs': 47,
