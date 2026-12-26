@@ -13,7 +13,6 @@ const SIZE = { skipBlankLines: true, skipComments: true };
 const LONG_FUNCTIONS = {
   'backend/src/app.js': 49,
   'backend/src/lib/aiClient.js': 45,
-  'backend/src/lib/razorpay.js': 58,
   'backend/src/routes/auth.js': 56,
   'backend/src/routes/evidencePacks.js': 47,
   'backend/src/routes/investigations.js': 41,

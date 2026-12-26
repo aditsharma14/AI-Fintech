@@ -76,64 +76,72 @@ function statusOfPayments(payments) {
 const paymentsOf = async (o, orderId) =>
   itemsOf(await send(o, 'GET', `/v1/orders/${encodeURIComponent(orderId)}/payments`));
 
+/** Where the customer pays for one Razorpay order. @param {RazorpayOptions} o @param {unknown} orderId */
+const checkoutUrlFor = (o, orderId) =>
+  `${CHECKOUT_URL}?order_id=${encodeURIComponent(String(orderId))}&key_id=${encodeURIComponent(o.keyId)}`;
+
+/** @param {RazorpayOptions} o @param {{ paymentId: string, amount: number, currency: string }} p */
+async function createPayment(o, { paymentId, amount, currency }) {
+  if (paymentId.length > MAX_RECEIPT) throw new GatewayError('rejected');
+  const order = await send(o, 'POST', '/v1/orders', { amount, currency, receipt: paymentId });
+  if (typeof order?.id !== 'string') throw new GatewayError('unknown');
+  return { gatewayPaymentId: order.id, checkoutUrl: checkoutUrlFor(o, order.id) };
+}
+
+/** @param {RazorpayOptions} o @param {string} gatewayPaymentId */
+async function getStatus(o, gatewayPaymentId) {
+  const payments = await paymentsOf(o, gatewayPaymentId);
+  const status = statusOfPayments(payments);
+  // What was really charged: the captured payment's own amount and currency, never the order's.
+  const charged = payments.find((p) => p.status === 'captured' || p.status === 'refunded');
+  return { status, amount: charged?.amount, currency: charged?.currency };
+}
+
+/** @param {RazorpayOptions} o @param {string} reference */
+async function findPayment(o, reference) {
+  const [order] = itemsOf(
+    await send(o, 'GET', `/v1/orders?receipt=${encodeURIComponent(reference)}`),
+  );
+  if (!order) return { status: /** @type {const} */ ('not_found') };
+  return {
+    status: /** @type {const} */ ('found'),
+    gatewayPaymentId: order.id,
+    checkoutUrl: checkoutUrlFor(o, order.id),
+  };
+}
+
+/** @param {RazorpayOptions} o @param {{ gatewayPaymentId: string, amount: number, reference: string }} r */
+async function createRefund(o, { gatewayPaymentId, amount, reference }) {
+  const paid = (await paymentsOf(o, gatewayPaymentId)).find((p) => p.status === 'captured');
+  if (!paid) throw new GatewayError('rejected'); // nothing captured, nothing to refund
+  const path = `/v1/payments/${encodeURIComponent(String(paid.id))}/refund`;
+  const refund = await send(o, 'POST', path, { amount, receipt: reference });
+  if (typeof refund?.id !== 'string') throw new GatewayError('unknown');
+  return { refundId: refund.id };
+}
+
+/** @param {RazorpayOptions} o @param {string} reference */
+async function getRefundStatus(o, reference) {
+  const refunds = itemsOf(await send(o, 'GET', '/v1/refunds?count=100'));
+  const match = refunds.find((r) => r.receipt === reference);
+  if (!match) return { status: /** @type {const} */ ('not_found') };
+  if (match.status !== 'processed') throw new GatewayError('unknown'); // pending or failed: not an outcome yet
+  return {
+    status: /** @type {const} */ ('processed'),
+    refundId: match.id,
+    amount: match.amount,
+    currency: match.currency,
+  };
+}
+
 /** @param {RazorpayOptions} o @returns {GatewayClient} */
 export function createRazorpayClient(o) {
   return {
-    async createPayment({ paymentId, amount, currency }) {
-      if (paymentId.length > MAX_RECEIPT) throw new GatewayError('rejected');
-      const order = await send(o, 'POST', '/v1/orders', { amount, currency, receipt: paymentId });
-      if (typeof order?.id !== 'string') throw new GatewayError('unknown');
-      return {
-        gatewayPaymentId: order.id,
-        checkoutUrl: `${CHECKOUT_URL}?order_id=${encodeURIComponent(String(order.id))}&key_id=${encodeURIComponent(o.keyId)}`,
-      };
-    },
-    async getStatus(_gateway, gatewayPaymentId) {
-      const payments = await paymentsOf(o, gatewayPaymentId);
-      const status = statusOfPayments(payments);
-      // What was really charged: the captured payment's own amount and currency, never the order's.
-      const charged = payments.find((p) => p.status === 'captured' || p.status === 'refunded');
-      return { status, amount: charged?.amount, currency: charged?.currency };
-    },
-    async findPayment({ reference }) {
-      const [order] = itemsOf(
-        await send(o, 'GET', `/v1/orders?receipt=${encodeURIComponent(reference)}`),
-      );
-      if (!order) return { status: 'not_found' };
-      return {
-        status: 'found',
-        gatewayPaymentId: order.id,
-        checkoutUrl: `${CHECKOUT_URL}?order_id=${encodeURIComponent(String(order.id))}&key_id=${encodeURIComponent(o.keyId)}`,
-      };
-    },
-    async createRefund({ gatewayPaymentId, amount, reference }) {
-      const paid = (await paymentsOf(o, gatewayPaymentId)).find((p) => p.status === 'captured');
-      if (!paid) throw new GatewayError('rejected'); // nothing captured, nothing to refund
-      const refund = await send(
-        o,
-        'POST',
-        `/v1/payments/${encodeURIComponent(String(paid.id))}/refund`,
-        {
-          amount,
-          receipt: reference,
-        },
-      );
-      if (typeof refund?.id !== 'string') throw new GatewayError('unknown');
-      return { refundId: refund.id };
-    },
-    async getRefundStatus({ reference }) {
-      const match = itemsOf(await send(o, 'GET', '/v1/refunds?count=100')).find(
-        (r) => r.receipt === reference,
-      );
-      if (!match) return { status: 'not_found' };
-      if (match.status !== 'processed') throw new GatewayError('unknown'); // pending or failed: not an outcome yet
-      return {
-        status: 'processed',
-        refundId: match.id,
-        amount: match.amount,
-        currency: match.currency,
-      };
-    },
+    createPayment: (p) => createPayment(o, p),
+    getStatus: (_gateway, gatewayPaymentId) => getStatus(o, gatewayPaymentId),
+    findPayment: ({ reference }) => findPayment(o, reference),
+    createRefund: (r) => createRefund(o, r),
+    getRefundStatus: ({ reference }) => getRefundStatus(o, reference),
   };
 }
 
