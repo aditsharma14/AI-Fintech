@@ -1,0 +1,12 @@
+Sabotage: books-the-first-report-not-the-chosen-one
+File: backend/src/services/exceptionResolutionService.js (restored after the run)
+Command: HISTORY_SEED=7000 HISTORIES=150 npx vitest run test/randomHistories.test.js
+Date: 2026-12-26
+Result: FAILED, as it must; histories that broke the invariant: 24 of 150
+
+First failures (seed, first problem):
+  seed 7011: payment 0: refund 6b2f3e3dddf192213292e38a is booked as gwl_6b2f3e3dddf192213292e38a_2 at 14328: the gateway made no such refund
+  seed 7014: payment 0: refund 6b2f3e41ddf192213292e451 is booked as gwo_7014_1 at 6146: the gateway made no such refund
+  seed 7023: payment 0: the gateway made gwo_7023_2 (6317 USD) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7035: payment 0: refund 6b2f3e56ddf192213292e929 is booked as gwo_7035_1 at 26985: the gateway made no such refund
+  seed 7066: payment 0: refund 6b2f3e6eddf192213292efbd is booked as gwx_7066_1 at 15000: the gateway made no such refund

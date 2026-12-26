@@ -9,7 +9,13 @@ import { Payment } from '../src/models/payment.js';
 import { Refund } from '../src/models/refund.js';
 import { ReconException } from '../src/models/reconException.js';
 import { getBalances } from '../src/services/ledgerService.js';
+import { fitsRefund } from '../src/lib/money.js';
+import { reportsOf, sameFigures } from '../src/lib/reviewReports.js';
 import { resolveRefunds } from '../src/workers/refundResolver.js';
+
+/** The reviews that stop refunds on their payment while open. */
+/** @type {Array<'refund_mismatch' | 'refund_after_release' | 'refund_unknown' | 'refund_repeated'>} */
+const BLOCKS = ['refund_mismatch', 'refund_after_release', 'refund_unknown', 'refund_repeated'];
 
 /** To replay a failure: HISTORY_SEED=<seed printed> HISTORIES=1 npx vitest run test/randomHistories.test.js */
 const BASE_SEED = Number(process.env.HISTORY_SEED ?? 20261224);
@@ -58,6 +64,11 @@ class History {
     /** The merchant's payments, each with the refunds the gateway really made on it. @type {Array<{ p: any, made: Made[] }>} */
     this.pays = [];
     this.idx = 0;
+    /** The dispute a capacity step opened. */
+    this.disputeId = '';
+    this.disputeAmount = 0;
+    /** Rules broken while the history ran (an answer the system should have refused, accepted). @type {string[]} */
+    this.broken = [];
   }
   get p() {
     return this.pays[this.idx].p;
@@ -164,17 +175,41 @@ class History {
       'timeout_after_processing',
     ]);
     const mode = modes[this.pick(modes.length)];
-    const ask = [5000, 12000, 20000, 30000, this.amount][this.pick(5)];
+    const ask = [5000, 12000, 20000, 30000, 40000, this.amount][this.pick(6)];
     this.say(`we ask a refund of ${ask} (${mode})`);
     gateway.setRefundMode(mode);
-    await request(app)
+    const blocker = await this.blockerOn(this.p.id);
+    const res = await request(app)
       .post(`/api/v1/payments/${this.p.id}/refunds`)
       .set(this.auth)
       .set('Idempotency-Key', randomUUID())
       .send({ amount: ask });
+    if (blocker && res.status < 300)
+      this.broken.push(
+        `a refund of ${ask} was accepted while ${blocker.reason} ${blocker.reference} was open`,
+      );
     gateway.setRefundMode('ok');
     if (mode === 'timeout_before_processing' && this.chance(0.5)) await this.gatewayActsLater();
     await this.syncOurs();
+  }
+
+  /**
+   * An open review that must stop refunds on this payment, found the way a person would: it names the payment, or (a refund mismatch) the
+   * refund of ours it is about, whatever the review itself says.
+   * @param {string} paymentId @returns {Promise<InstanceType<typeof ReconException> | null>}
+   */
+  async blockerOn(paymentId) {
+    const open = await ReconException.find({
+      merchantId: this.m.merchantId,
+      status: 'open',
+      reason: { $in: BLOCKS },
+    });
+    for (const e of open) {
+      if (String(e.paymentId) === paymentId) return e;
+      const own = e.reason === 'refund_mismatch' ? await Refund.findById(e.reference) : null;
+      if (own && String(own.paymentId) === paymentId) return e;
+    }
+    return null;
   }
 
   /** The gateway made a refund we never got an answer for, at the amount asked or at another one, in rupees or not. */
@@ -238,7 +273,7 @@ class History {
   /** A cardholder dispute opens on the payment, and sometimes closes. */
   async dispute() {
     const id = `dp_${this.seed}_${(this.n += 1)}`;
-    const amount = [1000, 8000, 20000][this.pick(3)];
+    const amount = [1000, 8000, 20000, 40000][this.pick(4)];
     const send = (/** @type {string} */ type) =>
       postWebhook(
         app,
@@ -314,18 +349,44 @@ class History {
     return asked ? ['settle'] : ['book_gateway_amount'];
   }
 
-  /** @param {InstanceType<typeof ReconException>} ex @param {string} outcome @returns {Promise<number>} the status */
-  async resolveWith(ex, outcome) {
-    this.say(`a person resolves ${ex.reason} ${ex.reference} with ${outcome}`);
+  /**
+   * The figures a person who knows what the gateway really made chooses to book, among the reports they read.
+   * @param {InstanceType<typeof ReconException>} ex @param {string} outcome
+   */
+  figuresFor(ex, outcome) {
+    if (!outcome.startsWith('book')) return {};
+    const g = this.made.find((x) => x.id === ex.gatewayRef);
+    const reports = reportsOf(ex);
+    const hit =
+      g && reports.find((r) => sameFigures(r, { amount: g.amount, currency: g.currency }));
+    const chosen = hit ?? reports[reports.length - 1];
+    const amount = chosen?.amount;
+    return typeof amount === 'number' ? { figures: { amount, currency: chosen.currency } } : {};
+  }
+
+  /** @param {InstanceType<typeof ReconException>} ex @param {string} outcome @param {number} [seen] @returns {Promise<number>} the status */
+  async resolveWith(ex, outcome, seen = reportsOf(ex).length) {
+    this.say(
+      `a person resolves ${ex.reason} ${ex.reference} with ${outcome} (saw ${seen} reports)`,
+    );
     const res = await request(app)
       .post(`/api/v1/reconciliation/exceptions/${ex._id}/resolve`)
       .set(this.auth)
       .set('Idempotency-Key', randomUUID())
-      .send({ note: `seed ${this.seed}`, outcome });
+      .send({ note: `seed ${this.seed}`, outcome, seen, ...this.figuresFor(ex, outcome) });
     this.say(`  -> ${res.status} ${res.body?.error?.code ?? ''}`);
-    if (res.status === 200 && outcome === 'recorded_elsewhere')
-      for (const g of this.made) if (g.id === ex.gatewayRef) g.decided = true;
+    if (res.status === 200 && outcome === 'recorded_elsewhere') await this.noteDismissed(ex);
     return res.status;
+  }
+
+  /** @param {InstanceType<typeof ReconException>} ex */
+  async noteDismissed(ex) {
+    for (const g of this.made) if (g.id === ex.gatewayRef) g.decided = true;
+    // An answer that the system takes and at once has to reopen was one it should have refused.
+    if ((await ReconException.findById(ex._id))?.status === 'open')
+      this.broken.push(
+        `recorded_elsewhere on ${ex.reason} ${ex.reference} was accepted, though it fitted the payment`,
+      );
   }
 
   /** A person goes through what is open and records what the gateway really did (or leaves it open when the books refuse it). */
@@ -335,7 +396,9 @@ class History {
         (x) => String(x.p.id) === String(ex.paymentId ?? ex.reference),
       );
       if (at >= 0) this.idx = at;
-      for (const outcome of this.triesFor(ex))
+      // Sometimes a person reaches for "recorded elsewhere" first, whether or not the books could take the refund: the system must judge.
+      const eager = this.chance(0.25) ? ['recorded_elsewhere'] : [];
+      for (const outcome of [...eager, ...this.triesFor(ex)])
         if ((await this.resolveWith(ex, outcome)) === 200) break;
     }
   }
@@ -358,6 +421,174 @@ class History {
     await this.deliver(g, ex.reference.split(':')[0]);
   }
 
+  /** A review is open for a refund nobody booked; the gateway reports the same refund again at other figures (another amount, or another currency). */
+  async changedFigures() {
+    const ex = await this.openUnbooked();
+    const g = this.made.find((x) => x.id === ex?.gatewayRef && !x.ours);
+    if (!ex || !g) return;
+    g.amount = this.chance(0.5)
+      ? Math.max(1, g.amount - 1 - this.pick(Math.max(1, g.amount - 1)))
+      : g.amount;
+    g.currency = this.chance(0.3) ? (g.currency === 'INR' ? 'USD' : 'INR') : g.currency;
+    this.say(
+      `the gateway reports ${g.id} again at ${g.amount} ${g.currency} while its review is open`,
+    );
+    await this.deliver(g, ex.reference.split(':')[0]);
+  }
+
+  /** A person who loaded the review before a new report arrived answers it: the system must refuse (409), whatever they answer. */
+  async staleAnswer() {
+    const ex = await this.openUnbooked();
+    if (!ex) return;
+    const seen = reportsOf(ex).length;
+    await this.changedFigures();
+    const now = await ReconException.findById(ex._id);
+    if (!now || now.status !== 'open' || reportsOf(now).length === seen) return;
+    const outcome = this.chance(0.5) ? 'recorded_elsewhere' : 'not_refunded';
+    if ((await this.resolveWith(now, outcome, seen)) === 200)
+      this.broken.push(
+        `an answer from a page that missed a report was accepted: ${ex.reason} ${ex.reference}`,
+      );
+  }
+
+  /**
+   * An open review about a refund of the gateway's that no booking carries.
+   * @returns {Promise<InstanceType<typeof ReconException> | null>}
+   */
+  async openUnbooked() {
+    const open = await ReconException.find({
+      merchantId: this.m.merchantId,
+      status: 'open',
+      reason: { $in: BLOCKS },
+    });
+    const done = await Refund.find({ merchantId: this.m.merchantId, status: 'processed' });
+    const free = open.filter(
+      (e) => e.gatewayRef && !done.some((r) => r.gatewayRefundId === e.gatewayRef),
+    );
+    return free.length ? free[this.pick(free.length)] : null;
+  }
+
+  /**
+   * Capacity is held (a refund of ours that went quiet, a dispute, or a refund the gateway made at another amount), a refund the gateway made
+   * outside cannot be booked and a person answers "recorded elsewhere"; then the capacity comes back some way.
+   */
+  async capacityDance() {
+    const left = await this.refundableNow();
+    if (left < 4000) return;
+    const held = Math.min(left, [5000, 20000, left, left][this.pick(4)]);
+    const how = [0, 1, 2, 2][this.pick(4)]; // 0: our refund went quiet, 1: a dispute, 2: the gateway made our refund at another amount
+    const hold = await this.holdCapacity(how, held);
+    if (!hold) return;
+    const { ours, back } = hold;
+    const g = this.makeAtGateway(
+      `gwo_${this.seed}_${(this.n += 1)}`,
+      left - held + 1 + this.pick(Math.max(1, back)),
+      'INR',
+    );
+    this.say(
+      `capacity: ${held} is held (way ${how}); the gateway makes ${g.id} ${g.amount} outside, which cannot be booked yet`,
+    );
+    await this.deliver(g, null);
+    await this.answerWith('recorded_elsewhere', (e) => e.gatewayRef === g.id);
+    if (how === 2 && ours && this.chance(0.8))
+      await this.answerWith('recorded_elsewhere', (e) => e.reference === ours);
+    await this.capacityReturns(how, ours);
+  }
+
+  /** What the payment can still take, by its own record (0 when it cannot take refunds at all). */
+  async refundableNow() {
+    const pay = await Payment.findById(this.p.id);
+    if (!pay || !['captured', 'partially_refunded'].includes(pay.status)) return 0;
+    return (
+      pay.amount - (pay.refundedAmount ?? 0) - (pay.refundPending ?? 0) - (pay.disputedAmount ?? 0)
+    );
+  }
+
+  /**
+   * @param {number} how @param {number} held
+   * @returns {Promise<{ ours: string | null, back: number } | null>} what holds the capacity, and how much comes back when it ends
+   */
+  async holdCapacity(how, held) {
+    if (how === 1) {
+      await this.openDispute(held);
+      return { ours: null, back: held };
+    }
+    const ours = await this.quietRefund(held);
+    if (!ours) return null;
+    return { ours, back: how === 2 ? held - (await this.madeAtAnother(ours, held)) : held };
+  }
+
+  /** @param {number} amount */
+  async openDispute(amount) {
+    this.say(`dispute of ${amount} opens`);
+    this.disputeId = `dp_${this.seed}_${(this.n += 1)}`;
+    this.disputeAmount = amount;
+    await this.disputeEvent('dispute.opened', amount);
+  }
+
+  /** @param {string} type @param {number} amount */
+  disputeEvent(type, amount) {
+    return postWebhook(
+      app,
+      'swiftpay',
+      event(type, {
+        gatewayPaymentId: this.p.gatewayPaymentId,
+        disputeId: this.disputeId,
+        amount,
+        currency: 'INR',
+      }),
+    );
+  }
+
+  /** A refund of ours the gateway has not answered: it holds its capacity. @param {number} amount @returns {Promise<string | null>} its id */
+  async quietRefund(amount) {
+    this.say(`we ask a refund of ${amount} and the gateway goes quiet`);
+    gateway.setRefundMode('timeout_before_processing');
+    await request(app)
+      .post(`/api/v1/payments/${this.p.id}/refunds`)
+      .set(this.auth)
+      .set('Idempotency-Key', randomUUID())
+      .send({ amount });
+    gateway.setRefundMode('ok');
+    const open = await Refund.findOne({ paymentId: this.p.id, status: 'unknown', amount }).sort({
+      _id: -1,
+    });
+    return open ? String(open._id) : null;
+  }
+
+  /** The gateway made our refund at a smaller amount, and says so. @param {string} id @param {number} asked @returns {Promise<number>} the amount */
+  async madeAtAnother(id, asked) {
+    const made = Math.max(1, asked - 1 - this.pick(Math.max(1, asked - 1)));
+    gateway.refunds.set(id, { refundId: `gwr_${id}`, amount: made, currency: 'INR' });
+    await this.syncOurs();
+    const g = this.made.find((x) => x.ours === id);
+    if (g) await this.deliver(g, id);
+    return made;
+  }
+
+  /** @param {string} outcome @param {(e: InstanceType<typeof ReconException>) => boolean} which */
+  async answerWith(outcome, which) {
+    const open = await ReconException.find({ merchantId: this.m.merchantId, status: 'open' });
+    const ex = open.find(which);
+    if (ex) await this.resolveWith(ex, outcome);
+  }
+
+  /** @param {number} how @param {string | null} ours */
+  async capacityReturns(how, ours) {
+    if (how === 1) {
+      this.say('the dispute is won');
+      await this.disputeEvent('dispute.won', this.disputeAmount);
+    } else if (how === 0) {
+      this.say('the gateway now rejects our quiet refund');
+      gateway.setRefundMode('reject');
+      await this.resolver();
+      gateway.setRefundMode('ok');
+    } else {
+      // The gateway really made it, so the truth is to book what it made.
+      await this.answerWith('book_gateway_amount', (e) => e.reference === ours);
+    }
+  }
+
   async noise() {
     this.say('event payment.failed (noise)');
     await this.hook('payment.failed');
@@ -372,6 +603,9 @@ class History {
       [3, () => this.resolver()],
       [3, () => this.human()],
       [1, () => this.noise()],
+      [2, () => this.changedFigures()],
+      [4, () => this.capacityDance()],
+      [1, () => this.staleAnswer()],
       [2, () => this.wrongClick()],
       [2, () => this.ourIdUnknownRef()],
       [1, () => this.collide()],
@@ -419,10 +653,30 @@ class History {
       const found = [
         ...this.sumsProblems(pay, refunds),
         ...this.bookedProblems(refunds),
-        ...this.toldProblems(refunds, mine),
+        ...this.toldProblems(pay, refunds, mine),
         ...this.chargedProblems(pay, refunds),
       ];
       out.push(...found.map((f) => `payment ${this.idx}: ${f}`));
+    }
+    return [...new Set([...out, ...this.broken, ...(await this.blockedProblems())])];
+  }
+
+  /** While a review that blocks refunds is open on a payment, a refund request on it must be refused. */
+  async blockedProblems() {
+    /** @type {string[]} */
+    const out = [];
+    for (const [i, { p }] of this.pays.entries()) {
+      const open = await this.blockerOn(p.id);
+      if (!open) continue;
+      const res = await request(app)
+        .post(`/api/v1/payments/${p.id}/refunds`)
+        .set(this.auth)
+        .set('Idempotency-Key', randomUUID())
+        .send({ amount: 1 });
+      if (res.status < 300)
+        out.push(
+          `payment ${i}: a refund was accepted while ${open.reason} ${open.reference} is open`,
+        );
     }
     return out;
   }
@@ -461,10 +715,12 @@ class History {
   }
 
   /**
-   * Every refund the gateway made and we were told of is booked exactly, or has a review open, or a person recorded it as handled elsewhere for those exact figures.
-   * @param {any[]} refunds @param {any[]} exs
+   * Every refund the gateway made and we were told of is booked at its figures, or covered by an open review that blocks refunds on its
+   * payment, or dismissed as "recorded elsewhere" by a person who read its latest figures, when it could not be booked and still cannot.
+   * ("not_refunded" never covers: it is a claim about the gateway that the books cannot check, and any later report reopens it.)
+   * @param {any} pay @param {any[]} refunds @param {any[]} exs
    */
-  toldProblems(refunds, exs) {
+  toldProblems(pay, refunds, exs) {
     /** @type {string[]} */
     const out = [];
     for (const g of this.made.filter((x) => x.told)) {
@@ -473,20 +729,27 @@ class History {
       const exact = booked.some((r) => r.amount === g.amount) && g.currency === 'INR';
       const names = (/** @type {any} */ e) =>
         e.gatewayRef === g.id || (g.ours && e.reference === g.ours);
-      const open = exs.some((e) => e.status === 'open' && names(e));
-      const recorded = exs
+      const blocking = exs.some(
+        (e) =>
+          e.status === 'open' &&
+          names(e) &&
+          BLOCKS.includes(e.reason) &&
+          String(e.paymentId) === String(pay._id),
+      );
+      const latest = { amount: g.amount, currency: g.currency };
+      const dismissed = exs
         .flatMap((e) => [e, ...(e.earlier ?? [])])
         .some(
           (e) =>
             (e.status === undefined || e.status === 'resolved') &&
             e.outcome === 'recorded_elsewhere' &&
             e.gatewayRef === g.id &&
-            e.actual === g.amount &&
-            e.actualCurrency === g.currency,
+            sameFigures(reportsOf(e).at(-1) ?? {}, latest),
         );
-      if (!exact && !open && !recorded)
+      const covered = exact || blocking || (dismissed && !fitsRefund(pay, g.amount, g.currency));
+      if (!covered)
         out.push(
-          `the gateway made ${g.id} (${g.amount} ${g.currency}) and told us: not booked at those figures, and no review is open`,
+          `the gateway made ${g.id} (${g.amount} ${g.currency}) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked`,
         );
     }
     return out;
@@ -504,7 +767,10 @@ class History {
   async play() {
     await this.capture();
     const steps = 5 + this.pick(6);
-    for (let i = 0; i < steps; i += 1) await this.randomStep();
+    for (let i = 0; i < steps; i += 1) {
+      await this.randomStep();
+      this.broken.push(...(await this.blockedProblems())); // after every step, not only at the end
+    }
     await this.settleDown();
     const problems = await this.compare();
     return problems.length ? [...problems, `trace:\n  ${this.trace.join('\n  ')}`] : [];
@@ -525,6 +791,6 @@ describe(`random refund histories (seed ${BASE_SEED}, ${HISTORIES} histories)`, 
       }
       expect(failures, failures.join('\n\n')).toEqual([]);
     },
-    Math.max(150_000, HISTORIES * 1000),
+    Math.max(150_000, HISTORIES * 2500),
   );
 });

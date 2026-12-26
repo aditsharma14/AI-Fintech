@@ -1,0 +1,12 @@
+Sabotage: elsewhere-ignores-our-reservation
+File: backend/src/services/exceptionResolutionService.js (restored after the run)
+Command: HISTORY_SEED=7000 HISTORIES=150 npx vitest run test/randomHistories.test.js
+Date: 2026-12-26
+Result: FAILED, as it must; histories that broke the invariant: 26 of 150
+
+First failures (seed, first problem):
+  seed 7005: recorded_elsewhere on refund_mismatch 6b2f3abc2f061017503b0cde was accepted, though it fitted the payment
+  seed 7013: recorded_elsewhere on refund_mismatch 6b2f3ac32f061017503b0e6f was accepted, though it fitted the payment
+  seed 7022: recorded_elsewhere on refund_mismatch 6b2f3acb2f061017503b106c was accepted, though it fitted the payment
+  seed 7035: recorded_elsewhere on refund_mismatch 6b2f3ad62f061017503b1376 was accepted, though it fitted the payment
+  seed 7055: recorded_elsewhere on refund_mismatch 6b2f3ae22f061017503b176b was accepted, though it fitted the payment

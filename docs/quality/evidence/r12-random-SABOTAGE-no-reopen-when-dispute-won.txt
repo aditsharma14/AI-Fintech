@@ -1,0 +1,12 @@
+Sabotage: no-reopen-when-dispute-won
+File: backend/src/services/disputeService.js (restored after the run)
+Command: HISTORY_SEED=7000 HISTORIES=150 npx vitest run test/randomHistories.test.js
+Date: 2026-12-26
+Result: FAILED, as it must; histories that broke the invariant: 26 of 150
+
+First failures (seed, first problem):
+  seed 7004: payment 0: the gateway made gwo_7004_2 (49905 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7016: payment 1: the gateway made gwo_7016_2 (56037 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7025: payment 0: the gateway made gwo_7025_2 (43496 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7052: payment 0: the gateway made gwo_7052_2 (39433 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7067: payment 0: the gateway made gwo_7067_4 (27647 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked

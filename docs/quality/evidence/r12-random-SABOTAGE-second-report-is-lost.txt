@@ -1,0 +1,12 @@
+Sabotage: second-report-is-lost
+File: backend/src/repositories/reconExceptionRepo.js (restored after the run)
+Command: HISTORY_SEED=7000 HISTORIES=60 npx vitest run test/randomHistories.test.js
+Date: 2026-12-26
+Result: FAILED, as it must; histories that broke the invariant: 14 of 60
+
+First failures (seed, first problem):
+  seed 7002: payment 0: the gateway made gwo_7002_2 (65509 USD) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7011: payment 0: the gateway made gwl_6b2f4982807d82f74deb9988_2 (6046 USD) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7014: payment 0: refund 6b2f4985807d82f74deb9a5c is booked as gwo_7014_1 at 6146: the gateway made no such refund
+  seed 7023: payment 0: the gateway made gwo_7023_2 (6317 USD) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7025: payment 0: refund 6b2f498c807d82f74deb9cca is booked as gwo_7025_2 at 43496: the gateway made no such refund

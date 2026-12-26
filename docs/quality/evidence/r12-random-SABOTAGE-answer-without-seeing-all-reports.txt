@@ -1,0 +1,9 @@
+Sabotage: answer-without-seeing-all-reports
+File: backend/src/services/exceptionResolutionService.js (restored after the run)
+Command: HISTORY_SEED=7000 HISTORIES=60 npx vitest run test/randomHistories.test.js
+Date: 2026-12-26
+Result: FAILED, as it must; histories that broke the invariant: 2 of 60
+
+First failures (seed, first problem):
+  seed 7011: payment 0: the gateway made gwl_6b2f5ce5594b5b41fcbadea2_2 (13571 USD) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7011: + payment 0: the gateway made gwl_6b2f5ce5594b5b41fcbadea2_2 (13571 USD) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked

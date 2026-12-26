@@ -1,0 +1,9 @@
+Sabotage: mismatch-does-not-block-refunds
+File: backend/src/repositories/reconExceptionRepo.js (restored after the run)
+Command: HISTORY_SEED=7000 HISTORIES=150 npx vitest run test/randomHistories.test.js
+Date: 2026-12-26
+Result: FAILED, as it must; histories that broke the invariant: 2 of 150
+
+First failures (seed, first problem):
+  seed 7064: payment 0: a refund was accepted while refund_mismatch 6b2f3ee15c92dfcd4ef8bdfc is open
+  seed 7064: + payment 0: a refund was accepted while refund_mismatch 6b2f3ee15c92dfcd4ef8bdfc is open

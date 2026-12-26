@@ -1,0 +1,12 @@
+Sabotage: no-reopen-when-refund-released
+File: backend/src/services/refundService.js (restored after the run)
+Command: HISTORY_SEED=7000 HISTORIES=150 npx vitest run test/randomHistories.test.js
+Date: 2026-12-26
+Result: FAILED, as it must; histories that broke the invariant: 18 of 150
+
+First failures (seed, first problem):
+  seed 7028: payment 0: the gateway made gwo_7028_1 (54204 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7040: payment 0: the gateway made gwo_7040_1 (38882 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7043: payment 0: the gateway made gwo_7043_2 (61677 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7049: payment 0: the gateway made gwo_7049_3 (7146 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7059: payment 0: the gateway made gwo_7059_2 (61159 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked

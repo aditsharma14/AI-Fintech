@@ -1,0 +1,7 @@
+Sabotage: repeat-report-skips-the-fit-check
+File: backend/src/services/webhook/refunds.js (restored after the run)
+Command: npx vitest run test/r12Capacity.test.js test/r11MutantPins.test.js
+Date: 2026-12-26
+Result: FAILED, as it must; failing tests: 2
+  is not quiet when the same figures fit the payment now
+  a repeat report runs the same check: the answer holds only while the refund still does not fit

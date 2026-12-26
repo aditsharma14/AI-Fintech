@@ -1,0 +1,21 @@
+2,000 random refund histories, final code of round 8, 2026-12-26: seeds 7000 to 8999, run as four fresh processes of 500.
+Command (each): HISTORY_SEED=<7000|7500|8000|8500> HISTORIES=500 npx vitest run test/randomHistories.test.js
+A first attempt with HISTORIES=2000 in one process stopped after 3757 s with TypeError: Cannot read properties of null (reading 'id') in pendingPayment (an order was not created); no history had reported a broken invariant. It is not counted.
+The mongoose warnings that fill the raw output were removed; the vitest result lines are kept.
+
+== seed 7000, 500 histories
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Duration  1033.53s (tests 100%)
+== seed 7500, 500 histories
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Duration  365.88s (tests 99%)
+== seed 8000, 500 histories
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Duration  327.67s (tests 99%, import 1%)
+== seed 8500, 500 histories
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Duration  341.67s (tests 99%, import 1%)

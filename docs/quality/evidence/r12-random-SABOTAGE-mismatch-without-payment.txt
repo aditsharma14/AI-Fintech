@@ -1,0 +1,12 @@
+Sabotage: mismatch-without-payment
+File: backend/src/services/settlement/refundHolds.js (restored after the run)
+Command: HISTORY_SEED=7000 HISTORIES=60 npx vitest run test/randomHistories.test.js
+Date: 2026-12-26
+Result: FAILED, as it must; histories that broke the invariant: 12 of 60
+
+First failures (seed, first problem):
+  seed 7000: payment 0: the gateway made gwo_7000_2 (5743 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7005: payment 0: the gateway made gwo_7005_3 (125 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7017: payment 0: the gateway made gwo_7017_1 (30033 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7032: payment 1: the gateway made gwo_7032_1 (15351 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
+  seed 7050: payment 1: the gateway made gwo_7050_1 (126684 INR) and told us: not booked at those figures, no review that blocks refunds is open, and no person dismissed it who saw these figures when it could not be booked
