@@ -1,6 +1,7 @@
 // Test helpers for signed gateway webhooks and for getting a payment into a given state.
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { assertAnswered } from './testApp.js';
 import { SIGNATURE_HEADER, signHeader } from '../../src/lib/webhookSignature.js';
 
 export const SECRETS = {
@@ -52,10 +53,12 @@ export async function pendingPayment(
 ) {
   const auth = { Authorization: `Bearer ${token}` };
   const order = await request(app).post('/api/v1/orders').set(auth).send({ amount });
+  assertAnswered(order, 'create order');
   const res = await request(app)
     .post(`/api/v1/orders/${order.body.data.id}/payments`)
     .set(auth)
     .send({ gateway });
+  assertAnswered(res, 'create payment');
   return /** @type {{ id: string, gatewayPaymentId: string, amount: number, status: string, orderId: string }} */ (
     res.body.data
   );

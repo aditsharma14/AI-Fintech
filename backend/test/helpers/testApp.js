@@ -23,6 +23,21 @@ export async function stopTestApp() {
   await disconnectDb();
 }
 
+/**
+ * Says what a failed call answered (status, error code, message, Retry-After) instead of failing later on a null body. The API sends no
+ * request id, so there is none to print.
+ * @param {{ status: number, body?: any, headers: Record<string, unknown> }} res @param {string} what
+ */
+export function assertAnswered(res, what) {
+  if (res.body?.data) return;
+  const retry = res.headers['retry-after']
+    ? `, Retry-After ${String(res.headers['retry-after'])}`
+    : '';
+  throw new Error(
+    `${what} failed: HTTP ${res.status}, code ${res.body?.error?.code ?? 'none'}, "${res.body?.error?.message ?? JSON.stringify(res.body)}"${retry}`,
+  );
+}
+
 /** Registers a merchant and returns its token, so tests can focus on what they verify. */
 export async function registerMerchant(
   /** @type {import('express').Express} */ app,
@@ -31,6 +46,7 @@ export async function registerMerchant(
   const res = await request(app)
     .post('/api/v1/auth/register')
     .send({ merchantName: 'Acme', email, password: 'correct-horse-1' });
+  assertAnswered(res, 'register');
   return {
     token: /** @type {string} */ (res.body.data.accessToken),
     merchantId: /** @type {string} */ (res.body.data.user.merchantId),

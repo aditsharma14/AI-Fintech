@@ -808,6 +808,13 @@ class History {
   }
 }
 
+const started = Date.now();
+/** Where a long run is: how many histories, how long, and how much memory the process holds (a leak shows as steady growth). @param {number} i */
+const progress = (i) => {
+  const m = process.memoryUsage();
+  return `PROGRESS ${i} histories, ${Math.round((Date.now() - started) / 1000)} s, heap ${Math.round(m.heapUsed / 1e6)} MB, rss ${Math.round(m.rss / 1e6)} MB`;
+};
+
 describe(`random refund histories (seed ${BASE_SEED}, ${HISTORIES} histories)`, () => {
   it(
     'the books agree with the gateway, or a review is open for every difference',
@@ -816,6 +823,7 @@ describe(`random refund histories (seed ${BASE_SEED}, ${HISTORIES} histories)`, 
       const failures = [];
       for (let i = 0; i < HISTORIES; i += 1) {
         const seed = BASE_SEED + i;
+        if (i > 0 && i % 100 === 0) console.log(progress(i));
         const problems = await new History(seed).play();
         if (problems.length)
           failures.push(`HISTORY_SEED=${seed} HISTORIES=1\n${problems.join('\n')}`);
