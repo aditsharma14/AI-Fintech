@@ -61,6 +61,26 @@ function mountApiRoutes(app, config, deps) {
 }
 
 /**
+ * Times each request and reports it when the response finishes.
+ * @param {import('express').Request} req @param {import('express').Response} res @param {import('express').NextFunction} next
+ */
+function recordRequestMetrics(req, res, next) {
+  const started = process.hrtime.bigint();
+  res.on('finish', () => {
+    // Route template (e.g. /api/v1/webhooks/:gateway), not the raw URL, keeps label cardinality bounded.
+    const route = req.route ? `${req.baseUrl}${req.route.path}` : 'unmatched';
+    observeHttp(req.method, route, res.statusCode, Number(process.hrtime.bigint() - started) / 1e9);
+  });
+  next();
+}
+
+/** "false" is off, a number is a hop count, anything else (a name or address list) is passed through. @param {string} value */
+function trustProxySetting(value) {
+  if (value === 'false') return false;
+  return Number.isNaN(Number(value)) ? value : Number(value);
+}
+
+/**
  * @param {import('./config.js').Config} [config]
  * @param
  *   {{ gatewayClient?: import('./lib/gatewayClient.js').GatewayClient, aiClient?: import('./lib/aiClient.js').AiClient,
@@ -77,31 +97,11 @@ export function createApp(config = loadConfig({ NODE_ENV: 'test' }), overrides =
   const app = express();
   app.disable('x-powered-by');
   app.use(tracing());
-  app.use((req, res, next) => {
-    const started = process.hrtime.bigint();
-    res.on('finish', () => {
-      // Route template (e.g. /api/v1/webhooks/:gateway), not the raw URL, keeps label cardinality bounded.
-      const route = req.route ? `${req.baseUrl}${req.route.path}` : 'unmatched';
-      observeHttp(
-        req.method,
-        route,
-        res.statusCode,
-        Number(process.hrtime.bigint() - started) / 1e9,
-      );
-    });
-    next();
-  });
+  app.use(recordRequestMetrics);
   app.use(deadline(config));
   app.use(securityHeaders(config), cors(config));
   // Only trust X-Forwarded-For when a known proxy sets it; otherwise clients could pick their own rate-limit key.
-  app.set(
-    'trust proxy',
-    config.TRUST_PROXY === 'false'
-      ? false
-      : Number.isNaN(Number(config.TRUST_PROXY))
-        ? config.TRUST_PROXY
-        : Number(config.TRUST_PROXY),
-  );
+  app.set('trust proxy', trustProxySetting(config.TRUST_PROXY));
   // Webhooks need the exact raw bytes for signature checks, so they are mounted before the JSON parser.
   app.use(
     '/api/v1/webhooks',

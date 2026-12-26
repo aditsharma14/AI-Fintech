@@ -11,7 +11,6 @@ import importPlugin from 'eslint-plugin-import';
 const SIZE = { skipBlankLines: true, skipComments: true };
 /** @type {Record<string, number>} the longest function each file is still allowed (lines without blanks and comments) */
 const LONG_FUNCTIONS = {
-  'backend/src/app.js': 49,
   'frontend/src/components/Layout.jsx': 77,
   'frontend/src/components/SessionEnded.jsx': 49,
   'frontend/src/components/kit/Overlay.jsx': 62,
