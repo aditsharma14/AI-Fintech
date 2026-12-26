@@ -51,6 +51,22 @@ async function triggerDeferredWebhook(stack, token, secret) {
   return { p2Doc, earlyGwId, duringDeferred };
 }
 
+/** Payment 1: the same capture arrives 12 times at once (duplicate flood); every request is answered 200. */
+async function floodCapture(stack, token, secret) {
+  const p1 = await createOrderAndPayment(stack, token, 'swiftpay', 18000);
+  const p1Doc = await Payment.findById(p1.paymentRes.data.id).lean();
+  const capEvt = {
+    id: `evt_dup_${randomUUID()}`,
+    type: 'payment.captured',
+    data: { gatewayPaymentId: p1Doc.gatewayPaymentId, amount: 18000, currency: 'INR' },
+  };
+  const flood = await Promise.all(
+    Array.from({ length: 12 }, () => postSignedWebhook(stack.apiUrl, 'swiftpay', secret, capEvt)),
+  );
+  assert.ok(flood.every((r) => r.status === 200));
+  return flood;
+}
+
 /** Runs Scenario 3: Webhook flood + 5x duplicates + out-of-order capture/refund arrival. */
 export async function run() {
   const stack = await startLocalStack();
@@ -59,18 +75,7 @@ export async function run() {
     const { token } = await registerAndHook(stack, 'GD-Webhook-Co');
     const secret = stack.config.WEBHOOK_SECRET_SWIFTPAY;
 
-    // Payment 1: capture arrives 5x concurrently (duplicate flood).
-    const p1 = await createOrderAndPayment(stack, token, 'swiftpay', 18000);
-    const p1Doc = await Payment.findById(p1.paymentRes.data.id).lean();
-    const capEvt = {
-      id: `evt_dup_${randomUUID()}`,
-      type: 'payment.captured',
-      data: { gatewayPaymentId: p1Doc.gatewayPaymentId, amount: 18000, currency: 'INR' },
-    };
-    const flood = await Promise.all(
-      Array.from({ length: 12 }, () => postSignedWebhook(stack.apiUrl, 'swiftpay', secret, capEvt)),
-    );
-    assert.ok(flood.every((r) => r.status === 200));
+    const flood = await floodCapture(stack, token, secret);
 
     const { p2Doc, earlyGwId, duringDeferred } = await triggerDeferredWebhook(stack, token, secret);
 
