@@ -16,7 +16,6 @@ const LONG_FUNCTIONS = {
   'frontend/src/components/kit/Overlay.jsx': 62,
   'frontend/src/components/kit/Table.jsx': 49,
   'frontend/src/pages/AccessPages.jsx': 57,
-  'frontend/src/pages/ApiKeysPage.jsx': 151,
   'frontend/src/pages/AuditLogPage.jsx': 60,
   'frontend/src/pages/AuthPages.jsx': 45,
   'frontend/src/pages/CopilotPage.jsx': 66,
