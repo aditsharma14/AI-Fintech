@@ -1,0 +1,6 @@
+# 1,000 random histories in ONE vitest process, NEW seed 11000 (round 9, after item 7)
+# Command: HISTORY_SEED=11000 HISTORIES=1000 npx vitest run test/randomHistories.test.js (backend)
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  14:55:25
+   Duration  626.75s (tests 100%)
