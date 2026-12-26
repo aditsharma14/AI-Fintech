@@ -16,58 +16,73 @@ export const inviteSchema = z.strictObject({
 export const roleSchema = z.strictObject({ role: z.enum(['owner', 'developer', 'viewer']) });
 export const idParams = z.strictObject({ id: oid });
 
+/** @typedef {import('express').Request} Req @typedef {import('express').Response} Res */
+
+/** @param {Req} req */
+const actor = (req) => actorOf(getPrincipal(req));
+/** @param {Req} req */
+const id = (req) => /** @type {z.infer<typeof idParams>} */ (getValidated(req, 'params')).id;
+
+/** @param {Req} req @param {Res} res */
+const listMembers = async (req, res) => {
+  res.json(ok(await teamService.listTeam(getPrincipal(req).merchantId)));
+};
+
+/** @param {Req} req @param {Res} res */
+const revokeInvite = async (req, res) => {
+  res.json(ok(await teamService.revokeInvite(actor(req), id(req))));
+};
+
+/**
+ * Creates the invitation, then mails the link (console mail only: there is no mail provider, ADR D87). The owner also gets
+ * the token once, to hand over by hand.
+ * @param {import('../config.js').Config} config @param {{ mailer: import('../lib/mailer.js').Mailer }} deps
+ */
+const invite = (config, deps) => async (/** @type {Req} */ req, /** @type {Res} */ res) => {
+  const body = /** @type {z.infer<typeof inviteSchema>} */ (getValidated(req, 'body'));
+  const { businessName, ...made } = await teamService.createInvite(actor(req), body);
+  await deps.mailer.send({
+    to: made.email,
+    subject: `You are invited to ${businessName} on AEGIS Lite`,
+    text: `Join ${businessName} as ${made.role}: ${config.APP_URL}/accept-invite?token=${made.token}\nThe link works once and expires ${made.expiresAt.toISOString()}.`,
+  });
+  res.status(201).json(ok(made));
+};
+
+/** @param {import('../config.js').Config} config */
+const changeRole = (config) => async (/** @type {Req} */ req, /** @type {Res} */ res) => {
+  const { role } = /** @type {z.infer<typeof roleSchema>} */ (getValidated(req, 'body'));
+  const ttl = config.ACCESS_TOKEN_TTL_SECONDS;
+  res.json(ok(await teamService.changeRole(actor(req), id(req), role, ttl)));
+};
+
+/** @param {import('../config.js').Config} config */
+const removeMember = (config) => async (/** @type {Req} */ req, /** @type {Res} */ res) => {
+  res.json(
+    ok(await teamService.removeMember(actor(req), id(req), config.ACCESS_TOKEN_TTL_SECONDS)),
+  );
+};
+
 /** @param {import('../config.js').Config} config @param {{ mailer: import('../lib/mailer.js').Mailer }} deps */
 export function createTeamRouter(config, deps) {
   const router = Router();
   router.use(authenticate(config), requirePermission('team:manage'));
-  const actor = (/** @type {import('express').Request} */ req) => actorOf(getPrincipal(req));
-  const id = (/** @type {import('express').Request} */ req) =>
-    /** @type {z.infer<typeof idParams>} */ (getValidated(req, 'params')).id;
-
-  router.get('/', async (req, res) => {
-    res.json(ok(await teamService.listTeam(getPrincipal(req).merchantId)));
-  });
-
+  const byId = validate('params', idParams);
+  router.get('/', listMembers);
   router.post(
     '/invites',
     idempotent({ secret: true }),
     validate('body', inviteSchema),
-    async (req, res) => {
-      const body = /** @type {z.infer<typeof inviteSchema>} */ (getValidated(req, 'body'));
-      const { businessName, ...invite } = await teamService.createInvite(actor(req), body);
-      // Console mail only: there is no mail provider (ADR D87). The owner also gets the token once, to hand over by hand.
-      await deps.mailer.send({
-        to: invite.email,
-        subject: `You are invited to ${businessName} on AEGIS Lite`,
-        text: `Join ${businessName} as ${invite.role}: ${config.APP_URL}/accept-invite?token=${invite.token}\nThe link works once and expires ${invite.expiresAt.toISOString()}.`,
-      });
-      res.status(201).json(ok(invite));
-    },
+    invite(config, deps),
   );
-
-  router.delete('/invites/:id', idempotent(), validate('params', idParams), async (req, res) => {
-    res.json(ok(await teamService.revokeInvite(actor(req), id(req))));
-  });
-
+  router.delete('/invites/:id', idempotent(), byId, revokeInvite);
   router.patch(
     '/members/:id',
     idempotent(),
-    validate('params', idParams),
+    byId,
     validate('body', roleSchema),
-    async (req, res) => {
-      const { role } = /** @type {z.infer<typeof roleSchema>} */ (getValidated(req, 'body'));
-      res.json(
-        ok(
-          await teamService.changeRole(actor(req), id(req), role, config.ACCESS_TOKEN_TTL_SECONDS),
-        ),
-      );
-    },
+    changeRole(config),
   );
-
-  router.delete('/members/:id', idempotent(), validate('params', idParams), async (req, res) => {
-    res.json(
-      ok(await teamService.removeMember(actor(req), id(req), config.ACCESS_TOKEN_TTL_SECONDS)),
-    );
-  });
+  router.delete('/members/:id', idempotent(), byId, removeMember(config));
   return router;
 }
