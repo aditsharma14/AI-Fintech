@@ -5,6 +5,24 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { Dialog } from './kit/index.js';
 import { ErrorText, Field, buttonClass, inputClass } from './ui.jsx';
 
+/** @param {{ label: string, type: string, autoComplete: string, value: string, onChange: (v: string) => void }} props */
+function CredentialField({ label, type, autoComplete, value, onChange }) {
+  return (
+    <Field label={label}>
+      {(p) => (
+        <input
+          {...p}
+          type={type}
+          autoComplete={autoComplete}
+          className={`${inputClass} w-full`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </Field>
+  );
+}
+
 export function SessionEnded() {
   const { user, expired, login } = useAuth();
   const [email, setEmail] = useState(user?.email ?? '');
@@ -22,30 +40,20 @@ export function SessionEnded() {
           if (!again.isPending) again.mutate();
         }}
       >
-        <Field label="Email">
-          {(p) => (
-            <input
-              {...p}
-              type="email"
-              autoComplete="email"
-              className={`${inputClass} w-full`}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field label="Password">
-          {(p) => (
-            <input
-              {...p}
-              type="password"
-              autoComplete="current-password"
-              className={`${inputClass} w-full`}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          )}
-        </Field>
+        <CredentialField
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={setEmail}
+        />
+        <CredentialField
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={setPassword}
+        />
         <button className={buttonClass} disabled={again.isPending || !password}>
           Sign in
         </button>
