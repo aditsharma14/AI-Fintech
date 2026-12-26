@@ -14,35 +14,35 @@ export function useNarrow() {
   return narrow;
 }
 
-/**
- * @param
- * {{ caption: string, columns: Array<{ key: string, header: string, render?: (row: any) => import('react').ReactNode }>, rows: any[],
- *     rowKey: (row: any) => string }}
- * props
- */
-export function Table({ caption, columns, rows, rowKey }) {
-  const narrow = useNarrow();
-  const cell = (
-    /** @type {any} */ row,
-    /** @type {{ key: string, render?: (row: any) => import('react').ReactNode }} */ c,
-  ) => (c.render ? c.render(row) : row[c.key]);
-  if (narrow)
-    return (
-      <ul aria-label={caption} className="flex flex-col gap-3">
-        {rows.map((r) => (
-          <li key={rowKey(r)} className="rounded border border-line bg-surface p-3 text-sm">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-              {columns.map((c) => (
-                <div key={c.key} className="contents">
-                  <dt className="text-muted">{c.header}</dt>
-                  <dd className="break-words">{cell(r, c)}</dd>
-                </div>
-              ))}
-            </dl>
-          </li>
-        ))}
-      </ul>
-    );
+/** @typedef {{ key: string, header: string, render?: (row: any) => import('react').ReactNode }} Column */
+
+/** @typedef {{ caption: string, columns: Column[], rows: any[], rowKey: (row: any) => string }} TableProps */
+
+/** @param {any} row @param {Column} c */
+const cell = (row, c) => (c.render ? c.render(row) : row[c.key]);
+
+/** Narrow screens: one labelled card per row. @param {TableProps} props */
+function CardList({ caption, columns, rows, rowKey }) {
+  return (
+    <ul aria-label={caption} className="flex flex-col gap-3">
+      {rows.map((r) => (
+        <li key={rowKey(r)} className="rounded border border-line bg-surface p-3 text-sm">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            {columns.map((c) => (
+              <div key={c.key} className="contents">
+                <dt className="text-muted">{c.header}</dt>
+                <dd className="break-words">{cell(r, c)}</dd>
+              </div>
+            ))}
+          </dl>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Wide screens: a real table. @param {TableProps} props */
+function WideTable({ caption, columns, rows, rowKey }) {
   return (
     <table className="w-full rounded border border-line bg-surface text-left text-sm">
       <caption className="sr-only">{caption}</caption>
@@ -68,4 +68,9 @@ export function Table({ caption, columns, rows, rowKey }) {
       </tbody>
     </table>
   );
+}
+
+/** @param {TableProps} props */
+export function Table(props) {
+  return useNarrow() ? <CardList {...props} /> : <WideTable {...props} />;
 }
