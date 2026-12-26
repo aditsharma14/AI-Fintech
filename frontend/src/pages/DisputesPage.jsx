@@ -88,6 +88,47 @@ export function DisputesPage() {
   );
 }
 
+/** One label and value in a grid of facts. @param {{ label: string, children: import('react').ReactNode }} props */
+function Fact({ label, children }) {
+  return (
+    <div>
+      <dt className="text-muted">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** @param {{ d: any }} props */
+function DisputeFacts({ d }) {
+  return (
+    <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      <Fact label="Disputed">{formatPaise(d.amount)}</Fact>
+      <Fact label="Held now">{formatPaise(d.heldAmount)}</Fact>
+      <Fact label="Opened">{formatDateTime(d.createdAt)}</Fact>
+      <Fact label="Closed">{d.closedAt ? formatDateTime(d.closedAt) : 'Not yet'}</Fact>
+    </dl>
+  );
+}
+
+/** @param {{ p: any }} props */
+function DisputedPayment({ p }) {
+  return (
+    <>
+      <h2 className="mb-2 mt-4 font-medium">Payment</h2>
+      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+        <Fact label="Payment">
+          <Link className="text-info underline" to={`/payments/${p.id}`}>
+            {p.id.slice(-8)}
+          </Link>
+        </Fact>
+        <Fact label="Captured">{formatPaise(p.amount)}</Fact>
+        <Fact label="Refunded">{formatPaise(p.refundedAmount)}</Fact>
+        <Fact label="Still refundable">{formatPaise(p.refundableAmount)}</Fact>
+      </dl>
+    </>
+  );
+}
+
 export function DisputeDetailPage() {
   const { id } = useParams();
   const q = useQuery({
@@ -97,7 +138,6 @@ export function DisputeDetailPage() {
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   if (q.isPending) return <Loading label="Loading dispute…" />;
   const d = q.data;
-  const p = d.payment;
   return (
     <Page title={`Dispute ${d.gatewayDisputeId}`} actions={<Badge value={d.status} />}>
       <p className="mb-3 text-sm">{MEANING[/** @type {keyof typeof MEANING} */ (d.status)]}</p>
@@ -106,51 +146,8 @@ export function DisputeDetailPage() {
           Opened on money already promised to refunds. Look at this one.
         </p>
       )}
-      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-        <div>
-          <dt className="text-muted">Disputed</dt>
-          <dd>{formatPaise(d.amount)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted">Held now</dt>
-          <dd>{formatPaise(d.heldAmount)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted">Opened</dt>
-          <dd>{formatDateTime(d.createdAt)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted">Closed</dt>
-          <dd>{d.closedAt ? formatDateTime(d.closedAt) : 'Not yet'}</dd>
-        </div>
-      </dl>
-      {p && (
-        <>
-          <h2 className="mb-2 mt-4 font-medium">Payment</h2>
-          <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-            <div>
-              <dt className="text-muted">Payment</dt>
-              <dd>
-                <Link className="text-info underline" to={`/payments/${p.id}`}>
-                  {p.id.slice(-8)}
-                </Link>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted">Captured</dt>
-              <dd>{formatPaise(p.amount)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Refunded</dt>
-              <dd>{formatPaise(p.refundedAmount)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Still refundable</dt>
-              <dd>{formatPaise(p.refundableAmount)}</dd>
-            </div>
-          </dl>
-        </>
-      )}
+      <DisputeFacts d={d} />
+      {d.payment && <DisputedPayment p={d.payment} />}
     </Page>
   );
 }

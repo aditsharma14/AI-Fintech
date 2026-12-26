@@ -21,7 +21,6 @@ const LONG_FUNCTIONS = {
   'frontend/src/pages/AuthPages.jsx': 45,
   'frontend/src/pages/CopilotPage.jsx': 66,
   'frontend/src/pages/DeliveriesPage.jsx': 91,
-  'frontend/src/pages/DisputesPage.jsx': 66,
   'frontend/src/pages/InvestigationsPage.jsx': 55,
   'frontend/src/pages/LedgerPage.jsx': 48,
   'frontend/src/pages/OrdersPage.jsx': 60,
