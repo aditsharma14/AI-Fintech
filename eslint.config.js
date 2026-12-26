@@ -16,7 +16,6 @@ const LONG_FUNCTIONS = {
   'scripts/gameday/03-webhook-flood-dup-ooo.mjs': 41,
   'scripts/gameday/04-ai-service-down.mjs': 44,
   'scripts/gameday/05-outbox-backlog.mjs': 54,
-  'scripts/gameday/lib/harness.mjs': 56,
 };
 const SIZED = ['backend/src/**/*.js', 'frontend/src/**/*.{js,jsx}', 'scripts/**/*.mjs'];
 const sizeLimits = [

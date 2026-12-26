@@ -76,6 +76,41 @@ function buildLocalConfig(gwProxyUrl, aiProxyUrl, opts) {
   });
 }
 
+/** Listens on a free loopback port. @param {{ listen: Function }} app */
+const listenOnLoopback = (app) =>
+  new Promise((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+
+/**
+ * The mock gateways, whose webhooks go to the API once `apiUrl()` knows where it listens.
+ * @param {any} opts @param {() => string} apiUrl
+ */
+async function startMockGateway(opts, apiUrl) {
+  const mockgw = createMockGateways({
+    healthy: opts.healthyGateway ?? true,
+    fetchImpl: (url, init) =>
+      fetch(String(url).replace('http://placeholder.invalid', apiUrl()), init),
+    apiUrl: 'http://placeholder.invalid',
+  });
+  const gwServer = await listenOnLoopback(mockgw.app);
+  return { gwServer, gwUrl: `http://127.0.0.1:${gwServer.address().port}` };
+}
+
+/**
+ * Closes every connection and server, the fault proxies, the database and the replica set.
+ * @param {{ rs: any, servers: any[], proxies: any[] }} parts
+ */
+async function stopStack({ rs, servers, proxies }) {
+  for (const server of servers) server.closeAllConnections();
+  await Promise.all([
+    ...servers.map((server) => new Promise((r) => server.close(r))),
+    ...proxies.map((proxy) => proxy.close()),
+  ]);
+  await disconnectDb();
+  await rs.stop();
+}
+
 /** Boots a full local game-day environment with a 3-node MongoMemoryReplSet and fault proxies. */
 export async function startLocalStack(opts = {}) {
   const rs = await MongoMemoryReplSet.create({ replSet: { count: 3 } });
@@ -83,24 +118,13 @@ export async function startLocalStack(opts = {}) {
   const support = await startSupportServers();
   const aiProxy = await startFaultProxy(support.ai.url);
   let apiUrl = '';
-  const mockgw = createMockGateways({
-    healthy: opts.healthyGateway ?? true,
-    fetchImpl: (url, init) =>
-      fetch(String(url).replace('http://placeholder.invalid', apiUrl), init),
-    apiUrl: 'http://placeholder.invalid',
-  });
-  const gwServer = await new Promise((r) => {
-    const s = mockgw.app.listen(0, '127.0.0.1', () => r(s));
-  });
-  const gwUrl = `http://127.0.0.1:${gwServer.address().port}`;
+  const { gwServer, gwUrl } = await startMockGateway(opts, () => apiUrl);
   const gwProxy = await startFaultProxy(gwUrl);
   const config = buildLocalConfig(gwProxy.url, aiProxy.url, opts);
   const gatewayClient = createGatewayClient(config);
   const aiClient = createAiClient(config);
   const app = createApp(config, { gatewayClient, aiClient });
-  const apiServer = await new Promise((r) => {
-    const s = app.listen(0, '127.0.0.1', () => r(s));
-  });
+  const apiServer = await listenOnLoopback(app);
   apiUrl = `http://127.0.0.1:${apiServer.address().port}`;
   return {
     rs,
@@ -115,22 +139,12 @@ export async function startLocalStack(opts = {}) {
     aiStub: support.ai,
     gatewayClient,
     aiClient,
-    close: async () => {
-      apiServer.closeAllConnections();
-      gwServer.closeAllConnections();
-      support.sink.server.closeAllConnections();
-      support.ai.server.closeAllConnections();
-      await Promise.all([
-        new Promise((r) => apiServer.close(r)),
-        new Promise((r) => gwServer.close(r)),
-        new Promise((r) => support.sink.server.close(r)),
-        new Promise((r) => support.ai.server.close(r)),
-        gwProxy.close(),
-        aiProxy.close(),
-      ]);
-      await disconnectDb();
-      await rs.stop();
-    },
+    close: () =>
+      stopStack({
+        rs,
+        servers: [apiServer, gwServer, support.sink.server, support.ai.server],
+        proxies: [gwProxy, aiProxy],
+      }),
   };
 }
 
