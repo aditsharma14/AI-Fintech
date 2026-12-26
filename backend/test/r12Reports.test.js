@@ -78,8 +78,28 @@ describe('every report about one gateway refund stays on its open review', () =>
     await c.report({ amount: 19000 }, ev);
     await c.report({ amount: 19000 }, ev);
     await c.report({ amount: 19000 });
-    await c.report({});
+    await c.report({ amount: 19000 });
     expect((await c.listed()).reports).toHaveLength(2);
+  });
+});
+
+describe('the gateway goes back to figures it reported earlier', () => {
+  it('the older figures are the latest report again, and a page that read two reports gets a 409', async () => {
+    const c = await reported();
+    await c.report({ amount: 19000 });
+    const [ex] = await c.open();
+    await c.report({}); // back to 20000, the figures of the first report
+    const shown = await c.listed();
+    expect(shown.reports.map((/** @type {{ amount: number }} */ r) => r.amount)).toEqual([
+      20000, 19000, 20000,
+    ]);
+    const stale = await resolve(c.auth, ex?.id, {
+      note: 'old page',
+      outcome: 'not_refunded',
+      seen: 2,
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.error.code).toBe('REVIEW_CHANGED');
   });
 });
 

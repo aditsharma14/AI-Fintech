@@ -38,7 +38,7 @@ function FigureChoice({ reports, value, onChange }) {
   return (
     <Choice label="Figures to book" value={value} onChange={onChange}>
       {reports.map((r, i) => (
-        <option key={`${r.amount}:${r.currency}`} value={String(i)}>
+        <option key={i} value={String(i)}>
           {r.amount === null ? 'no amount' : money(r.amount, r.currency)}
         </option>
       ))}

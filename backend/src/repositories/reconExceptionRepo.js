@@ -110,8 +110,8 @@ async function touchPayment(paymentId, session) {
 }
 
 /**
- * A report arrived for a review that is already open. The same figures change nothing; other figures (another amount, or another currency)
- * are kept beside the earlier ones, so a person sees all of them and chooses which to book.
+ * A report arrived for a review that is already open. The same figures as the latest change nothing; other figures (another amount, another
+ * currency, or older ones again) are kept after the earlier ones, so a person sees all of them in order and chooses which to book.
  * @param {InstanceType<typeof ReconException>} open
  * @param {{ amount: number | null, currency: string | null }} figures
  * @param {{ paymentId?: unknown, actual?: number, actualCurrency?: string }} spec
@@ -119,7 +119,8 @@ async function touchPayment(paymentId, session) {
  */
 async function addReport(open, figures, spec, session) {
   const known = reportsOf(open);
-  if (known.some((r) => sameFigures(r, figures))) return;
+  // Only a repeat of the LATEST figures is no news: going back to older figures is a new report (and the latest one).
+  if (sameFigures(known[known.length - 1], figures)) return;
   const note = `${open.note ?? ''}; the gateway then reported ${figures.amount === null ? 'no amount' : formatAmount(figures.amount, figures.currency)}`;
   await ReconException.updateOne(
     { _id: open._id, status: 'open' },

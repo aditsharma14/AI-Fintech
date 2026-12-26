@@ -43,7 +43,7 @@ export function Figures({ e }) {
       {e.reports.length > 1
         ? e.reports.map((/** @type {any} */ r, /** @type {number} */ i) => (
             <li
-              key={`${r.amount}:${r.currency}`}
+              key={i}
             >{`Report ${i + 1} of ${e.reports.length}: the gateway reported ${r.amount === null ? 'no amount' : money(r.amount, r.currency)}`}</li>
           ))
         : e.actual !== null && (
