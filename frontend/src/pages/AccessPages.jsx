@@ -35,6 +35,32 @@ const Text = ({ label, value, onChange, autoComplete = 'off', type = 'text' }) =
 
 const tooShort = (/** @type {string} */ p) => p.length < 8 || p.length > 72;
 
+/** The invitee chooses a password. @param {{ password: string, setPassword: (v: string) => void, accept: any }} props */
+function AcceptForm({ password, setPassword, accept }) {
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!tooShort(password)) accept.mutate();
+      }}
+    >
+      <Text
+        label="Choose a password"
+        type="password"
+        autoComplete="new-password"
+        value={password}
+        onChange={setPassword}
+      />
+      <p className="text-sm text-muted">At least 8 characters.</p>
+      <button className={`${buttonClass} w-full`} disabled={accept.isPending || tooShort(password)}>
+        Accept invitation
+      </button>
+      <ErrorText error={accept.error} />
+    </form>
+  );
+}
+
 export function AcceptInvitePage() {
   const token = useSearchParams()[0].get('token') ?? '';
   const { adopt } = useAuth();
@@ -66,30 +92,55 @@ export function AcceptInvitePage() {
       <p className="mb-3 text-sm">
         {look.data.businessName} invited <strong>{look.data.email}</strong> as {look.data.role}.
       </p>
-      <form
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!tooShort(password)) accept.mutate();
-        }}
-      >
-        <Text
-          label="Choose a password"
-          type="password"
-          autoComplete="new-password"
-          value={password}
-          onChange={setPassword}
-        />
-        <p className="text-sm text-muted">At least 8 characters.</p>
-        <button
-          className={`${buttonClass} w-full`}
-          disabled={accept.isPending || tooShort(password)}
-        >
-          Accept invitation
-        </button>
-        <ErrorText error={accept.error} />
-      </form>
+      <AcceptForm password={password} setPassword={setPassword} accept={accept} />
     </Card>
+  );
+}
+
+/** What the page says once the request went through. @param {{ demoMail: any }} props */
+function ResetRequested({ demoMail }) {
+  return (
+    <div role="status" className="space-y-2 text-sm">
+      <p>
+        If that address has an account, a reset link is on its way. It works once and expires in 30
+        minutes.
+      </p>
+      {demoMail && (
+        <p className="break-all rounded bg-warn-bg p-2">
+          Demo only, no mail is sent:{' '}
+          <Link className="underline" to={demoMail.path}>
+            {demoMail.link}
+          </Link>
+        </p>
+      )}
+      <Link className="underline" to="/login">
+        Back to sign in
+      </Link>
+    </div>
+  );
+}
+
+/** @param {{ email: string, setEmail: (v: string) => void, ask: any }} props */
+function ForgotForm({ email, setEmail, ask }) {
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (email.trim()) ask.mutate();
+      }}
+    >
+      <Text label="Email" type="email" autoComplete="email" value={email} onChange={setEmail} />
+      <button className={`${buttonClass} w-full`} disabled={ask.isPending}>
+        Send reset link
+      </button>
+      <ErrorText error={ask.error} />
+      <p className="text-sm">
+        <Link className="underline" to="/login">
+          Back to sign in
+        </Link>
+      </p>
+    </form>
   );
 }
 
@@ -106,44 +157,37 @@ export function ForgotPasswordPage() {
   return (
     <Card title="Forgot password">
       {ask.isSuccess ? (
-        <div role="status" className="space-y-2 text-sm">
-          <p>
-            If that address has an account, a reset link is on its way. It works once and expires in
-            30 minutes.
-          </p>
-          {demoMail && (
-            <p className="break-all rounded bg-warn-bg p-2">
-              Demo only, no mail is sent:{' '}
-              <Link className="underline" to={demoMail.path}>
-                {demoMail.link}
-              </Link>
-            </p>
-          )}
-          <Link className="underline" to="/login">
-            Back to sign in
-          </Link>
-        </div>
+        <ResetRequested demoMail={demoMail} />
       ) : (
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (email.trim()) ask.mutate();
-          }}
-        >
-          <Text label="Email" type="email" autoComplete="email" value={email} onChange={setEmail} />
-          <button className={`${buttonClass} w-full`} disabled={ask.isPending}>
-            Send reset link
-          </button>
-          <ErrorText error={ask.error} />
-          <p className="text-sm">
-            <Link className="underline" to="/login">
-              Back to sign in
-            </Link>
-          </p>
-        </form>
+        <ForgotForm email={email} setEmail={setEmail} ask={ask} />
       )}
     </Card>
+  );
+}
+
+/** @param {{ password: string, setPassword: (v: string) => void, reset: any }} props */
+function ResetForm({ password, setPassword, reset }) {
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!tooShort(password)) reset.mutate();
+      }}
+    >
+      <Text
+        label="New password"
+        type="password"
+        autoComplete="new-password"
+        value={password}
+        onChange={setPassword}
+      />
+      <p className="text-sm text-muted">At least 8 characters.</p>
+      <button className={`${buttonClass} w-full`} disabled={reset.isPending || tooShort(password)}>
+        Set new password
+      </button>
+      <ErrorText error={reset.error} />
+    </form>
   );
 }
 
@@ -174,31 +218,34 @@ export function ResetPasswordPage() {
           </Link>
         </p>
       ) : (
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!tooShort(password)) reset.mutate();
-          }}
-        >
-          <Text
-            label="New password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={setPassword}
-          />
-          <p className="text-sm text-muted">At least 8 characters.</p>
-          <button
-            className={`${buttonClass} w-full`}
-            disabled={reset.isPending || tooShort(password)}
-          >
-            Set new password
-          </button>
-          <ErrorText error={reset.error} />
-        </form>
+        <ResetForm password={password} setPassword={setPassword} reset={reset} />
       )}
     </Card>
+  );
+}
+
+/**
+ * The two password fields of the change form.
+ * @param {{ values: { current: string, next: string }, set: { current: (v: string) => void, next: (v: string) => void } }} props
+ */
+function PasswordPair({ values, set }) {
+  return (
+    <>
+      <Text
+        label="Current password"
+        type="password"
+        autoComplete="current-password"
+        value={values.current}
+        onChange={set.current}
+      />
+      <Text
+        label="New password"
+        type="password"
+        autoComplete="new-password"
+        value={values.next}
+        onChange={set.next}
+      />
+    </>
   );
 }
 
@@ -228,20 +275,7 @@ export function AccountPage() {
           if (current && !tooShort(next)) change.mutate();
         }}
       >
-        <Text
-          label="Current password"
-          type="password"
-          autoComplete="current-password"
-          value={current}
-          onChange={setCurrent}
-        />
-        <Text
-          label="New password"
-          type="password"
-          autoComplete="new-password"
-          value={next}
-          onChange={setNext}
-        />
+        <PasswordPair values={{ current, next }} set={{ current: setCurrent, next: setNext }} />
         <button className={buttonClass} disabled={change.isPending || !current || tooShort(next)}>
           Change password
         </button>

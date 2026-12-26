@@ -15,7 +15,6 @@ const LONG_FUNCTIONS = {
   'frontend/src/components/SessionEnded.jsx': 49,
   'frontend/src/components/kit/Overlay.jsx': 62,
   'frontend/src/components/kit/Table.jsx': 49,
-  'frontend/src/pages/AccessPages.jsx': 57,
   'scripts/gameday/01-kill-mongo-primary.mjs': 54,
   'scripts/gameday/02-gateway-latency-blackhole.mjs': 47,
   'scripts/gameday/03-webhook-flood-dup-ooo.mjs': 41,
